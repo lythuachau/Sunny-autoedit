@@ -24,12 +24,17 @@ def color_parameters() -> list[ParameterTarget]:
     result = [
         ParameterTarget(
             key=f"basic.{BASIC_ALIASES.get(key, key)}",
-            label=spec.vi_name,
+            label="Phơi sáng" if key == "brightness" else spec.vi_name,
             value=spec.ui_default,
             panel=f"Điều chỉnh → Cơ bản → {spec.panel_section}",
             minimum=spec.ui_min,
             maximum=spec.ui_max,
-            control_reference="capcut-mate/color_adjustment.BASIC_COLOR_SPECS; draft readback, chưa xác minh UI native",
+            control_reference=(
+                "CapCut 9.7.1.4203 · mẫu Phơi sáng 6 = brightness 0.12 do người dùng lưu"
+                if key == "brightness"
+                else "capcut-mate/color_adjustment.BASIC_COLOR_SPECS; draft readback, chưa xác minh UI native"
+            ),
+            capcut_version="9.7.1.4203" if key == "brightness" else "",
         )
         for key, spec in colors.BASIC_COLOR_SPECS.items()
     ]

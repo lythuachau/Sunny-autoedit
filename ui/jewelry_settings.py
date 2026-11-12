@@ -307,7 +307,7 @@ class SettingsPage(
         for text in (
             "✓ Làn da 4 mục · màu/HSL có ánh xạ · tắt tiếng B-roll",
             "✓ Dùng đúng snapshot cấu hình và fingerprint riêng của lô",
-            "○ Phơi sáng và mục chưa có ánh xạ: ghi rõ trong chi tiết bản dựng",
+            "○ Phơi sáng đã đối chiếu mẫu CapCut 9.7.1; mục chưa có ánh xạ ghi rõ trong chi tiết bản dựng",
             "○ Preview, lời–hình và phối âm vẫn cần kiểm tra thực tế",
             "Không thay template CapCut bằng chuyển cảnh băm ID; không tự xuất.",
         ):

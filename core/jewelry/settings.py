@@ -35,6 +35,7 @@ DEFAULT_VALUES = (
 )
 KNOWN_PARAMETERS = {item[0] for item in DEFAULT_VALUES}
 BASIC_ALIASES = {
+    "brightness": "exposure",
     "tone": "tint",
     "highlight": "highlights",
     "shadow": "shadows",
@@ -46,7 +47,7 @@ MAPPED_BASIC_PARAMETERS = {
     "tint",
     "saturation",
     "color_soften",
-    "brightness",
+    "exposure",
     "contrast",
     "highlights",
     "shadows",
@@ -112,7 +113,7 @@ def matching_parameter_labels(label: str) -> set[str]:
         "smart_color_adjust": {"Chỉnh màu thông minh", "Smart Color Adjust"},
         "bloom": {"Phát sáng", "Glow", "Bloom"},
     }.items():
-        aliases.setdefault(f"basic.{key}", set()).update(titles)
+        aliases.setdefault(f"basic.{BASIC_ALIASES.get(key, key)}", set()).update(titles)
     for channel in CHANNELS:
         for key, titles in {
             "hue": {"Tông màu", "hue"},

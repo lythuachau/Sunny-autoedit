@@ -24,6 +24,7 @@ from .models import (
     Transcript,
 )
 from .scripts import apply_script_review, read_script_rows
+from .settings import StudioConfiguration
 from .sheets import SheetSnapshot, parse_google_sheet_url
 from .transition_pool import transition_options
 from .validation import (
@@ -234,6 +235,37 @@ class JewelryJobs:
             raise FileNotFoundError("Không tìm thấy lô")
         return JewelryRequest.model_validate_json(row[0])
 
+    def effective_configuration(self, job: JewelryJob) -> StudioConfiguration | None:
+        configuration = self.request(job.batch_id).configuration
+        override = job.verification.get("configuration_override")
+        if override is None:
+            return configuration
+        if (
+            configuration is None
+            or not isinstance(override, dict)
+            or override.get("base_fingerprint") != configuration.fingerprint()
+            or not str(override.get("approval_reference", "")).strip()
+        ):
+            raise ValueError("Bản điều chỉnh riêng chưa gắn đúng cấu hình và xác nhận")
+        values = override.get("values")
+        if (
+            not isinstance(values, dict)
+            or not values
+            or not set(values).issubset(target.key for target in configuration.targets)
+        ):
+            raise ValueError("Thông số điều chỉnh riêng không thuộc cấu hình gốc")
+        return StudioConfiguration.model_validate(
+            configuration.model_dump()
+            | {
+                "targets": [
+                    target.with_manual_value(values[target.key]).model_dump()
+                    if target.key in values
+                    else target.model_dump()
+                    for target in configuration.targets
+                ]
+            }
+        )
+
     def list(self, batch_id: str | None = None) -> list[JewelryJob]:
         with self.base.connect() as connection:
             rows = connection.execute(
@@ -368,6 +400,7 @@ class JewelryJobs:
     def context(self, job_id: str) -> dict:
         job = self.get(job_id)
         request = self.request(job.batch_id)
+        configuration = self.effective_configuration(job)
         paths = {"audio_plan": job.audio_plan_path, "plan": job.plan_path}
         if job.audio_plan_path:
             audio = json.loads(Path(job.audio_plan_path).read_text(encoding="utf-8"))
@@ -384,8 +417,11 @@ class JewelryJobs:
         result = {
             "job": job.model_dump(),
             "request": request.model_dump(),
-            "configuration_fingerprint": request.configuration.fingerprint()
-            if request.configuration
+            "effective_configuration": configuration.model_dump()
+            if configuration
+            else None,
+            "configuration_fingerprint": configuration.fingerprint()
+            if configuration
             else "",
             "pc_review_schema": PCReview.model_json_schema(),
             "transition_options": transition_options(request.configuration),
@@ -2319,7 +2355,7 @@ class JewelryJobs:
             review,
             expected_count=len(plan.shots),
             current_fingerprint=inspection["draft_fingerprint"],
-            configuration=self.request(job.batch_id).configuration,
+            configuration=self.effective_configuration(job),
         )
         inspection.update(
             {
@@ -2352,7 +2388,7 @@ class JewelryJobs:
             plan,
             self._active_pc_draft_path(job),
             frame_rounding_guard=guard,
-            configuration=self.request(job.batch_id).configuration,
+            configuration=self.effective_configuration(job),
         )
 
     def sync_pc_to_nas(self, job_id: str, *, expected_revision: str | None = None) -> dict:
@@ -2426,7 +2462,7 @@ class JewelryJobs:
         plan = JewelryPlan.model_validate_json(
             Path(job.plan_path).read_text(encoding="utf-8")
         )
-        cfg = self.request(job.batch_id).configuration
+        cfg = self.effective_configuration(job)
         if destination.exists():
             # Idempotent check: if Web Studio already synced this exact job's draft into com.lveditor.draft, adopt it cleanly!
             ver_local = str((job.verification or {}).get("local_draft_path") or "").strip()

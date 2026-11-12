@@ -80,7 +80,7 @@ def jobs_prompt(store: Path, job_ids: list[str]) -> str:
         "Gắn configuration_fingerprint của context vào plan và PCReview cho lô mới. mix_reference trong cấu hình chỉ là điểm tham chiếu; "
         "đọc cả mix_reference_path khi có, cân lại theo nguồn, ghi mix thực tế trong plan và kiểm tra nghe, không áp cứng tỷ lệ. "
         "Bản dựng mới có cấu hình được ghi các thông số đã có ánh xạ qua repo; đọc request_editing và artifacts.request_edit_report trong context. "
-        "Backend draft_json chỉ xác minh số đã ghi/đọc lại, chưa chứng minh engine native hay preview. Không tự ánh xạ Phơi sáng sang Brightness hoặc bỏ qua pending_targets. "
+        "Backend draft_json chỉ xác minh số đã ghi/đọc lại, chưa chứng minh toàn bộ engine native hay preview. Phơi sáng đã đối chiếu trên CapCut 9.7.1.4203: UI 6 được lưu thành materials.effects type=brightness, value=0.12 (UI/50); dùng ánh xạ đã xác minh này, không tự suy ánh xạ khác hoặc bỏ qua pending_targets. "
         "Sau set-plan/build-job/install-job, mở CapCut PC để xác minh; chọn chung toàn bộ B-roll, không chọn logo/overlay, cuộn đủ bốn mục Làn da và các mục bổ sung, "
         "chỉnh đúng giá trị/kênh đã chốt rồi đọc lại để verify-pc. Mục bị khóa/chưa hỗ trợ cần bằng chứng và người dùng duyệt ngoại lệ, không bỏ qua. "
         "Không tự điền cờ preview/lời–hình/phối âm khi chưa kiểm tra thực tế. Phụ đề chỉ khi cấu hình bật rõ ràng; không tự xuất. "

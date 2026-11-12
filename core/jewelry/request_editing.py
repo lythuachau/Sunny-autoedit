@@ -14,6 +14,7 @@ SKIN_PARAMETERS = {
     "wrinkle": "wrinkle_removal",
 }
 BASIC_PARAMETERS = {
+    "exposure": "brightness",
     "tint": "tone",
     "highlights": "highlight",
     "shadows": "shadow",
@@ -98,6 +99,12 @@ def prepare_configuration(
             "channel": target.channel,
             "value": target.value,
         }
+        if supported and target.key == "basic.exposure":
+            entry.update(
+                native_parameter="brightness",
+                native_value=target.value / spec.divisor,
+                mapping_reference="CapCut 9.7.1.4203 · mẫu Phơi sáng 6 = brightness 0.12 do người dùng lưu",
+            )
         (applied if supported else pending).append(
             entry if supported else entry | {"reason": reason}
         )

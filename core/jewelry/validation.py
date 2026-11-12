@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from collections.abc import Callable
 from pathlib import Path
 
@@ -162,8 +163,45 @@ def inspect_native_project(
     materials = content.get("materials", {})
     video_materials = {v["id"]: v for v in materials.get("videos", [])}
     transitions = {t["id"]: t for t in materials.get("transitions", [])}
+    effects = {item["id"]: item for item in materials.get("effects", [])}
+    exposure = (
+        next(
+            (
+                target.value
+                for target in configuration.targets
+                if target.key == "basic.exposure"
+            ),
+            None,
+        )
+        if configuration
+        else None
+    )
+    exposure_issues = []
     attached = 0
     for index, (segment, shot) in enumerate(zip(videos, plan.shots)):
+        if exposure is not None:
+            adjustments = [
+                effects[ref]
+                for ref in segment.get("extra_material_refs", [])
+                if effects.get(ref, {}).get("type") == "brightness"
+            ]
+            observed = adjustments[0].get("value", 0) if len(adjustments) == 1 else 0
+            if (
+                len(adjustments) > 1
+                or not isinstance(observed, (int, float))
+                or not math.isclose(observed, exposure / 50, abs_tol=1e-6)
+                or (
+                    exposure != 0
+                    and (
+                        segment.get("enable_adjust") is False
+                        or not adjustments
+                        or adjustments[0].get("visible") is False
+                    )
+                )
+            ):
+                exposure_issues.append(
+                    f"B-roll {index + 1}: Phơi sáng chưa bằng {exposure:g}"
+                )
         if segment.get("volume") != 0:
             issues.append(f"B-roll {index + 1} còn âm thanh nguồn")
         material = video_materials.get(segment.get("material_id"), {})
@@ -297,7 +335,9 @@ def inspect_native_project(
             else []
         )
         voice_audio_materials = {
-            m["id"]: m for m in inner_mats.get("audios", []) if isinstance(m, dict) and "id" in m
+            m["id"]: m
+            for m in inner_mats.get("audios", [])
+            if isinstance(m, dict) and "id" in m
         }
         inner_effs = {
             e["id"]: e
@@ -440,10 +480,15 @@ def inspect_native_project(
     if draft_fingerprint(project_path) != baseline_fingerprint:
         issues.append("CapCut đang thay đổi dự án; chờ lưu xong rồi kiểm tra lại")
     issues.extend(creative_issues)
+    issues.extend(exposure_issues)
     presentation_issues = inspect_presentation(plan, configuration, content)
     issues.extend(presentation_issues)
     return {
         "structural_passed": not issues,
+        "exposure_draft_readback_passed": not exposure_issues
+        if exposure is not None
+        else None,
+        "exposure_readback_issues": exposure_issues,
         "creative_draft_readback_passed": not creative_issues
         if configuration
         and configuration.automation
