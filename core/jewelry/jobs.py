@@ -1171,14 +1171,7 @@ class JewelryJobs:
                     Path(res["audio_plan_path"]).read_text(encoding="utf-8")
                 )
                 if loaded.removed or loaded.mapped_words:
-                    if loaded.sheet_status == "needs_review":
-                        loaded = AudioEditPlan.model_validate(
-                            loaded.model_dump() | {"sheet_status": "reviewed"}
-                        )
-                        out_p = folder / f"auto_reviewed_audio_r{job.revision}.json"
-                        write_json(out_p, loaded.model_dump())
-                    else:
-                        out_p = Path(res["audio_plan_path"])
+                    out_p = Path(res["audio_plan_path"])
                     trimmed_sec = round(
                         max(0, loaded.original_duration_us - loaded.duration_us) / 1_000_000,
                         2,
@@ -1191,10 +1184,13 @@ class JewelryJobs:
                                 "audio_engine": "groq_audiolab",
                                 "trimmed_silence_sec": trimmed_sec,
                                 "voice_segments": len(loaded.spans),
+                                "sheet_status": loaded.sheet_status,
+                                "script_review_required": loaded.sheet_status == "needs_review",
+                                "timing_source": "recognized_words",
                             },
                         )
-            except Exception:
-                pass
+            except Exception as error:
+                audio_fallback = f"Groq/AudioLab chưa hoàn tất ({type(error).__name__}); dùng nhánh dự phòng."
 
         # Tier 2: FFmpeg acoustic silence trimming (+ optional Groq Whisper word alignment)
         spans: list[SourceSpan] = [
@@ -1206,6 +1202,8 @@ class JewelryJobs:
         ]
         removed: list[TimeRange] = []
         audio_engine = "weighted_script"
+        timing_source = "estimated_script"
+        sheet_status = "needs_review"
 
         if smart_audio_trim and media.duration_us >= 1_500_000:
             try:
@@ -1325,6 +1323,13 @@ class JewelryJobs:
                             )
                         )
                 if remapped:
+                    from .scripts import compare_script
+
+                    comparison = compare_script(tr, job.script_text)
+                    write_json(a_dir / "script_comparison.json", comparison)
+                    write_json(a_dir / "transcript.json", tr.model_dump())
+                    sheet_status = comparison["status"]
+                    timing_source = "recognized_words"
                     mapped_words = remapped
                     audio_engine = (
                         "groq_whisper+ffmpeg_trim"
@@ -1344,7 +1349,7 @@ class JewelryJobs:
             spans=spans,
             removed=removed,
             mapped_words=mapped_words,
-            sheet_status="matched",
+            sheet_status=sheet_status,
         )
         local_plan_path = folder / f"local_audio_r{job.revision}.json"
         write_json(local_plan_path, plan_obj.model_dump())
@@ -1358,6 +1363,10 @@ class JewelryJobs:
                 "audio_engine": audio_engine,
                 "trimmed_silence_sec": trimmed_sec,
                 "voice_segments": len(spans),
+                "sheet_status": sheet_status,
+                "script_review_required": sheet_status == "needs_review",
+                "timing_source": timing_source,
+                "audio_fallback": locals().get("audio_fallback", ""),
             },
         )
 
@@ -2180,7 +2189,7 @@ class JewelryJobs:
             raise ValueError(
                 "Đã có mức âm tham chiếu người dùng chỉnh; khai báo mix phù hợp với nguồn thay vì dùng gain mặc định"
             )
-        validate_sources(plan, request.configuration)
+        validate_sources(plan, request.configuration, allow_pending_script=request.script_mode == "package")
         if request.script_mode == "package":
             library, request = self._project_library(job)
             library.validate_plan(job, request, plan)
@@ -2316,7 +2325,8 @@ class JewelryJobs:
         )
         try:
             result = MateDraftBuilder(native_template, self.ledger).build(
-                plan, destination, configuration=request.configuration
+                plan, destination, configuration=request.configuration,
+                allow_pending_script=request.script_mode == "package",
             )
             extra_sync = {}
             if sync_to_capcut_drafts and request.script_mode == "package":
@@ -2344,6 +2354,8 @@ class JewelryJobs:
             raise
 
     def verify_pc(self, job_id: str, review: PCReview) -> JewelryJob:
+        from .workflow_reviews import review_issues
+
         job = self.get(job_id)
         if job.state not in {"pc_review", "ready_wait_export"}:
             raise ValueError("Chưa có dự án để xác minh trên PC")
@@ -2351,7 +2363,7 @@ class JewelryJobs:
             Path(job.plan_path).read_text(encoding="utf-8")
         )
         inspection = self._inspect_pc(job, plan)
-        issues = inspection["issues"] + validate_pc_review(
+        issues = inspection["issues"] + review_issues(job) + validate_pc_review(
             review,
             expected_count=len(plan.shots),
             current_fingerprint=inspection["draft_fingerprint"],
@@ -2520,9 +2532,14 @@ class JewelryJobs:
     def authorize_export(
         self, job_id: str, user_message: str, expected_revision: int
     ) -> JewelryJob:
+        from .workflow_reviews import review_issues
+
         job = self.get(job_id)
         if job.state != "ready_wait_export" or job.revision != expected_revision:
             raise ValueError("Dự án chưa sẵn sàng hoặc đã đổi phiên bản")
+        pending = review_issues(job)
+        if pending:
+            raise ValueError("; ".join(pending))
         text = user_message.casefold().strip()
         if not re.search(
             r"\b(?:xuất (?:video|clip|các bản|dự án)|export (?:video|clip|project))\b",

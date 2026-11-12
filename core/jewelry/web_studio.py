@@ -128,6 +128,9 @@ class StudioWebServer:
         self.workflow_confirmations = ConfirmationStore()
         self.build_tasks = BuildTasks(self)
         self.handoffs = HandoffService(self)
+        from .workflow_reviews import WorkflowReviews
+
+        self.workflow_reviews = WorkflowReviews(self)
 
         studio = self
 
@@ -338,6 +341,10 @@ class StudioWebServer:
                         self._check_editor_origin(navigation=True)
                         data = {"project_root": query.get("project_root", [""])[0], "job_id": query.get("job_id", [""])[0]}
                         self._send_download(studio.handoffs.package(data))
+                        return
+                    if path == "/api/editor/review/audio":
+                        self._check_editor_origin(navigation=True)
+                        self._send_file(studio.workflow_reviews.audio({key: query.get(key, [""])[0] for key in ("project_root", "job_id")}))
                         return
                     if path.startswith("/api/editor/build/tasks"):
                         from .workflow_status import describe_task
@@ -635,6 +642,10 @@ class StudioWebServer:
                         self._send_json(200, report | {"confirmation_key": key})
                     elif path in {"/api/editor/build/start", "/api/editor/auto-build"}:
                         self._send_json(202, studio.build_tasks.submit(BuildStart.model_validate(data), editor_scope))
+                    elif path == "/api/editor/review/context":
+                        self._send_json(200, studio.workflow_reviews.context(data))
+                    elif path == "/api/editor/review/script":
+                        self._send_json(200, studio.workflow_reviews.apply_script(data))
                     elif path == "/api/editor/handoff/package":
                         command = HandoffCommand.model_validate(data)
                         archive = studio.handoffs.package(data)
@@ -1558,6 +1569,10 @@ class StudioWebServer:
                         smart_audio_trim=smart_audio_trim,
                     )
                     summary = planned_job.verification.get("auto_plan_summary", {})
+                    if planned_job.verification.get("script_review_required"):
+                        _log("  ⚠️ Lời đọc còn chờ đối chiếu kịch bản; vẫn tạo draft kỹ thuật, chưa duyệt hoặc xuất video.")
+                    if planned_job.verification.get("audio_fallback"):
+                        _log("  ⚠️ " + planned_job.verification["audio_fallback"])
                     planned_ids.append(jid)
                     if progress:
                         progress({"content_id": cid, "state": "planned"})

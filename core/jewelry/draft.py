@@ -108,6 +108,8 @@ class MateDraftBuilder:
         plan: JewelryPlan,
         destination: Path,
         configuration: StudioConfiguration | None = None,
+        *,
+        allow_pending_script: bool = False,
     ) -> dict:
         destination = destination.resolve()
         if (
@@ -126,7 +128,7 @@ class MateDraftBuilder:
                     return self._result(plan, destination, configuration)
             raise FileExistsError("Đích đã có dữ liệu; giữ nguyên, không ghi đè dự án")
         require_automation_backend(configuration)
-        validate_sources(plan, configuration)
+        validate_sources(plan, configuration, allow_pending_script=allow_pending_script)
         validate_creative(configuration, mate_library(), len(plan.shots))
         validate_framing_sources(plan, configuration)
         validate_presentation(plan, configuration, mate_library())
@@ -243,7 +245,9 @@ class MateDraftBuilder:
             apply_video_animations(generated, configuration)
             apply_text_animations(generated, configuration)
             apply_effect_parameters(generated, configuration)
-            output = self.store.clone(self.template, destination, "", exclude_locks=True)
+            output = self.store.clone(
+                self.template, destination, "", exclude_locks=True
+            )
             _, content = self.store.load(output)
             self.store.refresh_clone_identity(output, content)
             for key in ("tracks", "duration", "fps", "canvas_config"):

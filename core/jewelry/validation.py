@@ -88,10 +88,13 @@ def content_fingerprint(data: dict) -> str:
 
 
 def validate_sources(
-    plan: JewelryPlan, configuration: StudioConfiguration | None = None
+    plan: JewelryPlan,
+    configuration: StudioConfiguration | None = None,
+    *,
+    allow_pending_script: bool = False,
 ) -> None:
     validate_automation_plan(plan, configuration)
-    if plan.audio.sheet_status == "needs_review":
+    if plan.audio.sheet_status == "needs_review" and not allow_pending_script:
         raise ValueError("Đối chiếu kịch bản chưa chốt; chưa thêm B-roll")
     root = input_path(plan.repo_root)
     if file_hash(input_path(plan.audio.source_path)) != plan.audio.source_hash:

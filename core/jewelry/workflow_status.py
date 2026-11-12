@@ -3,19 +3,21 @@ from __future__ import annotations
 from pathlib import Path
 
 from .validation import draft_fingerprint
+from .workflow_reviews import script_status
 
 BUILT_STATES = {"pc_review", "ready_wait_export", "export_requested", "exported"}
 
 
 def workflow_status(job, *, nas_available: bool, local_available: bool) -> dict:
     verification = job.verification
+    script = script_status(job)
     built = job.state in BUILT_STATES and verification.get("structural_passed") is True
     approved = False
     if built and verification.get("pc_review_verified") is True:
         from .jobs import JewelryJobs
 
         try:
-            approved = draft_fingerprint(
+            approved = not script["required"] and draft_fingerprint(
                 JewelryJobs._active_pc_draft_path(job)
             ) == verification.get("draft_fingerprint")
         except (OSError, ValueError):
@@ -44,6 +46,7 @@ def workflow_status(job, *, nas_available: bool, local_available: bool) -> dict:
             "label": "Đã duyệt trong CapCut" if approved else "Chờ duyệt trong CapCut",
             "ready": approved,
         },
+        {"key": "script", "label": script["label"], "ready": not script["required"]},
         {
             "key": "export",
             "label": "Đã xuất video"
@@ -61,6 +64,7 @@ def workflow_status(job, *, nas_available: bool, local_available: bool) -> dict:
         "pc_approved": approved,
         "exported": exported,
         "job_revision": job.revision,
+        "script": script,
     }
 
 
