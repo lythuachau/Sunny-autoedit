@@ -340,15 +340,17 @@ class StudioWebServer:
                         self._send_download(studio.handoffs.package(data))
                         return
                     if path.startswith("/api/editor/build/tasks"):
+                        from .workflow_status import describe_task
+
                         self._check_editor_origin(navigation=True)
                         root = str(ProjectT(query.get("project_root", [""])[0] or studio.default_project_root).root)
                         if path == "/api/editor/build/tasks":
-                            self._send_json(200, {"ok": True, "tasks": studio.build_tasks.list(root)})
+                            self._send_json(200, {"ok": True, "tasks": [describe_task(studio.jobs, task) for task in studio.build_tasks.list(root)]})
                         else:
                             task = studio.build_tasks.get(path.rsplit("/", 1)[-1])
                             if task["project_root"] != root:
                                 raise ValueError("Lượt dựng không thuộc Project đang mở.")
-                            self._send_json(200, {"ok": True, "task": task})
+                            self._send_json(200, {"ok": True, "task": describe_task(studio.jobs, task)})
                         return
                     if path == "/api/editor/server-health":
                         from sunny_workstation import VERSION

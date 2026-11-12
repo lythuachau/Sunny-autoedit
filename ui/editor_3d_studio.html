@@ -4002,7 +4002,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     const shots = summary.shots_detail || [];
     const content = (currentLiveState?.contents || []).find(item => item.content_id === project.content_id);
     const title = content?.title || project.audio_name || project.draft_name || 'Dự án CapCut';
-    const jobLabels = {pc_review:'NAS sẵn sàng · chờ kiểm tra', ready_wait_export:'Đã duyệt · chờ xuất', export_requested:'Đã yêu cầu xuất', exported:'Đã xuất', excluded:'Bản cũ · đã thay thế', failed:'Dựng chưa hoàn tất', unavailable:'Chưa xác nhận trạng thái'};
+    const jobLabels = {pc_review:'Đã dựng · chờ duyệt', ready_wait_export:'Đã duyệt · chờ xuất', export_requested:'Đã yêu cầu xuất', exported:'Đã xuất', excluded:'Bản cũ · đã thay thế', failed:'Dựng chưa hoàn tất', unavailable:'Chưa xác nhận trạng thái'};
     const jobLabel = project.handoff_pending ? 'Cần đối chiếu bàn giao' : jobLabels[project.job_state] || 'Chưa xác nhận trạng thái';
     const edited = !!project.last_handoff_at;
     const draftSummary = project.draft_summary || {};

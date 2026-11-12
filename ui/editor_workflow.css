@@ -34,3 +34,5 @@
   .workflow-dialog-actions .btn-3d { width: 100%; }
   .workflow-transfer { flex-direction: column; align-items: flex-start; }
 }
+
+.workflow-stages{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.workflow-stage{font-size:11px;line-height:1.4;padding:5px 8px;border:1px solid rgba(229,202,147,.22);border-radius:7px;color:#e5ca93;background:rgba(229,202,147,.04)}.workflow-stage[data-ready="true"]{border-color:rgba(148,210,185,.35);color:#bce6d4;background:rgba(148,210,185,.06)}

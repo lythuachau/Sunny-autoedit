@@ -100,6 +100,14 @@ def load_history(studio, project, *, decorate: bool = True) -> list[dict]:
                     == verification.get("nas_revision")
                 ),
             )
+            if job:
+                from .workflow_status import workflow_status
+
+                item["workflow"] = workflow_status(
+                    job,
+                    nas_available=nas_exists,
+                    local_available=item["local_available"],
+                )
     return rows
 
 
