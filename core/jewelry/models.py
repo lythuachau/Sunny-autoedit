@@ -259,6 +259,10 @@ class JewelryPlan(Model):
     batch_id: str = Field(min_length=1)
     repo_root: str = Field(min_length=1)
     audio: AudioEditPlan
+    caption_script: str = ""
+    caption_timing_source: Literal[
+        "recognized_words", "estimated_script", "unknown"
+    ] = "unknown"
     shots: list[Shot] = Field(min_length=1)
     music_path: str = ""
     music_mode: Literal["auto", "file", "none"] = "auto"

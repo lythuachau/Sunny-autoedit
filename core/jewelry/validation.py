@@ -61,6 +61,10 @@ def _resolve_draft_media_path(raw_path: str, project_path: Path) -> Path:
 
 def plan_fingerprint(plan: JewelryPlan) -> str:
     excluded = {"mix"} if plan.mix is None else set()
+    if not plan.caption_script:
+        excluded.add("caption_script")
+    if plan.caption_timing_source == "unknown":
+        excluded.add("caption_timing_source")
     if not plan.configuration_fingerprint:
         excluded.add("configuration_fingerprint")
     if not plan.source_scope_fingerprint:

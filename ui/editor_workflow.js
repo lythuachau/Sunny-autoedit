@@ -285,24 +285,6 @@
     $('realBuildPacketsBox').scrollIntoView({block: 'center', behavior: 'smooth'});
   }
 
-  async function reviewScript(jobId) {
-    try {
-      const data = await api('/api/editor/review/context', {...context(), job_id: jobId});
-      const differences = data.comparison.differences || [];
-      await confirmAction({title: 'Đối chiếu lời đọc và kịch bản', body: `<p>Nghe audio và xử lý từng chênh lệch. Xác nhận chỉ ghi nhận duyệt lời, không đổi audio, timeline hoặc tự xuất video.</p><audio controls preload="none" src="${escape(data.audio_url)}" style="width:100%"></audio><details class="atelier-flow-details"><summary>Kịch bản gốc</summary><p style="white-space:pre-wrap">${escape(data.script_text)}</p></details>${differences.map((difference, index) => `<div class="workflow-review-difference"><b>Chênh lệch ${index + 1}</b><p>Lời nhận dạng: ${escape(difference.transcript_tokens.join(' ') || '(không có)')}</p><p>Kịch bản: ${escape(difference.script_tokens.join(' ') || '(không có)')}</p><label>Cách xử lý<select data-script-decision="${index}"><option value="">Chọn sau khi nghe đối chiếu</option><option value="correct_asr">Nhận dạng sai, lời thực tế đúng kịch bản</option><option value="keep_spoken">Chấp nhận lời đọc khác kịch bản</option></select></label></div>`).join('')}${!differences.length ? (data.comparison.status === 'matched' ? '<p>Nhận dạng không phát hiện chênh lệch; có thể nghe kiểm tra lại trước khi xác nhận.</p>' : '<p class="workflow-warning">Chưa có báo cáo chênh lệch đầy đủ; cần tự nghe và đối chiếu trước khi xác nhận.</p>') : ''}<label>Ghi nhận đối chiếu<textarea id="workflowScriptNote" maxlength="4000" placeholder="Nêu kết quả nghe và lý do chấp nhận các điểm khác biệt…"></textarea></label>`, label: 'Xác nhận đã đối chiếu lời', run: async () => {
-        const note = $('workflowScriptNote').value.trim();
-        if (!note) throw new Error('Điền kết quả đối chiếu trước khi xác nhận.');
-        const decisions = differences.map((difference, index) => {
-          const resolution = $('workflowDialogBody').querySelector(`[data-script-decision="${index}"]`).value;
-          if (!resolution) throw new Error(`Chọn cách xử lý chênh lệch ${index + 1}.`);
-          return {difference_index: index, resolution, reason: note, observation_reference: 'Đã nghe audio và xem đối chiếu trong Editor Studio', user_approval: resolution === 'keep_spoken' ? note : ''};
-        });
-        const result = await api('/api/editor/review/script', {...context(), job_id: jobId, expected_revision: data.revision, evidence_fingerprint: data.evidence_fingerprint, confirmed: true, note, decisions});
-        await refreshBuildLogsOnly(); await pollTasks(); showToast(result.message);
-      }});
-    } catch (error) { showToast(error.message); }
-  }
-
   async function reviewVisual(jobId) {
     try {
       showToast('Đang lấy bộ ảnh bằng chứng đúng phạm vi từng cảnh…');
@@ -325,7 +307,7 @@
 
   function projectActions(project) {
     const args = atelierInlineArgs(project.job_id, project.draft_name);
-    return `${lifecycleMarkup(project.workflow)}${project.workflow?.script?.required ? `<p class="workflow-warning">${escape(project.workflow.script.label)} · ${project.workflow.script.difference_count} chênh lệch. Draft được giữ nguyên, chưa đủ điều kiện duyệt/xuất.</p>` : ''}<div class="atelier-handoff-actions">${project.can_handoff ? `<button type="button" class="btn-3d" onclick="SunnyWorkflow.reviewScript(${atelierInlineArgs(project.job_id)})">Đối chiếu lời đọc</button><button type="button" class="btn-3d" onclick="SunnyWorkflow.reviewVisual(${atelierInlineArgs(project.job_id)})">Duyệt hình từng cảnh</button>` : ''}${window.SunnyWorkstation?.projectActions(project) || ''}<button type="button" class="btn-3d btn-secondary-3d" ${project.can_download ? '' : 'disabled'} onclick="SunnyWorkflow.download(${args})">Tải gói draft</button><button type="button" class="btn-3d btn-primary-3d" ${project.can_handoff ? '' : 'disabled'} onclick="SunnyWorkflow.pickZip(${args})">Gửi ZIP bản sửa từ PC này</button>${currentLiveState?.client_on_server && project.can_handoff && project.local_available && project.can_server_handoff ? `<button type="button" class="atelier-text-action" onclick="syncPcDraftToNasUI(${args})">Bản CapCut trên máy chủ…</button>` : ''}</div><p class="atelier-handoff-note">${project.handoff_pending ? 'Đang đối chiếu biên nhận. Giữ bản NAS và tải lại kết quả trước khi thao tác tiếp.' : project.job_state === 'excluded' ? (project.can_download ? 'Bản cũ đã được thay thế · chỉ tải về tham khảo, không nhận sửa đè lên NAS.' : 'Bản cũ đã được thay thế; không còn draft tại vị trí NAS này. Giữ lịch sử để đối chiếu.') : !project.can_download ? 'Chưa tìm thấy draft NAS. Kiểm tra kết nối và tải lại kết quả.' : project.last_handoff_at ? 'Đã nhận bản sửa ' + escape(atelierDisplayDate(project.last_handoff_at, true)) + ' · phiên bản trước được giữ trong _VERSIONS. Bản sửa vẫn cần kiểm tra trước khi xuất.' : 'Tải về PC riêng → chỉnh trong CapCut → gom đủ media và gửi ZIP. Bản dựng sẵn sàng chưa đồng nghĩa đã duyệt hoặc đã xuất video.'}</p>${project.local_sync_status === 'failed' ? `<p class="workflow-warning">Bản máy chủ chưa đồng bộ; draft NAS vẫn còn để tải về. ${escape(project.local_sync_error || '')}</p>` : ''}`;
+    return `${lifecycleMarkup(project.workflow)}${project.workflow?.subtitles?.warning ? `<p class="atelier-handoff-note">${escape(project.workflow.subtitles.warning)}</p>` : ''}<div class="atelier-handoff-actions">${project.can_handoff ? `<button type="button" class="btn-3d" onclick="SunnyWorkflow.reviewVisual(${atelierInlineArgs(project.job_id)})">Duyệt hình từng cảnh</button>` : ''}${window.SunnyWorkstation?.projectActions(project) || ''}<button type="button" class="btn-3d btn-secondary-3d" ${project.can_download ? '' : 'disabled'} onclick="SunnyWorkflow.download(${args})">Tải gói draft</button><button type="button" class="btn-3d btn-primary-3d" ${project.can_handoff ? '' : 'disabled'} onclick="SunnyWorkflow.pickZip(${args})">Gửi ZIP bản sửa từ PC này</button>${currentLiveState?.client_on_server && project.can_handoff && project.local_available && project.can_server_handoff ? `<button type="button" class="atelier-text-action" onclick="syncPcDraftToNasUI(${args})">Bản CapCut trên máy chủ…</button>` : ''}</div><p class="atelier-handoff-note">${project.handoff_pending ? 'Đang đối chiếu biên nhận. Giữ bản NAS và tải lại kết quả trước khi thao tác tiếp.' : project.job_state === 'excluded' ? (project.can_download ? 'Bản cũ đã được thay thế · chỉ tải về tham khảo, không nhận sửa đè lên NAS.' : 'Bản cũ đã được thay thế; không còn draft tại vị trí NAS này. Giữ lịch sử để đối chiếu.') : !project.can_download ? 'Chưa tìm thấy draft NAS. Kiểm tra kết nối và tải lại kết quả.' : project.last_handoff_at ? 'Đã nhận bản sửa ' + escape(atelierDisplayDate(project.last_handoff_at, true)) + ' · phiên bản trước được giữ trong _VERSIONS. Bản sửa vẫn cần kiểm tra trước khi xuất.' : 'Tải về PC riêng → chỉnh trong CapCut → gom đủ media và gửi ZIP. Bản dựng sẵn sàng chưa đồng nghĩa đã duyệt hoặc đã xuất video.'}</p>${project.local_sync_status === 'failed' ? `<p class="workflow-warning">Bản máy chủ chưa đồng bộ; draft NAS vẫn còn để tải về. ${escape(project.local_sync_error || '')}</p>` : ''}`;
   }
 
   async function download(jobId, draftName) {
@@ -433,7 +415,7 @@
     pollTasks();
   }
 
-  window.SunnyWorkflow = {reviewVisual, reviewScript, confirmAction, start, source, renderReadiness, scheduleCheck, stateChanged, projectActions, download, pickZip, serverHandoff, cleanup};
+  window.SunnyWorkflow = {reviewVisual, confirmAction, start, source, renderReadiness, scheduleCheck, stateChanged, projectActions, download, pickZip, serverHandoff, cleanup};
   document.addEventListener('change', event => {
     if (event.target.matches('#workflowZipInput')) receiveZip();
     if (event.target.matches('.real-content-chk, #atelierSelectAll, #strictSkuMatchChk, #smartAudioTrimChk, #shootDateInput, #editorProjectRoot')) scheduleCheck();

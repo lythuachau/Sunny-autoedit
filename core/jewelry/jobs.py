@@ -11,7 +11,7 @@ from draft_ai_agent.job_store import JobStore
 
 from .draft import MateDraftBuilder
 from .ledger import SourceLedger
-from .media import input_path, prepare_audio, quiet_waveform_guard
+from .media import file_hash, input_path, prepare_audio, quiet_waveform_guard
 from .mix import DEFAULT_MIX_REFERENCE, learn_mix
 from .models import (
     AudioEditPlan,
@@ -1185,7 +1185,6 @@ class JewelryJobs:
                                 "trimmed_silence_sec": trimmed_sec,
                                 "voice_segments": len(loaded.spans),
                                 "sheet_status": loaded.sheet_status,
-                                "script_review_required": loaded.sheet_status == "needs_review",
                                 "timing_source": "recognized_words",
                             },
                         )
@@ -1364,7 +1363,6 @@ class JewelryJobs:
                 "trimmed_silence_sec": trimmed_sec,
                 "voice_segments": len(spans),
                 "sheet_status": sheet_status,
-                "script_review_required": sheet_status == "needs_review",
                 "timing_source": timing_source,
                 "audio_fallback": locals().get("audio_fallback", ""),
             },
@@ -2182,6 +2180,35 @@ class JewelryJobs:
         if plan.audio.model_dump() != saved_audio.model_dump():
             raise ValueError("Kế hoạch không dùng đúng audio sau cắt đã chốt")
         request = self.request(job.batch_id)
+        caption_report = None
+        if request.script_mode == "package":
+            from .subtitles import correct_subtitles
+
+            if plan.caption_script and plan.caption_script != job.script_text:
+                raise ValueError("Phụ đề cần dùng đúng kịch bản nguồn của hồ sơ")
+            timing_source = job.verification.get("timing_source", "unknown")
+            plan = JewelryPlan.model_validate(
+                plan.model_dump()
+                | {
+                    "caption_script": job.script_text,
+                    "caption_timing_source": timing_source,
+                }
+            )
+            caption_report = correct_subtitles(plan.audio, job.script_text).report()
+            caption_report["timing_source"] = timing_source
+            if timing_source != "recognized_words":
+                caption_report["status"] = "timing_unverified"
+                caption_report["warnings"].append(
+                    "Chưa có mốc nhận dạng thực tế; không coi thời gian ước lượng là phụ đề đã căn."
+                )
+            presentation = (
+                request.configuration.automation.presentation
+                if request.configuration and request.configuration.automation
+                else None
+            )
+            caption_report["captions_enabled"] = bool(
+                presentation and presentation.captions.enabled
+            )
         if (
             request.configuration is not None
             and plan.configuration_fingerprint != request.configuration.fingerprint()
@@ -2204,7 +2231,11 @@ class JewelryJobs:
             raise ValueError(
                 "Đã có mức âm tham chiếu người dùng chỉnh; khai báo mix phù hợp với nguồn thay vì dùng gain mặc định"
             )
-        validate_sources(plan, request.configuration, allow_pending_script=request.script_mode == "package")
+        validate_sources(
+            plan,
+            request.configuration,
+            allow_pending_script=request.script_mode == "package",
+        )
         if request.script_mode == "package":
             library, request = self._project_library(job)
             library.validate_plan(job, request, plan)
@@ -2213,6 +2244,30 @@ class JewelryJobs:
         try:
             path = self.base.folder(job_id) / f"jewelry_plan_r{job.revision}.json"
             write_json(path, plan.model_dump())
+            caption_record = {}
+            if caption_report is not None:
+                caption_path = path.with_name(
+                    f"subtitle_correction_r{job.revision}.json"
+                )
+                write_json(caption_path, caption_report)
+                caption_record = {
+                    "subtitle_correction": {
+                        key: caption_report[key]
+                        for key in (
+                            "policy",
+                            "status",
+                            "change_count",
+                            "warnings",
+                            "captions_enabled",
+                            "timing_source",
+                        )
+                    }
+                    | {
+                        "report_path": str(caption_path),
+                        "report_hash": file_hash(caption_path),
+                        "plan_file_hash": file_hash(path),
+                    },
+                }
             self.ledger.reserve(plan, replace_job_reservations=True)
             ready = self._update(
                 job,
@@ -2220,6 +2275,7 @@ class JewelryJobs:
                 "Đã phân bổ nguồn và chuyển cảnh cho kế hoạch",
                 plan_path=str(path),
                 verification=job.verification
+                | caption_record
                 | (
                     {"usage_mirror_pending": False, "usage_mirror_error": ""}
                     if request.script_mode == "package"

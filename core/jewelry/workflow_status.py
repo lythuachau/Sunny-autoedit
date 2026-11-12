@@ -2,16 +2,52 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .media import file_hash
+from .models import JewelryPlan
 from .project import fingerprint
 from .validation import draft_fingerprint
-from .workflow_reviews import script_status, visual_status
+from .workflow_reviews import visual_status
 
 BUILT_STATES = {"pc_review", "ready_wait_export", "export_requested", "exported"}
 
 
+def subtitle_status(job) -> dict:
+    record = job.verification.get("subtitle_correction", {})
+    try:
+        plan = JewelryPlan.model_validate_json(
+            Path(job.plan_path).read_text(encoding="utf-8")
+        )
+        if (
+            not plan.caption_script
+            or plan.caption_script != job.script_text
+            or record.get("plan_file_hash") != file_hash(Path(job.plan_path))
+            or record.get("report_hash") != file_hash(Path(record["report_path"]))
+        ):
+            raise ValueError("Chưa có bản phụ đề tự sửa gắn với kế hoạch hiện tại")
+        enabled = record.get("captions_enabled") is True
+        return {
+            "state": record["status"] if enabled else "disabled",
+            "ready": not enabled or record["status"] == "corrected",
+            "label": "Phụ đề đã sửa theo kịch bản"
+            if enabled and record["status"] == "corrected"
+            else "Phụ đề có đoạn chưa căn được"
+            if enabled
+            else "Phụ đề đang tắt",
+            "change_count": record.get("change_count", 0),
+            "warning": " · ".join(record.get("warnings", [])) if enabled else "",
+        }
+    except (OSError, ValueError, KeyError, TypeError):
+        return {
+            "state": "legacy",
+            "ready": False,
+            "label": "Tự sửa phụ đề ở lượt dựng mới",
+            "warning": "Lượt dựng mới tự sửa chữ phụ đề theo kịch bản, không cần duyệt lời đọc. Draft hiện tại được giữ nguyên.",
+        }
+
+
 def workflow_status(job, *, nas_available: bool, local_available: bool) -> dict:
     verification = job.verification
-    script = script_status(job)
+    subtitles = subtitle_status(job)
     visual = visual_status(job)
     built = job.state in BUILT_STATES and verification.get("structural_passed") is True
     approved = False
@@ -19,12 +55,9 @@ def workflow_status(job, *, nas_available: bool, local_available: bool) -> dict:
         from .jobs import JewelryJobs
 
         try:
-            approved = (
-                not script["required"]
-                and not visual["required"]
-                and draft_fingerprint(JewelryJobs._active_pc_draft_path(job))
-                == verification.get("draft_fingerprint")
-            )
+            approved = not visual["required"] and draft_fingerprint(
+                JewelryJobs._active_pc_draft_path(job)
+            ) == verification.get("draft_fingerprint")
         except (OSError, ValueError):
             approved = False
     exported = (
@@ -51,7 +84,7 @@ def workflow_status(job, *, nas_available: bool, local_available: bool) -> dict:
             "label": "Đã duyệt trong CapCut" if approved else "Chờ duyệt trong CapCut",
             "ready": approved,
         },
-        {"key": "script", "label": script["label"], "ready": not script["required"]},
+        {"key": "subtitles", "label": subtitles["label"], "ready": subtitles["ready"]},
         {"key": "visual", "label": visual["label"], "ready": not visual["required"]},
         {
             "key": "export",
@@ -70,7 +103,7 @@ def workflow_status(job, *, nas_available: bool, local_available: bool) -> dict:
         "pc_approved": approved,
         "exported": exported,
         "job_revision": job.revision,
-        "script": script,
+        "subtitles": subtitles,
         "visual": visual,
     }
 

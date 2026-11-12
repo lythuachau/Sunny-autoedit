@@ -13,6 +13,7 @@ from .animations import (
 )
 from .media import file_hash
 from .stickers import add_stickers, inspect_stickers, validate_stickers
+from .subtitles import correct_subtitles
 from .text_highlights import apply_text_highlights, style_ranges
 
 PRESENTATION_TRACKS = {"Title", "Captions", "Logo"}
@@ -48,10 +49,15 @@ def clipped_range(
     return start, end - start
 
 
-def caption_rows(audio, settings) -> list[dict]:
+def caption_rows(audio, settings, canonical_script: str = "") -> list[dict]:
     rows = []
     current = None
-    for word in audio.mapped_words:
+    words = (
+        correct_subtitles(audio, canonical_script).words
+        if canonical_script.strip()
+        else audio.mapped_words
+    )
+    for word in words:
         text = word.text.strip()
         if not text:
             continue
@@ -61,7 +67,7 @@ def caption_rows(audio, settings) -> list[dict]:
             current
             and word.start_us >= current["end_us"]
             and (
-                current["count"] >= settings.max_words
+                current["count"] + len(text.split()) > settings.max_words
                 or len(current["text"]) + len(text) + 1 > settings.max_characters
             )
         )
@@ -70,7 +76,7 @@ def caption_rows(audio, settings) -> list[dict]:
                 "text": text,
                 "start_us": word.start_us,
                 "end_us": word.end_us,
-                "count": 1,
+                "count": len(text.split()),
             }
             rows.append(current)
         else:
@@ -81,7 +87,7 @@ def caption_rows(audio, settings) -> list[dict]:
             current["text"] += " " + text
             current["start_us"] = min(current["start_us"], word.start_us)
             current["end_us"] = max(current["end_us"], word.end_us)
-            current["count"] += 1
+            current["count"] += len(text.split())
     if not rows:
         raise ValueError(
             "Chưa có mốc từ để tạo phụ đề; không gọi ASR mới hoặc đoán thời gian"
@@ -134,7 +140,11 @@ def validate_presentation(plan, configuration, library) -> None:
             plan.audio.duration_us,
         )
     if presentation.captions.enabled:
-        caption_rows(plan.audio, presentation.captions)
+        if plan.caption_script and plan.caption_timing_source != "recognized_words":
+            raise ValueError(
+                "Phụ đề cần mốc từ nhận dạng thực tế; bật nhận dạng audio và thử dựng lại."
+            )
+        caption_rows(plan.audio, presentation.captions, plan.caption_script)
     if presentation.logo.enabled:
         validate_logo(presentation.logo.path, presentation.logo.sha256)
         clipped_range(
@@ -224,7 +234,7 @@ def add_presentation(
         )
     if presentation.captions.enabled:
         script.add_track(library.TrackType.text, "Captions", absolute_index=3)
-        for row in caption_rows(plan.audio, presentation.captions):
+        for row in caption_rows(plan.audio, presentation.captions, plan.caption_script):
             script.add_segment(
                 text_segment(
                     library,
@@ -337,7 +347,7 @@ def inspect_presentation(plan, configuration, content: dict) -> list[str]:
         )
     if presentation and presentation.captions.enabled:
         expected["Captions"] = (
-            caption_rows(plan.audio, presentation.captions),
+            caption_rows(plan.audio, presentation.captions, plan.caption_script),
             presentation.captions.appearance,
         )
     for name in ("Title", "Captions"):
