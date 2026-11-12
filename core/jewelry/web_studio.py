@@ -1573,6 +1573,10 @@ class StudioWebServer:
                         _log("  ⚠️ Lời đọc còn chờ đối chiếu kịch bản; vẫn tạo draft kỹ thuật, chưa duyệt hoặc xuất video.")
                     if planned_job.verification.get("audio_fallback"):
                         _log("  ⚠️ " + planned_job.verification["audio_fallback"])
+                    alignment = summary.get("timing_alignment", {})
+                    _log(f"  Căn điểm cắt: {alignment.get('mode', 'chưa xác nhận')} · {alignment.get('word_aligned_count', 0)}/{alignment.get('cut_count', 0)} mối nối theo ranh giới từ.")
+                    for warning in alignment.get("warnings", []):
+                        _log("  ⚠️ " + warning)
                     planned_ids.append(jid)
                     if progress:
                         progress({"content_id": cid, "state": "planned"})

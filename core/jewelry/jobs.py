@@ -1638,6 +1638,15 @@ class JewelryJobs:
             target_shot_us,
             effective_max_shot_us,
         )
+        from .audio_timing import align_beats_to_words
+
+        timing_source = job.verification.get("timing_source") or (
+            "recognized_words" if str(job.verification.get("audio_engine", "")).startswith("groq") else "estimated_script"
+        )
+        beat_items, timing_alignment = align_beats_to_words(
+            beat_items, saved_audio.mapped_words, minimum_us=min_shot_us,
+            maximum_us=effective_max_shot_us, recognized=timing_source == "recognized_words",
+        )
         chosen_shots = len(beat_items)
         max_seg_d = max(b["duration_us"] for b in beat_items)
         req_clip_d = max_seg_d + 2 * handle_us if chosen_shots > 1 else total_us
@@ -1900,6 +1909,7 @@ class JewelryJobs:
                     "transition": trans_name or "(Kết thúc)",
                     "beat_title": beat_title,
                     "beat_clause": beat_clause,
+                    "spoken_text": beat_items[idx].get("spoken_text", ""),
                 }
             )
 
@@ -1987,6 +1997,7 @@ class JewelryJobs:
             "sku_match_method": sku_match_method,
             "script_product_hint": script_product_hint,
             "sku_warning": sku_warning,
+            "timing_alignment": timing_alignment,
             "shots_detail": shots_detail,
         }
         return self._update(
