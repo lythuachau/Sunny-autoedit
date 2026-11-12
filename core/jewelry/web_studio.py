@@ -479,7 +479,7 @@ class StudioWebServer:
                     length = int(self.headers.get("Content-Length", "0"))
                     sku_scope = ""
                     editor_scope = ""
-                    protected_editor = path.startswith(("/api/editor/build/", "/api/editor/handoff/", "/api/editor/cleanup/")) or path in {"/api/editor/auto-build", "/api/editor/sync-pc-to-nas", "/api/editor/cleanup-old-builds", "/api/editor/open-drafts-dir", "/api/editor/check-capcut", "/api/editor/quick-create-sku"}
+                    protected_editor = path.startswith(("/api/editor/build/", "/api/editor/handoff/", "/api/editor/cleanup/", "/api/editor/review/")) or path in {"/api/editor/auto-build", "/api/editor/sync-pc-to-nas", "/api/editor/cleanup-old-builds", "/api/editor/open-drafts-dir", "/api/editor/check-capcut", "/api/editor/quick-create-sku"}
                     if protected_editor:
                         editor_scope = self._check_editor_origin(local_only=path in {"/api/editor/open-drafts-dir", "/api/editor/check-capcut", "/api/editor/sync-pc-to-nas", "/api/editor/handoff/server-preview"})
                         if path == "/api/editor/handoff/upload":
