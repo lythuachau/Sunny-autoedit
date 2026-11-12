@@ -14,6 +14,7 @@ from zipfile import ZIP_STORED, ZipFile
 from pydantic import Field
 
 from draft_ai_agent.draft_store import DraftStore
+from sunny_workstation.common import is_empty_optional_draft_json
 
 from .capcut_env import archive_superseded_draft, default_capcut_drafts_dir
 from .editor_operations import tree_revision, workflow_lock
@@ -329,7 +330,7 @@ class HandoffService:
             return value
 
         for path in folder.rglob("*.json"):
-            if path.name == MANIFEST:
+            if path.name == MANIFEST or is_empty_optional_draft_json(path, folder):
                 continue
             if path.stat().st_size > 30_000_000:
                 raise ValueError("JSON dự án vượt 30 MB.")

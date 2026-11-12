@@ -74,6 +74,10 @@ def read_json(path: Path, default=None):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def is_empty_optional_draft_json(path: Path, draft_root: Path) -> bool:
+    return path == draft_root / "draft_biz_config.json" and path.stat().st_size == 0
+
+
 def digest(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()

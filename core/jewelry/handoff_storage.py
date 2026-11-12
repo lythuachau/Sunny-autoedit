@@ -7,6 +7,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from draft_ai_agent.draft_store import DraftStore
+from sunny_workstation.common import is_empty_optional_draft_json
 
 from .editor_operations import file_lock, tree_revision
 from .project import LOCAL_ZONE
@@ -39,6 +40,8 @@ def prepare_draft_copy(
         return value
 
     for path in stage.rglob("*.json"):
+        if is_empty_optional_draft_json(path, stage):
+            continue
         if path.stat().st_size > 30_000_000:
             raise ValueError(
                 "Tệp JSON trong gói draft vượt 30 MB; kiểm tra lại gói dự án."

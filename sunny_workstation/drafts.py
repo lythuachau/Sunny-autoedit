@@ -14,6 +14,7 @@ from .common import (
     atomic_json,
     digest,
     extract_archive,
+    is_empty_optional_draft_json,
     read_json,
     revision,
     safe_files,
@@ -112,7 +113,7 @@ class DraftTransfers:
             return value
 
         for file in source.rglob("*.json"):
-            if file.name == MANIFEST:
+            if file.name == MANIFEST or is_empty_optional_draft_json(file, source):
                 continue
             value = rewrite(read_json(file))
             if file.name == "draft_content.json":
@@ -229,7 +230,9 @@ class DraftTransfers:
             return PORTABLE + "/" + relative.as_posix()
 
         for file in list(snapshot.rglob("*.json")):
-            if file.name != MANIFEST:
+            if file.name != MANIFEST and not is_empty_optional_draft_json(
+                file, snapshot
+            ):
                 atomic_json(file, rewrite(read_json(file)))
 
     def accept_receipt(self, receipt: dict):
