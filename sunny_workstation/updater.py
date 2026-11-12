@@ -12,6 +12,7 @@ from .common import atomic_json, digest, extract_archive, read_json, safe_files
 
 
 def validate_release(folder: Path, *, kind="workstation", version=""):
+    folder = folder.resolve(strict=True)
     manifest = read_json(folder / "release.json")
     if (
         manifest.get("kind") != kind
@@ -44,6 +45,7 @@ def validate_release(folder: Path, *, kind="workstation", version=""):
 
 
 def prepare_update(home: Path, archive: Path, release: dict):
+    home = home.resolve(strict=True)
     if digest(archive) != release["sha256"]:
         raise ValueError("SHA-256 gói cập nhật không khớp; giữ nguyên bản đang chạy.")
     versions = home / "versions"

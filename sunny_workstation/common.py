@@ -150,6 +150,7 @@ def safe_files(root: Path):
 
 
 def revision(root: Path) -> str:
+    root = root.resolve(strict=True)
     entries = []
     for path in safe_files(root):
         info = path.stat()

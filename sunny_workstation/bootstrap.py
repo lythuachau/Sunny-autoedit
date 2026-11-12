@@ -9,6 +9,9 @@ from .updater import activate, prepare_update, validate_release
 
 
 def install(home: Path, bundle: Path):
+    home = home.resolve()
+    home.mkdir(parents=True, exist_ok=True)
+    bundle = bundle.resolve(strict=True)
     config = read_json(bundle / "connection.json")
     current = Path(__file__).resolve().parents[1]
     manifest = validate_release(current)
