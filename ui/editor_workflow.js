@@ -157,7 +157,9 @@
     modalBusy = false;
     dialog.returnValue = "";
     dialog.showModal();
-    cancel.focus();
+    cancel.focus({preventScroll: true});
+    dialog.scrollTop = 0;
+    $('workflowDialogBody').scrollTop = 0;
     return new Promise(resolve => {
       cancel.onclick = () => dialog.close('cancel');
       confirm.onclick = async () => {

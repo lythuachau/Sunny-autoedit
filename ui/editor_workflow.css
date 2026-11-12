@@ -40,3 +40,5 @@
 .workflow-review-difference{padding:12px;margin:10px 0;border:1px solid rgba(229,202,147,.22);border-radius:10px}.workflow-review-difference p{overflow-wrap:anywhere}.workflow-review-difference label{display:grid;gap:6px}#workflowDialogBody textarea{display:block;width:100%;min-height:80px;margin-top:8px}#workflowDialogBody select{max-width:100%;width:100%}
 
 .workflow-visual-grid{display:grid;gap:12px}.workflow-visual-grid img{display:block;width:100%;height:auto;border-radius:8px;margin:10px 0;background:rgba(5,16,30,.3)}
+
+#workflowDialogBody select,#workflowDialogBody textarea{font:inherit;font-size:13px;color:#e8edf4;background:rgba(8,25,42,.76);border:1px solid rgba(183,205,222,.28);border-radius:8px;padding:10px;color-scheme:dark;box-sizing:border-box}#workflowDialogBody select:focus-visible,#workflowDialogBody textarea:focus-visible{outline:2px solid #e5ca93;outline-offset:2px}
