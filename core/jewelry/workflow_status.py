@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .project import fingerprint
 from .validation import draft_fingerprint
-from .workflow_reviews import script_status
+from .workflow_reviews import script_status, visual_status
 
 BUILT_STATES = {"pc_review", "ready_wait_export", "export_requested", "exported"}
 
@@ -11,15 +12,19 @@ BUILT_STATES = {"pc_review", "ready_wait_export", "export_requested", "exported"
 def workflow_status(job, *, nas_available: bool, local_available: bool) -> dict:
     verification = job.verification
     script = script_status(job)
+    visual = visual_status(job)
     built = job.state in BUILT_STATES and verification.get("structural_passed") is True
     approved = False
     if built and verification.get("pc_review_verified") is True:
         from .jobs import JewelryJobs
 
         try:
-            approved = not script["required"] and draft_fingerprint(
-                JewelryJobs._active_pc_draft_path(job)
-            ) == verification.get("draft_fingerprint")
+            approved = (
+                not script["required"]
+                and not visual["required"]
+                and draft_fingerprint(JewelryJobs._active_pc_draft_path(job))
+                == verification.get("draft_fingerprint")
+            )
         except (OSError, ValueError):
             approved = False
     exported = (
@@ -47,6 +52,7 @@ def workflow_status(job, *, nas_available: bool, local_available: bool) -> dict:
             "ready": approved,
         },
         {"key": "script", "label": script["label"], "ready": not script["required"]},
+        {"key": "visual", "label": visual["label"], "ready": not visual["required"]},
         {
             "key": "export",
             "label": "Đã xuất video"
@@ -65,6 +71,7 @@ def workflow_status(job, *, nas_available: bool, local_available: bool) -> dict:
         "exported": exported,
         "job_revision": job.revision,
         "script": script,
+        "visual": visual,
     }
 
 
@@ -88,5 +95,5 @@ def describe_task(jobs, task: dict) -> dict:
         items.append(row)
     return task | {
         "items": items,
-        "lifecycle_revision": str([(row.get("workflow") or {}) for row in items]),
+        "lifecycle_revision": fingerprint([row.get("workflow") or {} for row in items]),
     }

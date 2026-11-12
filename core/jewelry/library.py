@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 from contextvars import ContextVar
+from datetime import datetime
 from functools import wraps
 from pathlib import Path
 from typing import Literal
@@ -12,6 +13,7 @@ from pydantic import Field, field_validator, model_validator
 
 from .media import file_hash, input_path, probe_media
 from .project import (
+    LOCAL_ZONE,
     VIDEO_TYPES,
     BrollSubmission,
     ProjectModel,
@@ -106,9 +108,23 @@ class SourceVisualReview(ProjectModel):
     inspection_path: str = Field(min_length=1)
     frame_hashes: dict[str, str] = Field(min_length=1)
     sku_id: str = Field(min_length=1)
-    matches_product: bool
+    matches_product: bool | None = None
+    review_method: Literal["metadata", "human", "vision_model", "unverified"] = (
+        "unverified"
+    )
     observation_reference: str = Field(min_length=1, max_length=4000)
     notes: str = Field(min_length=1, max_length=4000)
+
+    @model_validator(mode="after")
+    def validate_review_method(self):
+        if self.review_method == "metadata" and self.matches_product is not None:
+            raise ValueError("Kiểm tra metadata không phải kết luận nội dung hình ảnh.")
+        if (
+            self.review_method in {"human", "vision_model"}
+            and self.matches_product is None
+        ):
+            raise ValueError("Duyệt hình cần kết luận rõ có khớp sản phẩm hay không.")
+        return self
 
 
 class ProjectLibrary:
@@ -121,7 +137,10 @@ class ProjectLibrary:
     def catalog(self) -> dict:
         session = _CATALOG_SESSION.get()
         key = (
-            tuple((p.name, p.stat().st_size, p.stat().st_mtime_ns) for p in sorted(self.project.records.glob("SRC_*.json"))),
+            tuple(
+                (p.name, p.stat().st_size, p.stat().st_mtime_ns)
+                for p in sorted(self.project.records.glob("SRC_*.json"))
+            ),
             tuple(sorted(self.project._deleted_skus_set())),
         )
         root_key = str(self.project.root)
@@ -169,7 +188,9 @@ class ProjectLibrary:
             for directory, subdirs, files in self.project.broll.walk(
                 follow_symlinks=False
             ):
-                subdirs[:] = [name for name in subdirs if directory / name not in archived_folders]
+                subdirs[:] = [
+                    name for name in subdirs if directory / name not in archived_folders
+                ]
                 for name in subdirs:
                     target = (directory / name).resolve()
                     if (
@@ -448,6 +469,7 @@ class ProjectLibrary:
                 "Nhãn nguồn đã thay đổi; đọc lại catalog-job trước khi kiểm tra hình"
             )
         result = review.model_dump() | {
+            "reviewed_at": datetime.now(LOCAL_ZONE).isoformat(),
             "inspection_hash": file_hash(inspection_path),
             "start_us": inspection["start_us"],
             "duration_us": inspection["duration_us"],
@@ -504,27 +526,49 @@ class ProjectLibrary:
                 (plan.shots[index - 1].transition_duration_us + 1) // 2 if index else 0
             )
             outgoing = (shot.transition_duration_us + 1) // 2
-            if not any(
-                review["matches_product"]
-                and review["metadata_fingerprint"] == metadata
-                and review["start_us"] <= shot.source_start_us - incoming
-                and review["start_us"] + review["duration_us"]
-                >= shot.source_start_us + shot.duration_us + outgoing
-                and self._evidence_current(review)
+            applicable = [
+                review
                 for review in reviews
-            ):
+                if (
+                    review["metadata_fingerprint"] == metadata
+                    and review["start_us"] <= shot.source_start_us - incoming
+                    and review["start_us"] + review["duration_us"]
+                    >= shot.source_start_us + shot.duration_us + outgoing
+                    and self._evidence_current(review)
+                )
+            ]
+            if not applicable:
                 raise ValueError(
-                    "Khoảng B-roll chưa được xem ảnh thật và review-source đúng sản phẩm; không chỉ dựa tên file"
+                    "Khoảng B-roll chưa có bằng chứng frame và metadata đúng phạm vi nguồn."
+                )
+            visual = sorted(
+                (
+                    review
+                    for review in applicable
+                    if review.get("review_method") in {"human", "vision_model"}
+                    or review.get("matches_product") is False
+                ),
+                key=lambda review: review.get("reviewed_at", ""),
+            )
+            if visual and visual[-1].get("matches_product") is False:
+                raise ValueError(
+                    f"Cảnh {index + 1} đã bị từ chối khi duyệt hình; cần chọn lại nguồn hoặc duyệt lại bằng chứng."
                 )
 
     @staticmethod
     def _evidence_current(review: dict) -> bool:
         try:
-            return file_hash(Path(review["inspection_path"])) == review[
-                "inspection_hash"
-            ] and all(
-                file_hash(Path(path)) == digest
-                for path, digest in review["frame_hashes"].items()
+            return (
+                file_hash(Path(review["inspection_path"])) == review["inspection_hash"]
+                and (
+                    not review.get("contact_path")
+                    or file_hash(Path(review["contact_path"]))
+                    == review.get("contact_hash")
+                )
+                and all(
+                    file_hash(Path(path)) == digest
+                    for path, digest in review["frame_hashes"].items()
+                )
             )
         except (OSError, KeyError):
             return False

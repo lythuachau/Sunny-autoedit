@@ -1662,6 +1662,7 @@ class JewelryJobs:
                     "shot_description": "",
                 }
             ]
+            timing_alignment = {"mode": "single_clip", "cut_count": 0, "word_aligned_count": 0, "inside_word_count": 0, "boundaries": [], "warnings": ["Chỉ đủ nguồn cho một cảnh; cần kiểm tra lại nhịp dựng."]}
 
         if chosen_shots == 1:
             cand = usable_candidates[0]
@@ -1857,8 +1858,9 @@ class JewelryJobs:
                     inspection_path=str(input_path(str(insp_json_path))),
                     frame_hashes=frame_hashes,
                     sku_id=sku_obj["sku_id"],
-                    matches_product=True,
-                    observation_reference=f"Đã trích xuất và đối chiếu {len(frame_hashes)} frame + metadata index ({cand.get('description') or cand['file_name']})",
+                    matches_product=None,
+                    review_method="metadata",
+                    observation_reference=f"Đã trích xuất {len(frame_hashes)} frame và kiểm tra metadata index; chưa duyệt nội dung hình ({cand.get('description') or cand['file_name']})",
                     notes=cand.get("description")
                     or f"B-roll chuẩn SKU {sku_obj['sku_id']}",
                 ),
@@ -1998,6 +2000,8 @@ class JewelryJobs:
             "script_product_hint": script_product_hint,
             "sku_warning": sku_warning,
             "timing_alignment": timing_alignment,
+            "source_review_method": "metadata",
+            "visual_review_required": True,
             "shots_detail": shots_detail,
         }
         return self._update(
@@ -2373,6 +2377,9 @@ class JewelryJobs:
         plan = JewelryPlan.model_validate_json(
             Path(job.plan_path).read_text(encoding="utf-8")
         )
+        if self.request(job.batch_id).script_mode == "package":
+            library, request = self._project_library(job)
+            library.validate_plan(job, request, plan)
         inspection = self._inspect_pc(job, plan)
         issues = inspection["issues"] + review_issues(job) + validate_pc_review(
             review,
@@ -2551,6 +2558,9 @@ class JewelryJobs:
         pending = review_issues(job)
         if pending:
             raise ValueError("; ".join(pending))
+        if self.request(job.batch_id).script_mode == "package":
+            library, request = self._project_library(job)
+            library.validate_plan(job, request, JewelryPlan.model_validate_json(Path(job.plan_path).read_text(encoding="utf-8")))
         text = user_message.casefold().strip()
         if not re.search(
             r"\b(?:xuất (?:video|clip|các bản|dự án)|export (?:video|clip|project))\b",

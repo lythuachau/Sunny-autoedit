@@ -346,6 +346,10 @@ class StudioWebServer:
                         self._check_editor_origin(navigation=True)
                         self._send_file(studio.workflow_reviews.audio({key: query.get(key, [""])[0] for key in ("project_root", "job_id")}))
                         return
+                    if path == "/api/editor/review/image":
+                        self._check_editor_origin(navigation=True)
+                        self._send_file(studio.workflow_reviews.image({key: query.get(key, [""])[0] for key in ("project_root", "job_id", "shot_index")}))
+                        return
                     if path.startswith("/api/editor/build/tasks"):
                         from .workflow_status import describe_task
 
@@ -646,6 +650,10 @@ class StudioWebServer:
                         self._send_json(200, studio.workflow_reviews.context(data))
                     elif path == "/api/editor/review/script":
                         self._send_json(200, studio.workflow_reviews.apply_script(data))
+                    elif path == "/api/editor/review/visual-context":
+                        self._send_json(200, studio.workflow_reviews.visual_context(data))
+                    elif path == "/api/editor/review/visual":
+                        self._send_json(200, studio.workflow_reviews.apply_visual(data))
                     elif path == "/api/editor/handoff/package":
                         command = HandoffCommand.model_validate(data)
                         archive = studio.handoffs.package(data)
