@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "source_file": "harvested_capcut_materials.json",
+  "source_sha256": "612949f09a11a6acd85ba7526b232d6ecd6336b8318a750c5842c698d7386954",
+  "native_playback_verified": false,
+  "items": [
+    {
+      "native": {
+        "resource_id": "6740868384637850120",
+        "id": "6740868384637850120",
+        "type": "in",
+        "name": "Thu phóng 1",
+        "panel": "video",
+        "material_type": "video"
+      },
+      "sample_parent": "22B1DBCE-B242-4cc7-88D1-5267FC5AD024",
+      "sample_sha256": "0ab1cae26137f196ff5c4cd6ffa373f54ae63061a28a7e303133085d1984bdae"
+    },
+    {
+      "native": {
+        "resource_id": "7535372963302886709",
+        "id": "7535372963302886709",
+        "type": "out",
+        "name": "Mở dần ra",
+        "panel": "video",
+        "material_type": "video"
+      },
+      "sample_parent": "C7C2D4D5-BFE3-4c37-925C-5596B18C679D",
+      "sample_sha256": "02f0e0393bbe5b6a8a8884e1f6f02e8c78a56aa807746effde47607b09179c62"
+    },
+    {
+      "native": {
+        "resource_id": "6798332733694153230",
+        "id": "6798332733694153230",
+        "type": "in",
+        "name": "Phóng to",
+        "panel": "video",
+        "material_type": "video"
+      },
+      "sample_parent": "AEAED1F9-7EF1-453a-A0CF-46BF344B0B09",
+      "sample_sha256": "da269e48aaa4c071e5b00a75118f68126ef44113ae158ffcc73d08cd63b075af"
+    },
+    {
+      "native": {
+        "resource_id": "6798332871267324423",
+        "id": "6798332871267324423",
+        "type": "in",
+        "name": "Trượt sang trái",
+        "panel": "video",
+        "material_type": "video"
+      },
+      "sample_parent": "64EB524D-2269-4872-B416-67CFBC5E527C",
+      "sample_sha256": "93ea4551f674ab31bf4a66c525bcc12a86b6d87b564954a3a50b10b300f4c468"
+    },
+    {
+      "native": {
+        "resource_id": "7538693368553966849",
+        "id": "7538693368553966849",
+        "type": "in",
+        "name": "Mở rộng kiểu kỳ lạ",
+        "panel": "video",
+        "material_type": "video"
+      },
+      "sample_parent": "BDCC560E-4078-4444-99DB-30CA123DDE92",
+      "sample_sha256": "ea7c763e1f36bdf0b3a6fb934e6d39bda475b78449b1d46e0c6f087069a3d220"
+    },
+    {
+      "native": {
+        "resource_id": "7446716461738889744",
+        "id": "7446716461738889744",
+        "type": "in",
+        "name": "Tia sáng diệu kỳ 2",
+        "panel": "video",
+        "material_type": "video"
+      },
+      "sample_parent": "386C9501-E96C-46dc-BDD9-8C64A48E839F",
+      "sample_sha256": "e3f11bdadd505c868a6bf6c6381785cbea9c9d3e1057cd0fee3337cb8171712a"
+    },
+    {
+      "native": {
+        "resource_id": "7227021042017899010",
+        "id": "7227021042017899010",
+        "type": "in",
+        "name": "Chèo",
+        "panel": "video",
+        "material_type": "video"
+      },
+      "sample_parent": "31470065-B580-43fb-A5BA-9150F9504BB4",
+      "sample_sha256": "d0ffef6c909725e1e36ddf604eae74528f41defe0b367b97d2715ed8da3f2c2d"
+    },
+    {
+      "native": {
+        "resource_id": "7223670693685105154",
+        "id": "7223670693685105154",
+        "type": "in",
+        "name": "Lắc chéo",
+        "panel": "video",
+        "material_type": "video"
+      },
+      "sample_parent": "A2E7A7A2-218B-42b7-AF6D-696FC1AA1FAC",
+      "sample_sha256": "57d32048010384dc32cda6ef1a0a26bd43deebbd368ee85bc9972dbdbc47d726"
+    },
+    {
+      "native": {
+        "resource_id": "6798332584276267527",
+        "id": "6798332584276267527",
+        "type": "in",
+        "name": "Thu nhỏ",
+        "panel": "video",
+        "material_type": "video"
+      },
+      "sample_parent": "3F963C53-ECBC-449b-B1E8-1D46E1D2F5B4",
+      "sample_sha256": "ba358ee083486d75bcee76408d0c8623fa35afad00792b4a5da610c2e9aac039"
+    },
+    {
+      "native": {
+        "resource_id": "6798320902548230669",
+        "id": "6798320902548230669",
+        "type": "out",
+        "name": "Mờ dần",
+        "panel": "video",
+        "material_type": "video"
+      },
+      "sample_parent": "6E2FE95E-BD85-4872-9161-523476409A7E",
+      "sample_sha256": "4499c1c4fd808cfc9a38ebc908c65f8d25cfe69b511b6d58493b79f1139da1ff"
+    },
+    {
+      "native": {
+        "resource_id": "6798320778182922760",
+        "id": "6798320778182922760",
+        "type": "in",
+        "name": "Rõ dần",
+        "panel": "video",
+        "material_type": "video"
+      },
+      "sample_parent": "872C9BA5-FBF4-4866-B0AB-C68875476EC6",
+      "sample_sha256": "04a60a78ee52cb71107baa53a5f88e791f6ac9cea3a668be591b97950035f7e3"
+    },
+    {
+      "native": {
+        "resource_id": "6798333076469453320",
+        "id": "6798333076469453320",
+        "type": "in",
+        "name": "Trượt sang phải",
+        "panel": "video",
+        "material_type": "video"
+      },
+      "sample_parent": "C570EEED-B875-4378-B85B-BE429FA937B3",
+      "sample_sha256": "71901a88367a5e0094e72f55b8e38c96344a7129b97392f67cd3dda0a24f65d3"
+    },
+    {
+      "native": {
+        "resource_id": "7221443319530787330",
+        "id": "7221443319530787330",
+        "type": "in",
+        "name": "Nếp gấp",
+        "panel": "video",
+        "material_type": "video"
+      },
+      "sample_parent": "433963D3-61CF-44cf-B155-E48A0FA3E740",
+      "sample_sha256": "7ff189a7e77834b00c537a59719ccfda049c9dde292ce297c8d1b72f9f8e059e"
+    }
+  ]
+}

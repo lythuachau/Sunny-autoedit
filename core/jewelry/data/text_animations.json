@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "source_file": "harvested_capcut_materials.json",
+  "source_sha256": "612949f09a11a6acd85ba7526b232d6ecd6336b8318a750c5842c698d7386954",
+  "native_playback_verified": false,
+  "items": [
+    {
+      "native": {
+        "resource_id": "6724921217721045515",
+        "id": "6724921217721045515",
+        "type": "in",
+        "name": "Thu nhỏ",
+        "panel": "",
+        "material_type": "sticker"
+      },
+      "sample_parent": "2FEFC5F8-DE64-4D4D-83A2-DE59F4C423D3",
+      "sample_sha256": "e534942c43c5bbc5a3eaa49c585b6b68e6bafe10ac98158c0601b8c16d3b3f0a"
+    },
+    {
+      "native": {
+        "resource_id": "7309782178110378498",
+        "id": "7309782178110378498",
+        "type": "in",
+        "name": "Ánh sao",
+        "panel": "",
+        "material_type": "sticker"
+      },
+      "sample_parent": "0E619FC4-6B2D-475A-A86C-E81A4B8E0CCB",
+      "sample_sha256": "5ee8fa3efd826bae8d795ec7589556651c9a09025e4b5ebea58b42065c2eac06"
+    },
+    {
+      "native": {
+        "resource_id": "7232172342971994626",
+        "id": "7232172342971994626",
+        "type": "loop",
+        "name": "Trôi lên",
+        "panel": "",
+        "material_type": "sticker"
+      },
+      "sample_parent": "191D3051-FF14-47e3-A8AC-DB6B6B198943",
+      "sample_sha256": "378bb8bcb37cee2d567082552c5b4eb1154e6ad9bce38536dce4b38f0dddf3d4"
+    },
+    {
+      "native": {
+        "resource_id": "7232172522752446977",
+        "id": "7232172522752446977",
+        "type": "in",
+        "name": "Nhảy vào",
+        "panel": "",
+        "material_type": "sticker"
+      },
+      "sample_parent": "3D07BA1F-601C-45E2-8962-2D2C62808C3B",
+      "sample_sha256": "464d1957e754e52f19c9dabb5776814ac302cf6468871bee3cc66b7760fc6898"
+    },
+    {
+      "native": {
+        "resource_id": "7613740065256246581",
+        "id": "7613740065256246581",
+        "type": "in",
+        "name": "Chớp sao",
+        "panel": "",
+        "material_type": "sticker"
+      },
+      "sample_parent": "FF9264AE-366F-4cab-B983-8CD04925150F",
+      "sample_sha256": "edf833a087e87776bdbd4174d834f90c85a76014542c363077387175a43ce92c"
+    },
+    {
+      "native": {
+        "resource_id": "7573604214547516673",
+        "id": "7573604214547516673",
+        "type": "in",
+        "name": "Xoay lấp lánh",
+        "panel": "",
+        "material_type": "sticker"
+      },
+      "sample_parent": "25506384-F283-4061-A11B-68A5B655CD21",
+      "sample_sha256": "246e4b0d2aadfedf333446cfd8ba8946b714ed619ffdfa0d389046af6c3d1f50"
+    },
+    {
+      "native": {
+        "resource_id": "7200685464703996417",
+        "id": "7200685464703996417",
+        "type": "in",
+        "name": "Hội tụ",
+        "panel": "",
+        "material_type": "sticker"
+      },
+      "sample_parent": "9D000B64-2221-41ca-A1ED-595E70ADCEB9",
+      "sample_sha256": "ff16e8b9f40f200869a43d7904f1dd7797f406bbd143f2ab5b1e5e54e9bf802e"
+    },
+    {
+      "native": {
+        "resource_id": "7648858733195365653",
+        "id": "7648858733195365653",
+        "type": "loop",
+        "name": "Ánh sáng dịu",
+        "panel": "",
+        "material_type": "sticker"
+      },
+      "sample_parent": "A9FAB76E-45DC-43c7-A0A0-88F74CDBA956",
+      "sample_sha256": "122c62cf5feec50972eec005878e2efc733cfc80296354b3a1e37881b3344512"
+    },
+    {
+      "native": {
+        "resource_id": "7631583886002228497",
+        "id": "7631583886002228497",
+        "type": "in",
+        "name": "Rung thu phóng",
+        "panel": "",
+        "material_type": "sticker"
+      },
+      "sample_parent": "152593C5-0F86-4f68-84B3-A40A8834EDC8",
+      "sample_sha256": "b2add6c619d18e255bcb0e76d6f12df7a8fd545d753532469ce0a527a6168e24"
+    },
+    {
+      "native": {
+        "resource_id": "7577291726457408784",
+        "id": "7577291726457408784",
+        "type": "in",
+        "name": "Món quà đặc biệt",
+        "panel": "",
+        "material_type": "sticker"
+      },
+      "sample_parent": "29994256-8EE3-4B23-92D1-AA42E20EC87D",
+      "sample_sha256": "7090c69e6b813fadb46c9aa7f22f228cbaf4478878ecbc33437098970c3f72ba"
+    },
+    {
+      "native": {
+        "resource_id": "7210980292243231233",
+        "id": "7210980292243231233",
+        "type": "in",
+        "name": "Máy chữ",
+        "panel": "",
+        "material_type": "sticker"
+      },
+      "sample_parent": "21D4C426-5AD7-408b-92EA-A291A5CE59B3",
+      "sample_sha256": "c68caca002a953dbeb9be5681b9d1492cd403c0f72089b8dcdc409504213ea68"
+    },
+    {
+      "native": {
+        "resource_id": "7626756305025256712",
+        "id": "7626756305025256712",
+        "type": "in",
+        "name": "Thu phóng theo nhịp",
+        "panel": "",
+        "material_type": "sticker"
+      },
+      "sample_parent": "6DB439C5-7274-4e20-8FDA-BC1E53FA22F5",
+      "sample_sha256": "10498bb753f5b701c8f11d711f3717b761d47f37cc84131c83b038a6fd3e7f23"
+    },
+    {
+      "native": {
+        "resource_id": "7664535412509068551",
+        "id": "7664535412509068551",
+        "type": "in",
+        "name": "Giới thiệu nhanh",
+        "panel": "",
+        "material_type": "sticker"
+      },
+      "sample_parent": "9356D11F-5863-4A68-8D0C-75B31D4D244F",
+      "sample_sha256": "26fbcf4f05c9efea00fe4403ceeaaeda41356ebe0f0b03823d9b2fac82d988b7"
+    }
+  ]
+}

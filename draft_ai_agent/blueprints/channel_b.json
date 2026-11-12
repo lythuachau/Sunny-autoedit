@@ -1,0 +1,325 @@
+{
+  "schema_version": 1,
+  "blueprint_id": "channel_b_deterministic_v1",
+  "public_channel": "B",
+  "selection": {
+    "mode": "single",
+    "default_style_id": "channel_b_little_things"
+  },
+  "api_contract": {
+    "allowed_outputs": [
+      "segment_id",
+      "story_role",
+      "importance",
+      "emotion",
+      "highlight_phrase"
+    ],
+    "forbidden_outputs": [
+      "track",
+      "template_key",
+      "animation_key",
+      "sfx_template",
+      "transition",
+      "keyframe",
+      "color"
+    ]
+  },
+  "variants": [
+    {
+      "style_id": "channel_b_little_things",
+      "public_channel": "B",
+      "sample_count": 21,
+      "timeline": {
+        "duration_us": {
+          "median": 171933333,
+          "p25": 121900000,
+          "p75": 189366666
+        },
+        "track_count_mode": {
+          "audio": 3,
+          "effect": 8,
+          "sticker": 1,
+          "text": 3,
+          "video": 1
+        },
+        "segment_count_median": {
+          "audio": 6,
+          "effect": 34,
+          "sticker": 4,
+          "text": 98,
+          "video": 27
+        },
+        "normalized_bins": [
+          {
+            "index": 0,
+            "range": [
+              0.0,
+              0.0833
+            ],
+            "text_share": 0.1543,
+            "animation_per_text": 0.0818,
+            "sfx_share": 0.4533,
+            "highlight_per_text": 0.6258
+          },
+          {
+            "index": 1,
+            "range": [
+              0.0833,
+              0.1667
+            ],
+            "text_share": 0.1228,
+            "animation_per_text": 0.0988,
+            "sfx_share": 0.0667,
+            "highlight_per_text": 0.7233
+          },
+          {
+            "index": 2,
+            "range": [
+              0.1667,
+              0.25
+            ],
+            "text_share": 0.0946,
+            "animation_per_text": 0.1436,
+            "sfx_share": 0.0533,
+            "highlight_per_text": 0.6308
+          },
+          {
+            "index": 3,
+            "range": [
+              0.25,
+              0.3333
+            ],
+            "text_share": 0.0927,
+            "animation_per_text": 0.178,
+            "sfx_share": 0.12,
+            "highlight_per_text": 0.712
+          },
+          {
+            "index": 4,
+            "range": [
+              0.3333,
+              0.4167
+            ],
+            "text_share": 0.0917,
+            "animation_per_text": 0.1481,
+            "sfx_share": 0.1067,
+            "highlight_per_text": 0.5873
+          },
+          {
+            "index": 5,
+            "range": [
+              0.4167,
+              0.5
+            ],
+            "text_share": 0.083,
+            "animation_per_text": 0.152,
+            "sfx_share": 0.1333,
+            "highlight_per_text": 0.6667
+          },
+          {
+            "index": 6,
+            "range": [
+              0.5,
+              0.5833
+            ],
+            "text_share": 0.0728,
+            "animation_per_text": 0.1867,
+            "sfx_share": 0.0133,
+            "highlight_per_text": 0.6733
+          },
+          {
+            "index": 7,
+            "range": [
+              0.5833,
+              0.6667
+            ],
+            "text_share": 0.0776,
+            "animation_per_text": 0.1812,
+            "sfx_share": 0.04,
+            "highlight_per_text": 0.6062
+          },
+          {
+            "index": 8,
+            "range": [
+              0.6667,
+              0.75
+            ],
+            "text_share": 0.0684,
+            "animation_per_text": 0.1702,
+            "sfx_share": 0.0,
+            "highlight_per_text": 0.5816
+          },
+          {
+            "index": 9,
+            "range": [
+              0.75,
+              0.8333
+            ],
+            "text_share": 0.0611,
+            "animation_per_text": 0.1349,
+            "sfx_share": 0.0133,
+            "highlight_per_text": 0.6429
+          },
+          {
+            "index": 10,
+            "range": [
+              0.8333,
+              0.9167
+            ],
+            "text_share": 0.049,
+            "animation_per_text": 0.1782,
+            "sfx_share": 0.0,
+            "highlight_per_text": 0.604
+          },
+          {
+            "index": 11,
+            "range": [
+              0.9167,
+              1.0
+            ],
+            "text_share": 0.032,
+            "animation_per_text": 0.2273,
+            "sfx_share": 0.0,
+            "highlight_per_text": 0.5152
+          }
+        ]
+      },
+      "text": {
+        "font_whitelist": [
+          "montserrat"
+        ],
+        "font_distribution": [
+          {
+            "key": "montserrat",
+            "count": 2061,
+            "ratio": 1.0
+          }
+        ],
+        "template_whitelist": [
+          "text:d55f119d2f71db5c0b29",
+          "text:af7fa11ab4b7f258ef7c",
+          "text:19b3d1372f09f286b788",
+          "text:e4096582c023c9da135c",
+          "text:9e5f9d5939dec23e1ac3",
+          "text:a19067c0743e764092ac",
+          "text:d528f3e7d435c732eb9a",
+          "text:9bfb0ed745eca22a5356"
+        ],
+        "primary_template_key": "text:d55f119d2f71db5c0b29",
+        "position": {
+          "x": 0.0,
+          "y": -0.557
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "highlight": {
+          "color": "#ffec17",
+          "strategy": "semantic_multi_phrase",
+          "allow_repeated_key_phrases": true,
+          "allow_multiple_phrases_per_segment": true,
+          "noun_phrases": [
+            "hoa bay",
+            "cẩm thạch",
+            "chất nếp",
+            "bạch ngọc",
+            "bạch nguyệt quang",
+            "mã não",
+            "nếp hóa",
+            "vòng ngọc",
+            "vòng đá",
+            "bộ sưu tập",
+            "sổ kiểm định"
+          ],
+          "trailing_fillers": [
+            "thôi",
+            "nha",
+            "nè",
+            "á",
+            "đó",
+            "này",
+            "đâu",
+            "rồi",
+            "vậy"
+          ],
+          "mandatory_intents": [
+            "content_noun_phrase",
+            "emotion",
+            "exclamation",
+            "high_price",
+            "expensive_reaction",
+            "cheap_reaction"
+          ]
+        }
+      },
+      "animation": {
+        "target_per_minute": 4.0,
+        "target_ratio": 0.08,
+        "template_whitelist": [
+          "animation:in:7648935899866172692",
+          "animation:in:6724921217721045515",
+          "animation:loop:7145435416810754562",
+          "animation:loop:7537616536584998161",
+          "animation:loop:7592603206480301326",
+          "animation:loop:7559445938821942529"
+        ],
+        "deterministic_pattern": [
+          "animation:in:7648935899866172692",
+          "animation:in:6724921217721045515"
+        ],
+        "phase_distribution": [
+          {
+            "key": "in",
+            "count": 293,
+            "ratio": 0.9832
+          },
+          {
+            "key": "loop",
+            "count": 5,
+            "ratio": 0.0168
+          }
+        ]
+      },
+      "sfx": {
+        "enabled": true,
+        "remove_existing": false,
+        "target_per_minute": 3,
+        "minimum_gap_us": 12000000,
+        "category_pattern": [
+          "pop",
+          "ding",
+          "whoosh",
+          "cartoon"
+        ],
+        "category_distribution": [],
+        "template_whitelist": [
+          "sfx:blob 03 mp3:pop",
+          "sfx:ding 01 mp3:ding",
+          "sfx:swish 1 mp3:whoosh",
+          "sfx:cartoon confuse 03 wav:cartoon"
+        ]
+      },
+      "music": {
+        "required": true,
+        "primary": "little_things",
+        "whitelist": [
+          "little_things"
+        ]
+      },
+      "video": {
+        "apply_color": true,
+        "observed_color_draft_ratio": 0.8095,
+        "color_template_whitelist": [],
+        "transition_count_median": 1,
+        "video_effect_count_median": 32
+      },
+      "constraints": {
+        "deterministic": true,
+        "allow_api_structure_decisions": false,
+        "allow_unlisted_templates": false,
+        "preserve_source_video_color": false
+      }
+    }
+  ]
+}

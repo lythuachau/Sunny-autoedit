@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sunny Gems · CapCut Jewelry Studio 3D (UI Content & Editor)</title>
+  <link rel="icon" type="image/png" href="data:image/png;base64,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" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* =====================================================================
+       4 PHIÊN BẢN THIẾT KẾ NỔI 3D (CLAYMORPHISM / KEYCAP 3D / TOY BLOCK 3D)
+       ===================================================================== */
+    body[data-theme="clay-3d"] {
+      --bg-main: #FDF6F9;
+      --bg-pattern: radial-gradient(circle at 15% 15%, #FCE7F3 0%, transparent 38%),
+                    radial-gradient(circle at 85% 20%, #D1FAE5 0%, transparent 40%),
+                    radial-gradient(circle at 50% 90%, #FEF3C7 0%, transparent 45%);
+      --card-bg: #FFFFFF;
+      --card-sub: #FFF9FC;
+      --card-editor-sub: #F2FDF9;
+      --text-main: #1E293B;
+      --text-muted: #64748B;
+      --border-top: #FFFFFF;
+      --border-side: #F3D5E4;
+      --card-lip: #E2B8CE;
+      --card-lip-editor: #99E2C8;
+      --content-main: #EC4899;
+      --content-grad: linear-gradient(180deg, #F472B6 0%, #DB2777 100%);
+      --content-lip: #9D174D;
+      --content-soft: #FCE7F3;
+      --editor-main: #10B981;
+      --editor-grad: linear-gradient(180deg, #34D399 0%, #059669 100%);
+      --editor-lip: #065F46;
+      --editor-soft: #D1FAE5;
+      --card-radius: 28px;
+      --btn-radius: 18px;
+      --card-3d-shadow:
+        0 10px 0 0 var(--card-lip),
+        0 20px 35px -6px rgba(219, 39, 119, 0.16),
+        inset 0 4px 6px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -5px 10px 0 rgba(236, 72, 153, 0.08);
+      --card-3d-editor-shadow:
+        0 10px 0 0 var(--card-lip-editor),
+        0 20px 35px -6px rgba(5, 150, 105, 0.16),
+        inset 0 4px 6px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -5px 10px 0 rgba(16, 185, 129, 0.08);
+      --sub-3d-shadow:
+        0 6px 0 0 #E5D4DF,
+        0 10px 18px -4px rgba(15, 23, 42, 0.07),
+        inset 0 3px 4px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    body[data-theme="crystal-3d"] {
+      --bg-main: #EEF2FF;
+      --bg-pattern: radial-gradient(circle at 20% 20%, #DDD6FE 0%, transparent 42%),
+                    radial-gradient(circle at 80% 30%, #BAE6FD 0%, transparent 42%);
+      --card-bg: #FFFFFF;
+      --card-sub: #F5F3FF;
+      --card-editor-sub: #ECFEFF;
+      --text-main: #1E1B4B;
+      --text-muted: #4F46E5;
+      --border-top: #FFFFFF;
+      --border-side: #C7D2FE;
+      --card-lip: #A5B4FC;
+      --card-lip-editor: #67E8F9;
+      --content-main: #7C3AED;
+      --content-grad: linear-gradient(180deg, #A78BFA 0%, #6D28D9 100%);
+      --content-lip: #4C1D95;
+      --content-soft: #EDE9FE;
+      --editor-main: #0284C7;
+      --editor-grad: linear-gradient(180deg, #38BDF8 0%, #0369A1 100%);
+      --editor-lip: #075985;
+      --editor-soft: #E0F2FE;
+      --card-radius: 26px;
+      --btn-radius: 9999px;
+      --card-3d-shadow:
+        0 11px 0 0 #A5B4FC,
+        0 24px 40px -8px rgba(109, 40, 217, 0.20),
+        inset 0 4px 8px 0 rgba(255, 255, 255, 1),
+        inset 0 -4px 8px 0 rgba(124, 58, 237, 0.10);
+      --card-3d-editor-shadow:
+        0 11px 0 0 #7DD3FC,
+        0 24px 40px -8px rgba(2, 132, 199, 0.20),
+        inset 0 4px 8px 0 rgba(255, 255, 255, 1),
+        inset 0 -4px 8px 0 rgba(2, 132, 199, 0.10);
+      --sub-3d-shadow:
+        0 6px 0 0 #C7D2FE,
+        0 12px 20px -4px rgba(30, 27, 75, 0.08),
+        inset 0 2px 4px 0 #FFFFFF;
+    }
+
+    body[data-theme="arcade-dark-3d"] {
+      --bg-main: #131122;
+      --bg-pattern: radial-gradient(circle at 18% 18%, rgba(244, 63, 94, 0.18) 0%, transparent 40%),
+                    radial-gradient(circle at 82% 25%, rgba(16, 185, 129, 0.18) 0%, transparent 42%);
+      --card-bg: #221E38;
+      --card-sub: #2B2547;
+      --card-editor-sub: #1B3135;
+      --text-main: #F8FAFC;
+      --text-muted: #C4B5FD;
+      --border-top: #4C4375;
+      --border-side: #3B335E;
+      --card-lip: #0D0A18;
+      --card-lip-editor: #091D1B;
+      --content-main: #FB7185;
+      --content-grad: linear-gradient(180deg, #FB7185 0%, #E11D48 100%);
+      --content-lip: #881337;
+      --content-soft: rgba(251, 113, 133, 0.20);
+      --editor-main: #34D399;
+      --editor-grad: linear-gradient(180deg, #34D399 0%, #059669 100%);
+      --editor-lip: #064E3B;
+      --editor-soft: rgba(52, 211, 153, 0.20);
+      --card-radius: 26px;
+      --btn-radius: 16px;
+      --card-3d-shadow:
+        0 10px 0 0 #100C20,
+        0 12px 0 2px #FB7185,
+        0 26px 44px -6px rgba(0, 0, 0, 0.65),
+        inset 0 2px 3px 0 rgba(255, 255, 255, 0.22);
+      --card-3d-editor-shadow:
+        0 10px 0 0 #0A1B1A,
+        0 12px 0 2px #34D399,
+        0 26px 44px -6px rgba(0, 0, 0, 0.65),
+        inset 0 2px 3px 0 rgba(255, 255, 255, 0.22);
+      --sub-3d-shadow:
+        0 6px 0 0 #120E24,
+        0 12px 20px -4px rgba(0, 0, 0, 0.5),
+        inset 0 1px 2px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    body[data-theme="toyblock-3d"] {
+      --bg-main: #FFFBEB;
+      --bg-pattern: radial-gradient(circle at 20% 20%, #FDE68A 0%, transparent 35%),
+                    radial-gradient(circle at 85% 80%, #FED7AA 0%, transparent 40%);
+      --card-bg: #FFFFFF;
+      --card-sub: #FFF7ED;
+      --card-editor-sub: #F0FDF4;
+      --text-main: #292524;
+      --text-muted: #78716C;
+      --border-top: #292524;
+      --border-side: #292524;
+      --card-lip: #292524;
+      --card-lip-editor: #292524;
+      --content-main: #F97316;
+      --content-grad: linear-gradient(180deg, #FB923C 0%, #EA580C 100%);
+      --content-lip: #9A3412;
+      --content-soft: #FFEDD5;
+      --editor-main: #16A34A;
+      --editor-grad: linear-gradient(180deg, #4ADE80 0%, #16A34A 100%);
+      --editor-lip: #14532D;
+      --editor-soft: #DCFCE7;
+      --card-radius: 24px;
+      --btn-radius: 16px;
+      --card-3d-shadow:
+        0 9px 0 0 #292524,
+        0 18px 28px -6px rgba(41, 37, 36, 0.18);
+      --card-3d-editor-shadow:
+        0 9px 0 0 #292524,
+        0 18px 28px -6px rgba(41, 37, 36, 0.18);
+      --sub-3d-shadow:
+        0 5px 0 0 #292524;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      background-image: var(--bg-pattern);
+      background-attachment: fixed;
+      color: var(--text-main);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    /* KHỐI THẺ NỔI 3D CHÍNH (3D EXTRUDED CONTAINER) */
+    .card-3d-content {
+      background: var(--card-bg);
+      border: 2.5px solid var(--border-side);
+      border-radius: var(--card-radius);
+      box-shadow: var(--card-3d-shadow);
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+    }
+    .card-3d-editor {
+      background: var(--card-bg);
+      border: 2.5px solid var(--border-side);
+      border-radius: var(--card-radius);
+      box-shadow: var(--card-3d-editor-shadow);
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+    }
+
+    /* KHỐI SUB-CARD NỔI 3D BÊN TRONG */
+    .subcard-3d {
+      background: var(--card-sub);
+      border: 2px solid var(--border-side);
+      border-radius: 20px;
+      box-shadow: var(--sub-3d-shadow);
+      transition: transform 0.18s ease;
+    }
+    .subcard-3d:hover {
+      transform: translateY(-2px);
+    }
+    .subcard-3d-editor {
+      background: var(--card-editor-sub);
+      border: 2px solid var(--border-side);
+      border-radius: 20px;
+      box-shadow: var(--sub-3d-shadow);
+      transition: transform 0.18s ease;
+    }
+    .subcard-3d-editor:hover {
+      transform: translateY(-2px);
+    }
+
+    /* NÚT BẤM PHÍM CƠ NỔI 3D (TACTILE 3D KEYCAP BUTTONS) */
+    .btn-3d-pink {
+      background: var(--content-grad);
+      color: #FFFFFF;
+      border-radius: var(--btn-radius);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      box-shadow:
+        0 6px 0 0 var(--content-lip),
+        0 12px 20px -4px rgba(219, 39, 119, 0.38),
+        inset 0 2px 3px rgba(255, 255, 255, 0.65);
+      transform: translateY(0);
+      transition: all 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: pointer;
+    }
+    .btn-3d-pink:hover {
+      transform: translateY(-2px);
+      box-shadow:
+        0 8px 0 0 var(--content-lip),
+        0 16px 24px -4px rgba(219, 39, 119, 0.45),
+        inset 0 2px 4px rgba(255, 255, 255, 0.8);
+    }
+    .btn-3d-pink:active {
+      transform: translateY(5px);
+      box-shadow:
+        0 1px 0 0 var(--content-lip),
+        0 3px 6px rgba(219, 39, 119, 0.25),
+        inset 0 2px 4px rgba(0, 0, 0, 0.15);
+    }
+
+    .btn-3d-jade {
+      background: var(--editor-grad);
+      color: #FFFFFF;
+      border-radius: var(--btn-radius);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      box-shadow:
+        0 6px 0 0 var(--editor-lip),
+        0 12px 20px -4px rgba(5, 150, 105, 0.38),
+        inset 0 2px 3px rgba(255, 255, 255, 0.65);
+      transform: translateY(0);
+      transition: all 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: pointer;
+    }
+    .btn-3d-jade:hover {
+      transform: translateY(-2px);
+      box-shadow:
+        0 8px 0 0 var(--editor-lip),
+        0 16px 24px -4px rgba(5, 150, 105, 0.45),
+        inset 0 2px 4px rgba(255, 255, 255, 0.8);
+    }
+    .btn-3d-jade:active {
+      transform: translateY(5px);
+      box-shadow:
+        0 1px 0 0 var(--editor-lip),
+        0 3px 6px rgba(5, 150, 105, 0.25),
+        inset 0 2px 4px rgba(0, 0, 0, 0.15);
+    }
+
+    .btn-3d-neutral {
+      background: var(--card-bg);
+      color: var(--text-main);
+      border-radius: var(--btn-radius);
+      border: 2px solid var(--border-side);
+      box-shadow:
+        0 5px 0 0 var(--card-lip),
+        0 8px 14px -3px rgba(15, 23, 42, 0.08),
+        inset 0 2px 2px rgba(255, 255, 255, 0.8);
+      transform: translateY(0);
+      transition: all 0.12s ease;
+      cursor: pointer;
+    }
+    .btn-3d-neutral:hover {
+      transform: translateY(-2px);
+      box-shadow:
+        0 7px 0 0 var(--card-lip),
+        0 12px 18px -3px rgba(15, 23, 42, 0.12);
+    }
+    .btn-3d-neutral:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 0 var(--card-lip);
+    }
+
+    .btn-3d-amber {
+      background: linear-gradient(180deg, #FBBF24 0%, #D97706 100%);
+      color: #FFFFFF;
+      border-radius: var(--btn-radius);
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      box-shadow:
+        0 6px 0 0 #92400E,
+        0 10px 18px -3px rgba(217, 119, 6, 0.38),
+        inset 0 2px 3px rgba(255, 255, 255, 0.7);
+      transition: all 0.12s ease;
+      cursor: pointer;
+    }
+    .btn-3d-amber:active {
+      transform: translateY(5px);
+      box-shadow: 0 1px 0 0 #92400E;
+    }
+
+    /* ICON KHỐI CẦU 3D BÓNG BẨY (3D GLOSSY SPHERE / ORB) */
+    .orb-3d-pink {
+      background: radial-gradient(circle at 32% 28%, #FBCFE8 0%, #F472B6 35%, #DB2777 80%, #9D174D 100%);
+      box-shadow:
+        0 6px 0 0 #9D174D,
+        0 10px 18px rgba(219, 39, 119, 0.35),
+        inset 0 3px 6px rgba(255, 255, 255, 0.8);
+    }
+    .orb-3d-jade {
+      background: radial-gradient(circle at 32% 28%, #A7F3D0 0%, #34D399 35%, #059669 80%, #064E3B 100%);
+      box-shadow:
+        0 6px 0 0 #065F46,
+        0 10px 18px rgba(5, 150, 105, 0.35),
+        inset 0 3px 6px rgba(255, 255, 255, 0.8);
+    }
+
+    /* Ô NHẬP LIỆU LÕM 3D (3D RECESSED WELL / SLOT) */
+    .well-3d {
+      background: var(--bg-main);
+      border: 2px solid var(--border-side);
+      border-radius: 16px;
+      box-shadow:
+        inset 0 4px 7px rgba(15, 23, 42, 0.08),
+        0 2px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    /* HIỆU ỨNG LƠ LỬNG 3D */
+    .float-3d {
+      animation: float3d 3.4s ease-in-out infinite;
+    }
+    @keyframes float3d {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-5px) rotate(2deg); }
+    }
+  </style>
+</head>
+<body data-theme="clay-3d" class="min-h-screen p-4 md:p-7 pt-20">
+
+  <!-- ===================================================================== -->
+  <!-- ICON CHUYỂN ĐỔI NHANH 4 THEME NỔI 3D Ở GÓC TRÊN CÙNG BÊN PHẢI         -->
+  <!-- ===================================================================== -->
+  <div class="fixed top-3.5 right-4 z-50 flex items-center gap-2 p-2 rounded-full card-3d-content"
+       style="border-radius: 9999px;">
+    <button onclick="cycleTheme()" title="Bấm để đổi nhanh qua 4 Theme 3D"
+      class="w-10 h-10 rounded-full orb-3d-pink flex items-center justify-center text-lg font-black text-white cursor-pointer transition transform active:scale-90">
+      🎨
+    </button>
+    <div class="flex items-center gap-1.5 pr-1">
+      <button onclick="setTheme('clay-3d')" id="top-icon-clay-3d" title="1. 3D Clay Sakura & Matcha"
+        class="w-9 h-9 rounded-full btn-3d-pink flex items-center justify-center text-base">
+        🌸
+      </button>
+      <button onclick="setTheme('crystal-3d')" id="top-icon-crystal-3d" title="2. 3D Crystal Gem"
+        class="w-9 h-9 rounded-full btn-3d-neutral flex items-center justify-center text-base">
+        💎
+      </button>
+      <button onclick="setTheme('arcade-dark-3d')" id="top-icon-arcade-dark-3d" title="3. 3D Arcade Dark"
+        class="w-9 h-9 rounded-full btn-3d-neutral flex items-center justify-center text-base">
+        🌙
+      </button>
+      <button onclick="setTheme('toyblock-3d')" id="top-icon-toyblock-3d" title="4. 3D Toy Block"
+        class="w-9 h-9 rounded-full btn-3d-neutral flex items-center justify-center text-base">
+        🧁
+      </button>
+    </div>
+    <span id="top-theme-badge" class="hidden sm:inline-block px-3 py-1 text-xs font-black rounded-full well-3d mr-1">
+      🌸 Clay Sakura 3D
+    </span>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- THANH CHỌN 4 PHIÊN BẢN NỔI 3D (3D THEME DECK)                         -->
+  <!-- ===================================================================== -->
+  <div class="max-w-7xl mx-auto mb-7">
+    <div class="card-3d-content p-5 md:p-6">
+      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
+        <div class="flex items-start gap-4">
+          <div class="w-14 h-14 rounded-3xl orb-3d-pink flex items-center justify-center float-3d shrink-0 p-1" style="background: linear-gradient(145deg, #1E1B4B 0%, #0F172A 65%, #1E293B 100%); border: 2.5px solid rgba(229, 201, 60, 0.78);" title="Sunny Gems">
+            <img src="data:image/png;base64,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" alt="Sunny Gems" class="w-full h-full object-contain" />
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 class="text-xl md:text-2xl font-black tracking-tight">
+                CAPCUT JEWELRY STUDIO 3D
+              </h1>
+              <span class="px-3 py-1 text-xs font-extrabold rounded-full btn-3d-pink">
+                ✨ Thiết Kế Nổi 3D · Cute &amp; Pro
+              </span>
+            </div>
+            <p class="text-xs md:text-sm mt-1.5 font-medium" style="color: var(--text-muted);">
+              Toàn bộ thẻ, nút bấm phím cơ và khay dữ liệu đều được đúc nổi khối 3D (bấm thử vào các nút sẽ thấy độ lún 3D thật tay!). Anh Tú chọn 1 trong <strong>4 phiên bản 3D</strong> bên dưới nhé:
+            </p>
+          </div>
+        </div>
+
+        <!-- 4 NÚT PHÍM CƠ 3D CHỌN STYLE -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
+          <button onclick="setTheme('clay-3d')" class="btn-3d-pink px-3.5 py-2.5 text-xs font-extrabold flex flex-col items-center gap-1">
+            <span class="text-lg">🌸🍵</span>
+            <span>1. 3D Clay Sakura</span>
+            <span class="text-xs opacity-90">(Khuyên dùng)</span>
+          </button>
+          <button onclick="setTheme('crystal-3d')" class="btn-3d-neutral px-3.5 py-2.5 text-xs font-extrabold flex flex-col items-center gap-1">
+            <span class="text-lg">💎🔮</span>
+            <span>2. 3D Crystal Gem</span>
+            <span class="text-xs" style="color: var(--text-muted);">(Pha lê 3D)</span>
+          </button>
+          <button onclick="setTheme('arcade-dark-3d')" class="btn-3d-neutral px-3.5 py-2.5 text-xs font-extrabold flex flex-col items-center gap-1">
+            <span class="text-lg">🌙🕹️</span>
+            <span>3. 3D Arcade Dark</span>
+            <span class="text-xs" style="color: var(--text-muted);">(Đế Neon 3D)</span>
+          </button>
+          <button onclick="setTheme('toyblock-3d')" class="btn-3d-neutral px-3.5 py-2.5 text-xs font-extrabold flex flex-col items-center gap-1">
+            <span class="text-lg">🧁🧱</span>
+            <span>4. 3D Toy Block</span>
+            <span class="text-xs" style="color: var(--text-muted);">(Viền Đậm 3D)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- MÔ TẢ STYLE 3D ĐANG CHỌN + CHUYỂN ĐỔI VAI TRÒ -->
+      <div class="mt-5 pt-4 border-t-2 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+           style="border-color: var(--border-side);">
+        <div id="theme-desc" class="text-xs md:text-sm font-semibold">
+          🌸 <strong>Đang xem: 1. 3D Claymorphism Sakura &amp; Matcha</strong> — Thẻ nổi khối đất sét 3D phồng mịn với cạnh đáy dày <code>10px</code>, bóng sáng 3D bên trong và nút bấm phím cơ nảy 3D cực kỳ đáng yêu!
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button onclick="setRole('both')" class="btn-3d-neutral px-3.5 py-2 text-xs font-extrabold">
+            👀 Xem Cả 2 Cửa Sổ 3D
+          </button>
+          <button onclick="setRole('content')" class="btn-3d-pink px-3.5 py-2 text-xs font-extrabold">
+            🌸 Cửa Sổ Riêng CONTENT
+          </button>
+          <button onclick="setRole('editor')" class="btn-3d-jade px-3.5 py-2 text-xs font-extrabold">
+            🎬 Cửa Sổ Riêng EDITOR
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- THANH PIPELINE 6 BƯỚC NỔI KHỐI 3D                                     -->
+  <!-- ===================================================================== -->
+  <div class="max-w-7xl mx-auto mb-8">
+    <div class="grid grid-cols-2 md:grid-cols-6 gap-3.5 text-xs">
+      <div class="subcard-3d p-3.5 relative">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="px-2.5 py-0.5 rounded-full font-black text-white text-xs" style="background: var(--content-main);">BƯỚC 1</span>
+          <span class="text-lg">🎙️</span>
+        </div>
+        <div class="font-extrabold">Content Up NAS</div>
+        <p class="mt-0.5 opacity-80">Up lẻ / hàng loạt 20+ Audio + Kịch bản theo ngày</p>
+      </div>
+
+      <div class="subcard-3d p-3.5 relative">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="px-2.5 py-0.5 rounded-full font-black text-white text-xs" style="background: var(--content-main);">BƯỚC 2</span>
+          <span class="text-lg">🛡️</span>
+        </div>
+        <div class="font-extrabold">Check Vi Phạm TikTok</div>
+        <p class="mt-0.5 opacity-80">Codex Login soi 7 lỗi đánh gậy TikTok &amp; gợi ý câu thay thế</p>
+      </div>
+
+      <div class="subcard-3d-editor p-3.5 relative">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="px-2.5 py-0.5 rounded-full font-black text-white text-xs" style="background: var(--editor-main);">BƯỚC 3</span>
+          <span class="text-lg">📋</span>
+        </div>
+        <div class="font-extrabold">Đối Chiếu Kho NAS</div>
+        <p class="mt-0.5 opacity-80">🟢 Đã có X trong kho / 🟠 Chưa có cần quay</p>
+      </div>
+
+      <div class="subcard-3d-editor p-3.5 relative">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="px-2.5 py-0.5 rounded-full font-black text-white text-xs" style="background: var(--editor-main);">BƯỚC 4</span>
+          <span class="text-lg">📤</span>
+        </div>
+        <div class="font-extrabold">Editor Up B-roll</div>
+        <p class="mt-0.5 opacity-80">Tự lưu SP/Màu/Biến thể + Chống rớt mạng Resume</p>
+      </div>
+
+      <div class="subcard-3d-editor p-3.5 relative">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="px-2.5 py-0.5 rounded-full font-black text-white text-xs" style="background: var(--editor-main);">BƯỚC 5</span>
+          <span class="text-lg">⚡</span>
+        </div>
+        <div class="font-extrabold">Auto Dựng CapCut</div>
+        <p class="mt-0.5 opacity-80">Áp 10 chuyển cảnh + Làn da · Trỏ thẳng B-roll NAS</p>
+      </div>
+
+      <div class="subcard-3d-editor p-3.5 relative">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="px-2.5 py-0.5 rounded-full font-black text-white text-xs" style="background: var(--editor-main);">BƯỚC 6</span>
+          <span class="text-lg">📦</span>
+        </div>
+        <div class="font-extrabold">Đồng Bộ 6 Máy</div>
+        <p class="mt-0.5 opacity-80">Lưu vào <code>com.lveditor.draft</code> &amp; đẩy nháp lên NAS</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LƯỚI 2 KHÔNG GIAN TÁCH RIÊNG: CONTENT 3D APP & EDITOR 3D APP          -->
+  <!-- ===================================================================== -->
+  <div id="main-grid" class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+    <!-- =================================================================== -->
+    <!-- CỬA SỐ 1: CONTENT TEAM 3D STUDIO (HỒNG SAKURA 3D)                   -->
+    <!-- =================================================================== -->
+    <div id="col-content" class="card-3d-content p-5 md:p-6 space-y-6">
+      <!-- Header 3D Content -->
+      <div class="flex items-center justify-between pb-4 border-b-2" style="border-color: var(--border-side);">
+        <div class="flex items-center gap-3.5">
+          <div class="w-13 h-13 w-12 h-12 rounded-2xl orb-3d-pink flex items-center justify-center p-1" style="background: linear-gradient(145deg, #1E1B4B 0%, #0F172A 65%, #1E293B 100%); border: 2px solid rgba(229, 201, 60, 0.78);" title="Sunny Gems">
+            <img src="data:image/png;base64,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" alt="Sunny Gems" class="w-full h-full object-contain" />
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-lg font-black tracking-tight">APP ĐỘI CONTENT (3D)</h2>
+              <span class="px-2.5 py-0.5 text-xs font-extrabold rounded-full"
+                    style="background: var(--content-soft); color: var(--content-main);">
+                Mo_App_Content.bat
+              </span>
+            </div>
+            <p class="text-xs font-medium mt-0.5" style="color: var(--text-muted);">
+              Chỉ hiển thị đúng 2 bước của Content: Đẩy Kịch bản lên NAS &amp; Bấm Quét Codex Login
+            </p>
+          </div>
+        </div>
+        <div class="well-3d px-3 py-1.5 text-xs font-extrabold">
+          📅 2026-11-10
+        </div>
+      </div>
+
+      <!-- 3 Khối KPI 3D của Content -->
+      <div class="grid grid-cols-3 gap-3.5">
+        <div class="subcard-3d p-3.5 text-center">
+          <div class="text-xs font-bold" style="color: var(--text-muted);">KỊCH BẢN NGÀY</div>
+          <div class="text-2xl font-black mt-1" style="color: var(--content-main);">20 bộ</div>
+          <div class="text-xs font-semibold mt-0.5 opacity-75">Audio + .TXT</div>
+        </div>
+        <div class="subcard-3d p-3.5 text-center">
+          <div class="text-xs font-bold" style="color: var(--text-muted);">ĐÃ CÓ TRONG KHO</div>
+          <div class="text-2xl font-black mt-1 text-emerald-500">14 SP</div>
+          <div class="text-xs font-semibold mt-0.5 opacity-75">🟢 Dùng lại được</div>
+        </div>
+        <div class="subcard-3d p-3.5 text-center">
+          <div class="text-xs font-bold" style="color: var(--text-muted);">CHƯA CÓ B-ROLL</div>
+          <div class="text-2xl font-black mt-1 text-amber-500">6 SP</div>
+          <div class="text-xs font-semibold mt-0.5 opacity-75">🟠 Cần quay</div>
+        </div>
+      </div>
+
+      <!-- KHỐI 1: GỬI TRƯỚC KỊCH BẢN (CHECK VI PHẠM) & BỔ SUNG AUDIO LÊN NAS -->
+      <div class="subcard-3d p-4 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-xl btn-3d-pink text-xs font-black flex items-center justify-center">1</span>
+            <h3 class="font-black text-sm">Gửi Trước Kịch Bản Lên NAS (Kiểm Tra Vi Phạm Trước) &amp; Bổ Sung Audio Sau</h3>
+          </div>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-xl well-3d">
+            01_NGUỒN / VOICE
+          </span>
+        </div>
+
+        <!-- Khay Thả File Lõm 3D (3D Recessed Dropzone) -->
+        <div class="well-3d p-4 text-center space-y-2">
+          <div class="text-3xl float-3d">📝🛡️🎙️</div>
+          <div class="text-sm font-black">Gửi trước Kịch bản (<code>.txt</code> hoặc nhập tay) lên NAS để check vi phạm TikTok trước khi thu âm</div>
+          <div class="text-xs font-medium" style="color: var(--text-muted);">
+            Sau khi sửa kịch bản chuẩn TikTok và thu âm xong, bấm <strong>[🎙️ + Bổ Sung Audio]</strong> để gắn file ghi âm vào đúng hồ sơ trên NAS
+          </div>
+          <div class="pt-2 flex flex-wrap justify-center gap-2.5">
+            <button class="btn-3d-pink px-4 py-2 text-xs font-extrabold">
+              📝 Gửi Trước Kịch Bản (.TXT / Nhập Tay)
+            </button>
+            <button class="btn-3d-neutral px-4 py-2 text-xs font-extrabold">
+              🎙️ + Bổ Sung Audio Sau Khi Sửa Kịch Bản
+            </button>
+          </div>
+        </div>
+
+        <!-- Danh sách file trong khay -->
+        <div class="space-y-2 text-xs">
+          <div class="well-3d p-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">📝</span>
+              <div>
+                <div class="font-extrabold">01_vong_thach_anh_toc_vang.txt (Mới gửi kịch bản)</div>
+                <div class="opacity-75">“Có những bước ngoặt trong sự nghiệp chỉ cần một chút điểm nhấn phong thái...”</div>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-xl font-extrabold bg-amber-500 text-white shadow-sm">
+              🟠 Chờ gắn Audio
+            </span>
+          </div>
+          <div class="well-3d p-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">🎵</span>
+              <div>
+                <div class="font-extrabold">02_vong_da_mat_troi_sunstone.mp3 (38.3s)</div>
+                <div class="opacity-75">“Kịch bản đã sửa chuẩn TikTok 100/100 và gắn bổ sung Audio hoàn tất...”</div>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-xl font-extrabold bg-emerald-500 text-white shadow-sm">
+              🟢 Đã đủ Audio + Kịch bản
+            </span>
+          </div>
+        </div>
+
+        <button class="btn-3d-pink w-full py-3 text-sm font-black flex items-center justify-center gap-2">
+          <span>🚀</span> GỬI TRƯỚC KỊCH BẢN / BỔ SUNG AUDIO LÊN NAS NGAY
+        </button>
+      </div>
+
+      <!-- KHỐI 2: KHUNG KIỂM TRA VI PHẠM NỀN TẢNG TIKTOK (CODEX LOGIN · CHỐNG ĐÁNH GẬY) -->
+      <div class="subcard-3d p-4 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 shrink-0 rounded-xl btn-3d-pink text-xs font-black flex items-center justify-center">2</span>
+            <h3 class="font-black text-sm">Khung Kiểm Tra Vi Phạm Nền Tảng TikTok (Codex Login · Chống Đánh Gậy)</h3>
+          </div>
+          <button class="btn-3d-pink px-3.5 py-2 text-xs font-black flex items-center gap-1.5">
+            <span>🛡️✨</span> Quét Vi Phạm TikTok (Codex Login)
+          </button>
+        </div>
+
+        <p class="text-xs font-semibold opacity-80 leading-relaxed">
+          Chuyên rà soát <strong>7 nhóm lỗi TikTok &amp; TikTok Shop đánh gậy</strong> ngành trang sức đá quý (mê tín phong thủy quá đà, chữa bệnh/luân xa, điều hướng ngoài sàn, cam kết tuyệt đối 100%, kiểm định khống) và gợi ý câu thay thế an toàn để Content sửa ngay:
+        </p>
+
+        <div class="space-y-2.5 text-xs">
+          <!-- Card Kết quả 1: Nguy cơ ăn gậy (Đóng/Mở Tab) -->
+          <details open class="well-3d p-3.5 group">
+            <summary class="cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 select-none">
+              <span class="font-black text-sm">🎵 #1 · kịch bản 1.mp3 · Vòng thạch anh tóc vàng</span>
+              <div class="flex items-center gap-1.5">
+                <span class="px-3 py-1 rounded-full font-extrabold bg-rose-600 text-white shadow-sm">
+                  🔴 Nguy cơ ăn gậy TikTok (4 lỗi nặng · Điểm 15/100)
+                </span>
+                <span class="px-2 py-0.5 rounded-lg btn-3d-neutral text-[11px] font-black">▲ Đóng/Mở</span>
+              </div>
+            </summary>
+            <div class="opacity-90 font-medium space-y-1 pt-2.5 mt-2 border-t border-dashed" style="border-color: var(--border-side);">
+              <div>• 🚫 <strong>Mê tín / Phong thủy quá đà:</strong> Cụm từ <code class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-500 font-bold">“dòng chảy tài lộc bất tận”</code>, <code class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-500 font-bold">“thanh tẩy năng lượng”</code></div>
+              <div>• 🚫 <strong>Điều hướng ngoài TikTok Shop:</strong> Cụm từ <code class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-500 font-bold">“Nhắn tin cho Sunny Gems”</code></div>
+              <div class="text-emerald-600 font-bold">✨ <strong>Gợi ý thay thế an toàn:</strong> “Bấm vào giỏ hàng góc trái màn hình để Sunny Gems tư vấn ni tay phù hợp nhất với phong cách của bạn.”</div>
+            </div>
+          </details>
+
+          <!-- Card Kết quả 2: Cần chỉnh sửa nhẹ / An toàn (Thu gọn mặc định) -->
+          <details class="well-3d p-3.5 group">
+            <summary class="cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 select-none">
+              <span class="font-black text-sm">🎵 #2 · kịch bản 3.mp3 · Vòng đá Mặt Trời Sunstone</span>
+              <div class="flex items-center gap-1.5">
+                <span class="px-3 py-1 rounded-full font-extrabold bg-emerald-500 text-white shadow-sm">
+                  🟢 An toàn TikTok (Điểm 80/100 · Đạt chuẩn lên xu hướng)
+                </span>
+                <span class="px-2 py-0.5 rounded-lg btn-3d-neutral text-[11px] font-black">▼ Mở tab</span>
+              </div>
+            </summary>
+            <div class="opacity-85 font-medium pt-2.5 mt-2 border-t border-dashed" style="border-color: var(--border-side);">
+              • 💡 <strong>Lưu ý nhỏ:</strong> Đổi cụm <em>“trường năng lượng của sự tự tin”</em> thành <em>“vẻ đẹp rạng rỡ mang lại thần thái tự tin”</em> để tối ưu phân phối TikTok Shop.
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- CỬA SỔ 2: EDITOR & AUTO CAPCUT 3D STUDIO (XANH NGỌC JADE 3D)        -->
+    <!-- =================================================================== -->
+    <div id="col-editor" class="card-3d-editor p-5 md:p-6 space-y-6">
+      <!-- Header 3D Editor -->
+      <div class="flex items-center justify-between pb-4 border-b-2" style="border-color: var(--border-side);">
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-2xl orb-3d-jade flex items-center justify-center p-1" style="background: linear-gradient(145deg, #1E1B4B 0%, #0F172A 65%, #1E293B 100%); border: 2px solid rgba(229, 201, 60, 0.78);" title="Sunny Gems">
+            <img src="data:image/png;base64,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" alt="Sunny Gems" class="w-full h-full object-contain" />
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-lg font-black tracking-tight">APP ĐỘI EDITOR &amp; AUTO CAPCUT (3D)</h2>
+              <span class="px-2.5 py-0.5 text-xs font-extrabold rounded-full"
+                    style="background: var(--editor-soft); color: var(--editor-main);">
+                Mo_App_Editor.bat
+              </span>
+            </div>
+            <p class="text-xs font-medium mt-0.5" style="color: var(--text-muted);">
+              Up B-roll lên NAS (Auto Resume) &bull; Dựng Auto CapCut Độc lập &bull; Đẩy thư mục nháp lên NAS
+            </p>
+          </div>
+        </div>
+        <button class="btn-3d-neutral px-3 py-1.5 text-xs font-extrabold">
+          📂 Mở com.lveditor.draft
+        </button>
+      </div>
+
+      <!-- KHỐI KIỂM TRA CAPCUT ĐỘC LẬP TRÊN TỪNG MÁY (BƯỚC 1 ANH TÚ DUYỆT) -->
+      <div class="subcard-3d-editor p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div class="space-y-0.5">
+          <div class="font-black text-sm flex items-center gap-1.5" style="color: var(--editor-main);">
+            <span>🟢 Máy Độc Lập #03 — Đã có CapCut PC &amp; Thư mục com.lveditor.draft</span>
+          </div>
+          <div class="opacity-80 font-mono text-xs">
+            %LOCALAPPDATA%\CapCut\User Data\Projects\com.lveditor.draft
+          </div>
+        </div>
+        <button class="btn-3d-jade px-3.5 py-2 text-xs font-extrabold shrink-0">
+          ⚙️ Kiểm tra / Cài CapCut
+        </button>
+      </div>
+
+      <!-- KHỐI 1 (EDITOR): UPLOAD B-ROLL LÊN NAS + TỰ LƯU DANH MỤC + RESUME -->
+      <div class="subcard-3d-editor p-4 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-xl btn-3d-jade text-xs font-black flex items-center justify-center">1</span>
+            <h3 class="font-black text-sm">Upload Video B-roll Lên NAS (Cách A · Tự Lưu Danh Mục)</h3>
+          </div>
+          <div class="flex gap-1.5 text-xs font-extrabold">
+            <span class="px-2.5 py-1 rounded-xl btn-3d-jade">Theo Cụm</span>
+            <span class="px-2.5 py-1 rounded-xl btn-3d-neutral">Từng Video</span>
+          </div>
+        </div>
+
+        <!-- 4 Ô Chọn & Thêm Nhanh Danh Mục Nổi 3D -->
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="well-3d p-2.5 flex items-center justify-between">
+            <div>
+              <div class="font-bold opacity-70">💎 SẢN PHẨM (SKU)</div>
+              <div class="font-black text-sm mt-0.5">ID_01 · Vòng Cẩm Thạch</div>
+            </div>
+            <button class="btn-3d-jade px-2.5 py-1 font-black text-xs">+ Thêm</button>
+          </div>
+          <div class="well-3d p-2.5 flex items-center justify-between">
+            <div>
+              <div class="font-bold opacity-70">🎨 MÀU SẮC (TỰ LƯU)</div>
+              <div class="font-black text-sm mt-0.5">Hồng Đào</div>
+            </div>
+            <button class="btn-3d-jade px-2.5 py-1 font-black text-xs">+ Thêm</button>
+          </div>
+          <div class="well-3d p-2.5 flex items-center justify-between">
+            <div>
+              <div class="font-bold opacity-70">✨ BIẾN THỂ (TỰ LƯU)</div>
+              <div class="font-black text-sm mt-0.5">VIP Bọc Vàng</div>
+            </div>
+            <button class="btn-3d-jade px-2.5 py-1 font-black text-xs">+ Thêm</button>
+          </div>
+          <div class="well-3d p-2.5 flex items-center justify-between">
+            <div>
+              <div class="font-bold opacity-70">🏷️ KHÁC (TỰ LƯU)</div>
+              <div class="font-black text-sm mt-0.5">Vân Mây Tự Nhiên</div>
+            </div>
+            <button class="btn-3d-jade px-2.5 py-1 font-black text-xs">+ Thêm</button>
+          </div>
+        </div>
+
+        <!-- Đường dẫn Cách A cố định trên NAS -->
+        <div class="well-3d p-2.5 text-xs font-mono">
+          📂 <strong>NAS (Cách A):</strong> 01_NGUỒN / BROLL / ID_01_Vòng_Cẩm_Thạch / VIP_Bọc_Vàng_Hồng_Đào / <strong>2026-11-10</strong> /
+        </div>
+
+        <!-- Thanh Chống Rớt Mạng NAS (Auto-Retry & Resume Nổi 3D) -->
+        <div class="well-3d p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs border-2 border-amber-400">
+          <div>
+            <div class="font-black text-amber-600">🛡️ Chống Mất Kết Nối NAS Giữa Chừng (Auto-Retry + Resume):</div>
+            <div class="opacity-85 font-medium">Đã lưu an toàn <strong>3/5 video</strong> lên NAS &bull; Có mạng lại bấm nút cạnh bên để gửi tiếp 2 video còn dở!</div>
+          </div>
+          <button class="btn-3d-amber px-3.5 py-2 font-black text-xs shrink-0">
+            🔄 Tiếp Tục Gửi 2 File (Resume)
+          </button>
+        </div>
+      </div>
+
+      <!-- KHỐI 2 (EDITOR): DỰNG AUTO CAPCUT TỪ METADATA + 10 CHUYỂN CẢNH + ĐẨY NHÁP LÊN NAS -->
+      <div class="subcard-3d-editor p-4 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-xl btn-3d-jade text-xs font-black flex items-center justify-center">2</span>
+            <h3 class="font-black text-sm">Dựng Auto CapCut (Áp 10 Chuyển Cảnh &amp; Đẩy Thư Mục Nháp Lên NAS)</h3>
+          </div>
+          <button class="btn-3d-neutral px-3 py-1.5 text-xs font-extrabold">
+            ⚙️ Chọn 10 Chuyển Cảnh
+          </button>
+        </div>
+
+        <!-- Thông số lấy từ Thiết lập -->
+        <div class="well-3d p-3 text-xs space-y-1.5">
+          <div class="font-black" style="color: var(--editor-main);">
+            ✨ Thông số AI tự động áp vào bản dựng từ Thiết lập:
+          </div>
+          <div>• <strong>10 Chuyển cảnh ưng ý đã chọn (350ms):</strong> Hòa tan, Phai đen, Chớp trắng, Thu phóng, Trượt ngang... (AI tự chọn hiệu ứng hợp cảnh cắt)</div>
+          <div>• <strong>Hiệu ứng Làn da &amp; Màu:</strong> Tự bật <code>[x] Làn da</code> (Mịn 40, Trắng 40, Xóa thâm 40, Xóa nhăn 40) &bull; Phơi sáng +5 &bull; HSL Đỏ +30</div>
+          <div>• <strong>Liên kết B-roll cố định trên NAS:</strong> Trỏ thẳng đường dẫn B-roll trên NAS (không mất công copy lại video về máy)</div>
+        </div>
+
+        <!-- Quy trình Bước 2 của Anh Tú: Lưu com.lveditor.draft + Đẩy nguyên thư mục lên NAS -->
+        <div class="well-3d p-3 text-xs space-y-1">
+          <div class="font-black" style="color: var(--editor-main);">
+            📦 Sau khi dựng xong dự án (VD: <code>TEST_CAPCUT_STEP6_COLOR_BEAUTY</code>):
+          </div>
+          <div>1️⃣ Tạo trực tiếp trong <code>com.lveditor.draft</code> của máy đang chạy.</div>
+          <div>2️⃣ <strong>Tự động đẩy nguyên thư mục dự án lên NAS</strong> (<code>03_BÀN_GIAO/2026-11-10/</code>). Editor máy khác chỉ cần kéo thư mục đó thả vào <code>com.lveditor.draft</code> máy họ là mở CapCut thấy ngay!</div>
+        </div>
+
+        <button class="btn-3d-jade w-full py-3.5 text-sm font-black flex items-center justify-center gap-2">
+          <span>🚀✨</span> TỰ ĐỘNG GHÉP B-ROLL &amp; DỰNG DỰ ÁN CAPCUT + GỬI LÊN NAS
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const descMap = {
+      'clay-3d': '🌸 <strong>Đang xem: 1. 3D Claymorphism Sakura &amp; Matcha (Khuyên dùng)</strong> — Thẻ nổi khối đất sét 3D phồng mịn với cạnh đáy dày <code>10px</code>, bóng sáng 3D bên trong và nút bấm phím cơ nảy 3D cực kỳ đáng yêu!',
+      'crystal-3d': '💎 <strong>Đang xem: 2. 3D Crystal Gem &amp; Pill Keycap</strong> — Khối pha lê Tím Lavender &amp; Xanh Băng 3D nổi cao với nút bấm viên thuốc 3D bóng gương sang trọng.',
+      'arcade-dark-3d': '🌙 <strong>Đang xem: 3. 3D Arcade Neon Dark Mode</strong> — Nền tối Tím Than chống mỏi mắt với cạnh đáy thẻ phát sáng 3D Hồng Neon &amp; Xanh Ngọc Lục Bảo cực chất cho đội Editor!',
+      'toyblock-3d': '🧁 <strong>Đang xem: 4. 3D Toy Block &amp; Marshmallow</strong> — Phong cách khối 3D viền đậm sắc nét kiểu Duolingo Pro, độ nổi khối cực mạnh và rõ ràng.'
+    };
+
+    const themeOrder = ['clay-3d', 'crystal-3d', 'arcade-dark-3d', 'toyblock-3d'];
+    const themeShortNames = {
+      'clay-3d': '🌸 Clay Sakura 3D',
+      'crystal-3d': '💎 Crystal Gem 3D',
+      'arcade-dark-3d': '🌙 Arcade Dark 3D',
+      'toyblock-3d': '🧁 Toy Block 3D'
+    };
+
+    function setTheme(name) {
+      document.body.setAttribute('data-theme', name);
+      document.getElementById('theme-desc').innerHTML = descMap[name];
+      const badge = document.getElementById('top-theme-badge');
+      if (badge) badge.textContent = themeShortNames[name] || name;
+      themeOrder.forEach(t => {
+        const btn = document.getElementById('top-icon-' + t);
+        if (btn) {
+          btn.className = (t === name)
+            ? 'w-9 h-9 rounded-full btn-3d-pink flex items-center justify-center text-base'
+            : 'w-9 h-9 rounded-full btn-3d-neutral flex items-center justify-center text-base';
+        }
+      });
+    }
+
+    function cycleTheme() {
+      const current = document.body.getAttribute('data-theme') || 'clay-3d';
+      const nextIdx = (themeOrder.indexOf(current) + 1) % themeOrder.length;
+      setTheme(themeOrder[nextIdx]);
+    }
+
+    function setRole(role) {
+      const grid = document.getElementById('main-grid');
+      const c = document.getElementById('col-content');
+      const e = document.getElementById('col-editor');
+      if (role === 'both') {
+        grid.className = 'max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8';
+        c.style.display = 'block';
+        e.style.display = 'block';
+      } else if (role === 'content') {
+        grid.className = 'max-w-3xl mx-auto grid grid-cols-1 gap-8';
+        c.style.display = 'block';
+        e.style.display = 'none';
+      } else {
+        grid.className = 'max-w-3xl mx-auto grid grid-cols-1 gap-8';
+        c.style.display = 'none';
+        e.style.display = 'block';
+      }
+    }
+  </script>
+</body>
+</html>

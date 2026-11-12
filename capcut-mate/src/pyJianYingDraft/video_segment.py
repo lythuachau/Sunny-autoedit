@@ -1,0 +1,947 @@
+"""定义视频片段及其相关类
+
+包含图像调节设置、动画效果、特效、转场等相关类
+"""
+
+import uuid
+from copy import deepcopy
+
+from typing import Optional, Literal, Union
+from typing import Dict, List, Tuple, Any
+
+from .time_util import tim, Timerange
+from .segment import VisualSegment, ClipSettings, AudioFade
+from .local_materials import VideoMaterial
+from .keyframe import KeyframeList, KeyframeProperty
+from .animation import SegmentAnimations, VideoAnimation
+
+from .metadata import EffectMeta, EffectParamInstance
+from .metadata import MaskMeta, MaskType, FilterType, TransitionType
+from .metadata import IntroType, OutroType, GroupAnimationType
+from .metadata import VideoSceneEffectType, VideoCharacterEffectType
+from .metadata.mix_mode_meta import MixModeType
+from .metadata.beauty_meta import BeautyMeta, MAKEUP_ROOT
+
+class Mask:
+    """蒙版对象"""
+
+    mask_meta: MaskMeta
+    """蒙版元数据"""
+    global_id: str
+    """蒙版全局id, 由程序自动生成"""
+
+    center_x: float
+    """蒙版中心x坐标, 以半素材宽为单位"""
+    center_y: float
+    """蒙版中心y坐标, 以半素材高为单位"""
+    width: float
+    height: float
+    aspect_ratio: float
+
+    rotation: float
+    invert: bool
+    feather: float
+    """羽化程度, 0-1"""
+    round_corner: float
+    """矩形蒙版的圆角, 0-1"""
+
+    def __init__(self, mask_meta: MaskMeta,
+                 cx: float, cy: float, w: float, h: float,
+                 ratio: float, rot: float, inv: bool, feather: float, round_corner: float):
+        self.mask_meta = mask_meta
+        self.global_id = uuid.uuid4().hex
+
+        self.center_x, self.center_y = cx, cy
+        self.width, self.height = w, h
+        self.aspect_ratio = ratio
+
+        self.rotation = rot
+        self.invert = inv
+        self.feather = feather
+        self.round_corner = round_corner
+
+    def export_json(self) -> Dict[str, Any]:
+        return {
+            "config": {
+                "aspectRatio": self.aspect_ratio,
+                "centerX": self.center_x,
+                "centerY": self.center_y,
+                "feather": self.feather,
+                "height": self.height,
+                "invert": self.invert,
+                "rotation": self.rotation,
+                "roundCorner": self.round_corner,
+                "width": self.width
+            },
+            "id": self.global_id,
+            "name": self.mask_meta.name,
+            "platform": "all",
+            "position_info": "",
+            "resource_type": self.mask_meta.resource_type,
+            "resource_id": self.mask_meta.resource_id,
+            "type": "mask"
+            # 不导出path字段
+        }
+
+class VideoEffect:
+    """视频特效素材"""
+
+    name: str
+    """特效名称"""
+    global_id: str
+    """特效全局id, 由程序自动生成"""
+    effect_id: str
+    """某种特效id, 由剪映本身提供"""
+    resource_id: str
+    """资源id, 由剪映本身提供"""
+
+    effect_type: Literal["video_effect", "face_effect"]
+    apply_target_type: Literal[0, 2]
+    """应用目标类型, 0: 片段, 2: 全局"""
+
+    adjust_params: List[EffectParamInstance]
+
+    def __init__(self, effect_meta: Union[VideoSceneEffectType, VideoCharacterEffectType],
+                 params: Optional[List[Optional[float]]] = None, *,
+                 apply_target_type: Literal[0, 2] = 0):
+        """根据给定的特效元数据及参数列表构造一个视频特效对象, params的范围是0~100"""
+
+        self.name = effect_meta.value.name
+        self.global_id = uuid.uuid4().hex
+        self.effect_id = effect_meta.value.effect_id
+        self.resource_id = effect_meta.value.resource_id
+        self.adjust_params = []
+
+        if isinstance(effect_meta, VideoSceneEffectType):
+            self.effect_type = "video_effect"
+        elif isinstance(effect_meta, VideoCharacterEffectType):
+            self.effect_type = "face_effect"
+        else:
+            raise TypeError("Invalid effect meta type %s" % type(effect_meta))
+        self.apply_target_type = apply_target_type
+
+        self.adjust_params = effect_meta.value.parse_params(params)
+
+    def export_json(self) -> Dict[str, Any]:
+        return {
+            "adjust_params": [param.export_json() for param in self.adjust_params],
+            "apply_target_type": self.apply_target_type,
+            "apply_time_range": None,
+            "category_id": "",  # 一律设为空
+            "category_name": "",  # 一律设为空
+            "common_keyframes": [],
+            "disable_effect_faces": [],
+            "effect_id": self.effect_id,
+            "formula_id": "",
+            "id": self.global_id,
+            "name": self.name,
+            "platform": "all",
+            "render_index": 11000,
+            "resource_id": self.resource_id,
+            "source_platform": 0,
+            "time_range": None,
+            "track_render_index": 0,
+            "type": self.effect_type,
+            "value": 1.0,
+            "version": ""
+            # 不导出path、request_id和algorithm_artifact_path字段
+        }
+
+class Filter:
+    """滤镜素材"""
+
+    global_id: str
+    """滤镜全局id, 由程序自动生成"""
+
+    effect_meta: EffectMeta
+    """滤镜的元数据"""
+    intensity: float
+    """滤镜强度(滤镜的唯一参数)"""
+
+    apply_target_type: Literal[0, 2]
+    """应用目标类型, 0: 片段, 2: 全局"""
+
+    def __init__(self, meta: EffectMeta, intensity: float, *,
+                 apply_target_type: Literal[0, 2] = 0):
+        """根据给定的滤镜元数据及强度构造滤镜素材对象"""
+
+        self.global_id = uuid.uuid4().hex
+        self.effect_meta = meta
+        self.intensity = intensity
+        self.apply_target_type = apply_target_type
+
+    def export_json(self) -> Dict[str, Any]:
+        return {
+            "adjust_params": [],
+            "algorithm_artifact_path": "",
+            "apply_target_type": self.apply_target_type,
+            "bloom_params": None,
+            "category_id": "",  # 一律设为空
+            "category_name": "",  # 一律设为空
+            "color_match_info": {
+                "source_feature_path": "",
+                "target_feature_path": "",
+                "target_image_path": ""
+            },
+            "effect_id": self.effect_meta.effect_id,
+            "enable_skin_tone_correction": False,
+            "exclusion_group": [],
+            "face_adjust_params": [],
+            "formula_id": "",
+            "id": self.global_id,
+            "intensity_key": "",
+            "multi_language_current": "",
+            "name": self.effect_meta.name,
+            "panel_id": "",
+            "platform": "all",
+            "resource_id": self.effect_meta.resource_id,
+            "source_platform": 1,
+            "sub_type": "none",
+            "time_range": None,
+            "type": "filter",
+            "value": self.intensity,
+            "version": ""
+            # 不导出path和request_id
+        }
+
+class FigureEffect:
+    """人像美化素材，导出到 materials.effects，type 为 figure 或 makeup_root。"""
+
+    global_id: str
+    meta: BeautyMeta
+    """美颜元数据"""
+    intensity: float
+    """强度，0~1。makeup-root 固定为 0。"""
+    cold_warm: float
+    """肤色冷暖，0~1（仅肤色使用，其它素材为 0）。"""
+    algorithm_artifact_path: str
+
+    def __init__(self, meta: BeautyMeta, intensity: float, *,
+                 cold_warm: float = 0.0, algorithm_artifact_path: str = ""):
+        """intensity 为剪映滑杆原值 0~100；cold_warm 为肤色冷暖原值 0~99，其它素材忽略。
+
+        内部按 ÷100 / ÷meta.cold_warm_divisor 归一后写入草稿。
+        不需要算法路径的素材（美白、全部美体、肤色）忽略 algorithm_artifact_path。
+        """
+        if not meta.supported or not meta.resource_id:
+            raise ValueError(f"beauty effect unavailable: {meta.name}")
+        if not 0.0 <= intensity <= 100.0:
+            raise ValueError(f"beauty intensity out of range: {intensity}")
+        if meta.cold_warm_key and not 0.0 <= cold_warm <= meta.cold_warm_divisor:
+            raise ValueError(f"skin tone temperature out of range: {cold_warm}")
+        self.global_id = uuid.uuid4().hex
+        self.meta = meta
+        self.intensity = intensity / 100.0
+        self.cold_warm = cold_warm / meta.cold_warm_divisor if meta.cold_warm_key else 0.0
+        self.algorithm_artifact_path = algorithm_artifact_path if meta.needs_algorithm_path else ""
+
+    def set_intensity(self, intensity: float) -> None:
+        """更新强度（剪映滑杆原值 0~100），不更换素材 id。"""
+        if not 0.0 <= intensity <= 100.0:
+            raise ValueError(f"beauty intensity out of range: {intensity}")
+        self.intensity = intensity / 100.0
+
+    def set_cold_warm(self, cold_warm: float) -> None:
+        """更新肤色冷暖（剪映滑杆原值 0~99）；非肤色素材忽略。"""
+        if not self.meta.cold_warm_key:
+            return
+        if not 0.0 <= cold_warm <= self.meta.cold_warm_divisor:
+            raise ValueError(f"skin tone temperature out of range: {cold_warm}")
+        self.cold_warm = cold_warm / self.meta.cold_warm_divisor
+
+    def export_json(self) -> Dict[str, Any]:
+        face_adjust_params: List[Dict[str, Any]] = []
+        if self.meta.intensity_mode == "adjust_param":
+            adjust_params = [{
+                "default_value": 0.0,
+                "name": self.meta.adjust_param_name,
+                "value": self.intensity,
+            }]
+            value = 0.0
+        elif self.meta.intensity_mode == "face_adjust":
+            adjust_params = []
+            value = 0.0
+            face_params: List[Dict[str, Any]] = []
+            if self.meta.cold_warm_key:
+                face_params.append({
+                    "default_value": 0.0,
+                    "name": self.meta.cold_warm_key,
+                    "value": self.cold_warm,
+                })
+            if self.meta.face_adjust_param_name:
+                face_params.append({
+                    "default_value": 0.0,
+                    "name": self.meta.face_adjust_param_name,
+                    "value": self.intensity,
+                })
+            face_adjust_params = [{
+                "adjust_params": face_params,
+                "disable_part": [],
+                "enable": True,
+                "face_id": self.meta.face_id,
+            }]
+        else:
+            adjust_params = []
+            value = self.intensity
+
+        return {
+            "adjust_params": adjust_params,
+            "algorithm_artifact_path": self.algorithm_artifact_path,
+            "apply_target_type": 0,
+            "bloom_params": None,
+            "category_id": self.meta.category_id,
+            "category_name": "",
+            "color_match_info": {
+                "source_feature_path": "",
+                "target_feature_path": "",
+                "target_image_path": "",
+            },
+            "effect_id": "",
+            "enable_skin_tone_correction": False,
+            "exclusion_group": list(self.meta.exclusion_group),
+            "face_adjust_params": face_adjust_params,
+            "formula_id": "",
+            "id": self.global_id,
+            "intensity_key": self.meta.intensity_key,
+            "item_effect_type": 0 if self.meta.material_type == "makeup_root" else 21,
+            "lumi_hub_path": "",
+            "multi_language_current": "",
+            "name": self.meta.draft_name,
+            "panel_id": "",
+            "platform": "all",
+            "report_name": "",
+            "request_id": "",
+            "resource_id": self.meta.capcut_resource_id or self.meta.resource_id,
+            "third_resource_id": self.meta.third_resource_id,
+            "source_platform": 1,
+            "sub_type": self.meta.sub_type,
+            "time_range": None,
+            "type": self.meta.material_type,
+            "value": value,
+            "version": "",
+            "visible": True,
+            # 不导出 path：剪映按 resource_id 下载，本地缓存路径不可移植
+        }
+
+
+class Transition:
+    """转场对象"""
+
+    name: str
+    """转场名称"""
+    global_id: str
+    """转场全局id, 由程序自动生成"""
+    effect_id: str
+    """转场效果id, 由剪映本身提供"""
+    resource_id: str
+    """资源id, 由剪映本身提供"""
+
+    duration: int
+    """转场持续时间, 单位为微秒"""
+    is_overlap: bool
+    """是否与上一个片段重叠(?)"""
+
+    def __init__(self, effect_meta: TransitionType, duration: Optional[int] = None):
+        """根据给定的转场元数据及持续时间构造一个转场对象"""
+        self.name = effect_meta.value.name
+        self.global_id = uuid.uuid4().hex
+        self.effect_id = effect_meta.value.effect_id
+        self.resource_id = effect_meta.value.resource_id
+
+        self.duration = duration if duration is not None else effect_meta.value.default_duration
+        self.is_overlap = effect_meta.value.is_overlap
+
+    def export_json(self) -> Dict[str, Any]:
+        return {
+            "category_id": "",  # 一律设为空
+            "category_name": "",  # 一律设为空
+            "duration": self.duration,
+            "effect_id": self.effect_id,
+            "id": self.global_id,
+            "is_overlap": self.is_overlap,
+            "name": self.name,
+            "platform": "all",
+            "resource_id": self.resource_id,
+            "type": "transition"
+            # 不导出path和request_id字段
+        }
+
+class BackgroundFilling:
+    """背景填充对象"""
+
+    global_id: str
+    """背景填充全局id, 由程序自动生成"""
+    fill_type: Literal["canvas_blur", "canvas_color"]
+    """背景填充类型"""
+    blur: float
+    """模糊程度, 0-1"""
+    color: str
+    """背景颜色, 格式为'#RRGGBBAA'"""
+
+    def __init__(self, fill_type: Literal["canvas_blur", "canvas_color"], blur: float, color: str):
+        self.global_id = uuid.uuid4().hex
+        self.fill_type = fill_type
+        self.blur = blur
+        self.color = color
+
+    def export_json(self) -> Dict[str, Any]:
+        return {
+            "id": self.global_id,
+            "type": self.fill_type,
+            "blur": self.blur,
+            "color": self.color,
+            "source_platform": 0,
+        }
+
+class MixMode:
+    """混合模式对象"""
+
+    global_id: str
+    """混合模式全局id, 由程序自动生成"""
+
+    effect_meta: EffectMeta
+    """混合模式的元数据"""
+
+    apply_target_type: Literal[0, 2]
+    """应用目标类型, 0: 片段, 2: 全局
+
+    对混合模式而言应该一直是0
+    """
+
+    def __init__(self, meta: EffectMeta, *,
+                 apply_target_type: Literal[0, 2] = 0):
+        """根据给定的混合模式元数据构造混合模式对象"""
+
+        self.global_id = uuid.uuid4().hex
+        self.effect_meta = meta
+        self.apply_target_type = apply_target_type
+
+    def export_json(self) -> Dict[str, Any]:
+        return {
+            "type": "mix_mode",
+            "name": self.effect_meta.name,
+            "effect_id": self.effect_meta.effect_id,
+            "resource_id": self.effect_meta.resource_id,
+            "value": 1.0,
+            "apply_target_type": self.apply_target_type,
+            "platform": "all",
+            "source_platform": 0,
+            "category_id": "",
+            "category_name": "",
+            "sub_type": "none",
+            "time_range": None,
+            "id": self.global_id
+        }
+
+
+class VideoSegment(VisualSegment):
+    """安放在轨道上的一个视频/图片片段"""
+
+    material_instance: VideoMaterial
+    """素材实例"""
+    material_size: Tuple[int, int]
+    """素材尺寸"""
+
+    fade: Optional[AudioFade]
+    """音频淡入淡出效果, 可能为空
+
+    在放入轨道时自动添加到素材列表中
+    """
+
+    effects: List[VideoEffect]
+    """特效列表
+
+    在放入轨道时自动添加到素材列表中
+    """
+    filters: List[Filter]
+    """滤镜列表
+
+    在放入轨道时自动添加到素材列表中
+    """
+    mix_modes: List[MixMode]
+    """混合模式列表
+
+    在放入轨道时自动添加到素材列表中
+    """
+    mask: Optional[Mask]
+    """蒙版实例, 可能为空
+
+    在放入轨道时自动添加到素材列表中
+    """
+    transition: Optional[Transition]
+    """转场实例, 可能为空
+
+    在放入轨道时自动添加到素材列表中
+    """
+    background_filling: Optional[BackgroundFilling]
+    """背景填充实例, 可能为空
+
+    在放入轨道时自动添加到素材列表中
+    """
+    figures: List[FigureEffect]
+    """美颜列表
+
+    在放入轨道时自动添加到素材列表中
+    """
+
+    def __init__(self, material: Union[VideoMaterial, str], target_timerange: Timerange, *,
+                 source_timerange: Optional[Timerange] = None, speed: Optional[float] = None, volume: float = 1.0,
+                 change_pitch: bool = False, clip_settings: Optional[ClipSettings] = None):
+        """利用给定的视频/图片素材构建一个轨道片段, 并指定其时间信息及图像调节设置
+
+        Args:
+            material (`VideoMaterial` or `str`): 素材实例或素材路径, 若为路径则自动构造素材实例(此时不能指定`cropSettings`参数)
+            target_timerange (`Timerange`): 片段在轨道上的目标时间范围
+            source_timerange (`Timerange`, optional): 截取的素材片段的时间范围, 默认从开头根据`speed`截取与`target_timerange`等长的一部分
+            speed (`float`, optional): 播放速度, 默认为1.0. 此项与`source_timerange`同时指定时, 将覆盖`target_timerange`中的时长
+            volume (`float`, optional): 音量, 默认为1.0
+            change_pitch (`bool`, optional): 是否跟随变速改变音调, 默认为否
+            clip_settings (`ClipSettings`, optional): 图像调节设置, 默认不作任何变换
+
+        Raises:
+            `ValueError`: 指定的或计算出的`source_timerange`超出了素材的时长范围
+        """
+        if isinstance(material, str):
+            material = VideoMaterial(material)
+
+        if source_timerange is not None and speed is not None:
+            target_timerange = Timerange(target_timerange.start, round(source_timerange.duration / speed))
+        elif source_timerange is not None and speed is None:
+            speed = source_timerange.duration / target_timerange.duration
+        else:  # source_timerange is None
+            speed = speed if speed is not None else 1.0
+            source_timerange = Timerange(0, round(target_timerange.duration * speed))
+
+        if source_timerange.end > material.duration:
+            raise ValueError(f"截取的素材时间范围 {source_timerange} 超出了素材时长({material.duration})")
+
+        super().__init__(material.material_id, source_timerange, target_timerange, speed,
+                         volume, change_pitch, clip_settings=clip_settings)
+
+        self.material_instance = deepcopy(material)
+        self.material_size = (material.width, material.height)
+        self.effects = []
+        self.filters = []
+        self.mix_modes = []
+        self.transition = None
+        self.mask = None
+        self.background_filling = None
+        self.fade = None
+        self.figures = []
+
+    def add_animation(self, animation_type: Union[IntroType, OutroType, GroupAnimationType],
+                      duration: Optional[Union[int, str]] = None) -> "VideoSegment":
+        """将给定的入场/出场/组合动画添加到此片段的动画列表中
+
+        Args:
+            animation_type (`IntroType`, `OutroType`, or `GroupAnimationType`): 动画类型
+            duration (`int` or `str`, optional): 动画持续时间, 单位为微秒. 若传入字符串则会调用`tim()`函数进行解析.
+                若不指定则使用动画类型定义的默认值. 理论上只适用于入场和出场动画.
+        """
+        if duration is not None:
+            duration = tim(duration)
+        if isinstance(animation_type, IntroType):
+            start = 0
+            duration = duration or animation_type.value.duration
+        elif isinstance(animation_type, OutroType):
+            duration = duration or animation_type.value.duration
+            start = self.target_timerange.duration - duration
+        elif isinstance(animation_type, GroupAnimationType):
+            start = 0
+            duration = duration or self.target_timerange.duration
+        else:
+            raise TypeError("Invalid animation type %s" % type(animation_type))
+
+        if self.animations_instance is None:
+            self.animations_instance = SegmentAnimations()
+            self.extra_material_refs.append(self.animations_instance.animation_id)
+
+        self.animations_instance.add_animation(VideoAnimation(animation_type, start, duration))
+
+        return self
+
+    def add_effect(self, effect_type: Union[VideoSceneEffectType, VideoCharacterEffectType],
+                   params: Optional[List[Optional[float]]] = None) -> "VideoSegment":
+        """为视频片段添加一个作用于整个片段的特效
+
+        Args:
+            effect_type (`VideoSceneEffectType` or `VideoCharacterEffectType`): 特效类型
+            params (`List[Optional[float]]`, optional): 特效参数列表, 参数列表中未提供或为None的项使用默认值.
+                参数取值范围(0~100)与剪映中一致. 某个特效类型有何参数以及具体参数顺序以枚举类成员的annotation为准.
+
+        Raises:
+            `ValueError`: 提供的参数数量超过了该特效类型的参数数量, 或参数值超出范围.
+        """
+        if params is not None and len(params) > len(effect_type.value.params):
+            raise ValueError("为音频效果 %s 传入了过多的参数" % effect_type.value.name)
+
+        effect_inst = VideoEffect(effect_type, params)
+        self.effects.append(effect_inst)
+        self.extra_material_refs.append(effect_inst.global_id)
+
+        return self
+
+    def add_fade(self, in_duration: Union[str, int], out_duration: Union[str, int]) -> "VideoSegment":
+        """为视频片段添加音频淡入淡出效果, 仅对有音轨的视频片段有效
+
+        Args:
+            in_duration (`int` or `str`): 音频淡入时长, 单位为微秒, 若为字符串则会调用`tim()`函数进行解析
+            out_duration (`int` or `str`): 音频淡出时长, 单位为微秒, 若为字符串则会调用`tim()`函数进行解析
+
+        Raises:
+            `ValueError`: 当前片段已存在淡入淡出效果
+        """
+        if self.fade is not None:
+            raise ValueError("当前片段已存在淡入淡出效果")
+
+        if isinstance(in_duration, str): in_duration = tim(in_duration)
+        if isinstance(out_duration, str): out_duration = tim(out_duration)
+
+        self.fade = AudioFade(in_duration, out_duration)
+        self.extra_material_refs.append(self.fade.fade_id)
+
+        return self
+
+    def add_filter(self, filter_type: FilterType, intensity: float = 100.0) -> "VideoSegment":
+        """为视频片段添加一个滤镜
+
+        Args:
+            filter_type (`FilterType`): 滤镜类型
+            intensity (`float`, optional): 滤镜强度(0-100), 仅当所选滤镜能够调节强度时有效. 默认为100.
+        """
+        filter_inst = Filter(filter_type.value, intensity / 100.0)  # 转化为0~1范围
+        self.filters.append(filter_inst)
+        self.extra_material_refs.append(filter_inst.global_id)
+
+        return self
+
+    def add_beauty(self, beauty_type: BeautyMeta, intensity: float, *,
+                   cold_warm: float = 0.0, algorithm_artifact_path: str = "") -> FigureEffect:
+        """为视频片段添加或更新一条人像美化素材。
+
+        Args:
+            beauty_type (`BeautyMeta`): 素材元数据（来自 BEAUTY_CATALOG / SKIN_TONE_PRESETS / MAKEUP_ROOT）。
+            intensity (`float`): 强度，剪映滑杆原值 0~100。
+            cold_warm (`float`): 肤色冷暖，剪映滑杆原值 0~99，仅肤色使用。
+            algorithm_artifact_path (`str`, optional): 需要算法产物的素材使用的路径。
+
+        Raises:
+            `ValueError`: 强度或冷暖超出范围。
+        """
+        for existing in self.figures:
+            if existing.meta.resource_id == beauty_type.resource_id and existing.meta.material_type == "figure":
+                existing.meta = beauty_type  # 同一素材换人脸（face_id）时一并刷新元数据
+                existing.set_intensity(intensity)
+                existing.set_cold_warm(cold_warm)
+                return existing
+
+        figure = FigureEffect(
+            beauty_type,
+            intensity,
+            cold_warm=cold_warm,
+            algorithm_artifact_path=algorithm_artifact_path,
+        )
+        self.figures.append(figure)
+        self.extra_material_refs.append(figure.global_id)
+        return figure
+
+    def ensure_makeup_root(self, algorithm_artifact_path: str) -> FigureEffect:
+        """保证片段上有且仅有一条 makeup-root。已存在时不重复追加引用。"""
+        for existing in self.figures:
+            if existing.meta.material_type == "makeup_root":
+                return existing
+
+        root = FigureEffect(MAKEUP_ROOT, 0.0, algorithm_artifact_path=algorithm_artifact_path)
+        self.figures.append(root)
+        self.extra_material_refs.append(root.global_id)
+        return root
+
+    def remove_beauty(self, beauty_type: BeautyMeta) -> Optional[FigureEffect]:
+        """从视频片段移除一条人像美化素材（当滑杆设为 0 关闭时调用）。"""
+        for existing in list(self.figures):
+            if existing.meta.resource_id == beauty_type.resource_id and existing.meta.material_type == "figure":
+                self.figures.remove(existing)
+                if existing.global_id in self.extra_material_refs:
+                    self.extra_material_refs.remove(existing.global_id)
+                return existing
+        return None
+
+    def remove_makeup_root_if_empty(self) -> Optional[FigureEffect]:
+        """当片段上已无任何非 root 的 figure 素材时，移除伴随的 makeup-root。"""
+        has_active_figure = any(f.meta.material_type == "figure" for f in self.figures)
+        if has_active_figure:
+            return None
+        for existing in list(self.figures):
+            if existing.meta.material_type == "makeup_root":
+                self.figures.remove(existing)
+                if existing.global_id in self.extra_material_refs:
+                    self.extra_material_refs.remove(existing.global_id)
+                return existing
+        return None
+
+    def set_mix_mode(self, mode: MixModeType) -> "VideoSegment":
+        """为视频片段设置混合模式
+
+        Args:
+            mode (`MixModeType`): 混合模式类型
+        """
+        mix_mode_inst = MixMode(mode.value)
+        self.mix_modes.append(mix_mode_inst)
+        self.extra_material_refs.append(mix_mode_inst.global_id)
+
+        return self
+
+    def add_mask(self, mask_type: MaskType, *, center_x: float = 0.0, center_y: float = 0.0, size: float = 0.5,
+                 rotation: float = 0.0, feather: float = 0.0, invert: bool = False,
+                 rect_width: Optional[float] = None, round_corner: Optional[float] = None) -> "VideoSegment":
+        """为视频片段添加蒙版
+
+        Args:
+            mask_type (`MaskType`): 蒙版类型
+            center_x (`float`, optional): 蒙版中心点X坐标(以素材的像素为单位), 默认设置在素材中心
+            center_y (`float`, optional): 蒙版中心点Y坐标(以素材的像素为单位), 默认设置在素材中心
+            size (`float`, optional): 蒙版的"主要尺寸"(镜面的可视部分高度/圆形直径/爱心高度等), 以占素材高度的比例表示, 默认为0.5
+            rotation (`float`, optional): 蒙版顺时针旋转的**角度**, 默认不旋转
+            feather (`float`, optional): 蒙版的羽化参数, 取值范围0~100, 默认无羽化
+            invert (`bool`, optional): 是否反转蒙版, 默认不反转
+            rect_width (`float`, optional): 矩形蒙版的宽度, 仅在蒙版类型为矩形时允许设置, 以占素材宽度的比例表示, 默认与`size`相同
+            round_corner (`float`, optional): 矩形蒙版的圆角参数, 仅在蒙版类型为矩形时允许设置, 取值范围0~100, 默认为0
+
+        Raises:
+            `ValueError`: 试图添加多个蒙版或不正确地设置了`rect_width`及`round_corner`
+        """
+
+        if self.mask is not None:
+            raise ValueError("当前片段已有蒙版, 不能再添加新的蒙版")
+        is_rect_mask = (mask_type.value.resource_type == "rectangle")
+        if (rect_width is not None or round_corner is not None) and not is_rect_mask:
+            raise ValueError("`rect_width` and `round_corner` are only supported for Rectangle masks")
+        if rect_width is None and is_rect_mask:
+            rect_width = size
+        if round_corner is None:
+            round_corner = 0
+
+        width = rect_width or size * self.material_size[1] * mask_type.value.default_aspect_ratio / self.material_size[0]
+        self.mask = Mask(mask_type.value, center_x / (self.material_size[0] / 2), center_y / (self.material_size[1] / 2),
+                         w=width, h=size, ratio=mask_type.value.default_aspect_ratio,
+                         rot=rotation, inv=invert, feather=feather/100, round_corner=round_corner/100)
+        self.extra_material_refs.append(self.mask.global_id)
+        return self
+
+    def add_mask_keyframe(
+        self,
+        time_offset: Union[int, str],
+        *,
+        center_x: Optional[float] = None,
+        center_y: Optional[float] = None,
+        width: Optional[float] = None,
+        height: Optional[float] = None,
+        feather: Optional[float] = None,
+        rotation: Optional[float] = None,
+    ) -> int:
+        """为当前蒙版添加关键帧, 写入片段 `common_keyframes`, 不修改蒙版静态 config。
+
+        参数单位与 `add_mask` / `add_masks` 一致: `center_x`/`center_y` 为相对素材中心的像素（右/下为正）,
+        `width`/`height` 为像素（草稿值为像素 / 素材宽高）, `feather` 为 0-100, `rotation` 为角度.
+        只提供的字段才会写入对应属性。同一属性在同一时间点已有关键帧时覆盖, 不重复追加。
+
+        Returns:
+            实际写入的草稿属性条数（X 与 Y、width 与 height 分别计 1）
+
+        Raises:
+            `ValueError`: 片段没有蒙版、未提供任何属性、羽化超出范围、或宽高为负
+        """
+        if self.mask is None:
+            raise ValueError("当前片段没有蒙版, 请先添加蒙版")
+        if (
+            center_x is None
+            and center_y is None
+            and width is None
+            and height is None
+            and feather is None
+            and rotation is None
+        ):
+            raise ValueError("至少需要提供 center_x、center_y、width、height、feather、rotation 中的一个")
+        if feather is not None and not (0.0 <= feather <= 100.0):
+            raise ValueError("羽化程度必须在 0-100 范围内")
+        if width is not None and width < 0:
+            raise ValueError("蒙版宽度不能为负数")
+        if height is not None and height < 0:
+            raise ValueError("蒙版高度不能为负数")
+
+        if isinstance(time_offset, str):
+            time_offset = tim(time_offset)
+
+        added = 0
+        material_width, material_height = self.material_size
+
+        if center_x is not None:
+            if material_width <= 0:
+                raise ValueError("素材宽度无效, 无法换算蒙版位置关键帧")
+            self._set_keyframe(
+                KeyframeProperty.mask_position_x,
+                time_offset,
+                center_x / (material_width / 2),
+            )
+            added += 1
+        if center_y is not None:
+            if material_height <= 0:
+                raise ValueError("素材高度无效, 无法换算蒙版位置关键帧")
+            self._set_keyframe(
+                KeyframeProperty.mask_position_y,
+                time_offset,
+                center_y / (material_height / 2),
+            )
+            added += 1
+        if width is not None:
+            if material_width <= 0:
+                raise ValueError("素材宽度无效, 无法换算蒙版大小关键帧")
+            self._set_keyframe(
+                KeyframeProperty.mask_size_x,
+                time_offset,
+                width / material_width,
+            )
+            added += 1
+        if height is not None:
+            if material_height <= 0:
+                raise ValueError("素材高度无效, 无法换算蒙版大小关键帧")
+            self._set_keyframe(
+                KeyframeProperty.mask_size_y,
+                time_offset,
+                height / material_height,
+            )
+            added += 1
+        if feather is not None:
+            self._set_keyframe(KeyframeProperty.mask_feather, time_offset, feather / 100.0)
+            added += 1
+        if rotation is not None:
+            self._set_keyframe(KeyframeProperty.mask_rotation, time_offset, float(rotation))
+            added += 1
+        return added
+
+    def _set_keyframe(self, prop: KeyframeProperty, time_offset: int, value: float) -> None:
+        """写入或覆盖指定属性在 time_offset 处的关键帧。"""
+        for kf_list in self.common_keyframes:
+            if kf_list.keyframe_property == prop:
+                kf_list.add_keyframe(time_offset, value, replace=True)
+                return
+        kf_list = KeyframeList(prop)
+        kf_list.add_keyframe(time_offset, value)
+        self.common_keyframes.append(kf_list)
+
+    def add_transition(self, transition_type: TransitionType, *, duration: Optional[Union[int, str]] = None) -> "VideoSegment":
+        """为视频片段添加转场, 注意转场应当添加在**前面的**片段上
+
+        Args:
+            transition_type (`TransitionType`): 转场类型
+            duration (`int` or `str`, optional): 转场持续时间, 单位为微秒. 若传入字符串则会调用`tim()`函数进行解析. 若不指定则使用转场类型定义的默认值.
+
+        Raises:
+            `ValueError`: 试图添加多个转场.
+        """
+        if self.transition is not None:
+            raise ValueError("当前片段已有转场, 不能再添加新的转场")
+        if isinstance(duration, str): duration = tim(duration)
+
+        self.transition = Transition(transition_type, duration)
+        self.extra_material_refs.append(self.transition.global_id)
+        return self
+
+    def add_background_filling(self, fill_type: Literal["blur", "color"], blur: float = 0.0625, color: str = "#00000000") -> "VideoSegment":
+        """为视频片段添加背景填充
+
+        注意: 背景填充仅对底层视频轨道上的片段生效
+
+        Args:
+            fill_type (`blur` or `color`): 填充类型, `blur`表示模糊, `color`表示颜色.
+            blur (`float`, optional): 模糊程度, 0.0-1.0. 仅在`fill_type`为`blur`时有效. 剪映中的四档模糊数值分别为0.0625, 0.375, 0.75和1.0, 默认为0.0625.
+            color (`str`, optional): 填充颜色, 格式为'#RRGGBBAA'. 仅在`fill_type`为`color`时有效.
+
+        Raises:
+            `ValueError`: 当前片段已有背景填充效果或`fill_type`无效.
+        """
+        if self.background_filling is not None:
+            raise ValueError("当前片段已有背景填充效果")
+
+        if fill_type == "blur":
+            self.background_filling = BackgroundFilling("canvas_blur", blur, color)
+        elif fill_type == "color":
+            self.background_filling = BackgroundFilling("canvas_color", blur, color)
+        else:
+            raise ValueError(f"无效的背景填充类型 {fill_type}")
+
+        self.extra_material_refs.append(self.background_filling.global_id)
+        return self
+
+    def export_json(self) -> Dict[str, Any]:
+        json_dict = super().export_json()
+        json_dict.update({
+            "hdr_settings": {"intensity": 1.0, "mode": 1, "nits": 1000},
+        })
+        return json_dict
+
+class StickerSegment(VisualSegment):
+    """安放在轨道上的一个贴纸片段"""
+
+    resource_id: str
+    """贴纸资源id"""
+
+    def __init__(self, resource_id: str, target_timerange: Timerange, *, clip_settings: Optional[ClipSettings] = None):
+        """根据贴纸resource_id构建一个贴纸片段, 并指定其时间信息及图像调节设置
+
+        片段创建完成后, 可通过`ScriptFile.add_segment`方法将其添加到轨道中
+
+        Args:
+            resource_id (`str`): 贴纸resource_id, 可通过`ScriptFile.inspect_material`从模板中获取
+            target_timerange (`Timerange`): 片段在轨道上的目标时间范围
+            clip_settings (`ClipSettings`, optional): 图像调节设置, 默认不作任何变换
+        """
+        super().__init__(uuid.uuid4().hex, None, target_timerange, 1.0, 1.0, False, clip_settings=clip_settings)
+        self.resource_id = resource_id
+
+    def export_material(self) -> Dict[str, Any]:
+        """创建贴纸素材对象 (CapCut PC 9.7.1 原生贴纸 schema)"""
+        return {
+            "aigc_type": "none",
+            "background_alpha": 1.0,
+            "background_color": "",
+            "border_color": "",
+            "border_line_style": 0,
+            "border_width": 0.0,
+            "category_id": "123456",
+            "category_name": "heycan_search_sticker",
+            "check_flag": 1,
+            "combo_info": {"text_templates": []},
+            "corner_pin": None,
+            "cycle_setting": True,
+            "formula_id": "",
+            "global_alpha": 1.0,
+            "has_shadow": False,
+            "icon_url": "",
+            "id": self.material_id,
+            "multi_language_current": "none",
+            "name": "",
+            "original_size": [],
+            "path": "",
+            "platform": "all",
+            "preview_cover_url": "",
+            "radius": {"bottom_left": 0.0, "bottom_right": 0.0, "top_left": 0.0, "top_right": 0.0},
+            "request_id": "",
+            "resource_id": self.resource_id,
+            "sequence_type": False,
+            "shadow_alpha": 0.8,
+            "shadow_angle": 0.0,
+            "shadow_color": "",
+            "shadow_distance": 0.0,
+            "shadow_point": {"x": 0.0, "y": 0.0},
+            "shadow_smoothing": 0.0,
+            "shape_param": {"custom_points": [], "roundness": [], "shape_size": [], "shape_type": 0},
+            "source_platform": 1,
+            "sticker_id": self.resource_id,
+            "sub_type": 0,
+            "team_id": "",
+            "type": "sticker",
+            "unicode": "",
+            "unique_id": "",
+            "update_params": "",
+        }

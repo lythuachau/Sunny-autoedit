@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "analyzed_drafts": 67,
+  "channels": {
+    "A": {
+      "path": "channel_a.json",
+      "styles": [
+        "channel_a_tiso_montserrat",
+        "channel_a_vanitosa"
+      ],
+      "samples": 40
+    },
+    "B": {
+      "path": "channel_b.json",
+      "styles": [
+        "channel_b_little_things"
+      ],
+      "samples": 21
+    },
+    "C": {
+      "path": "channel_c.json",
+      "styles": [
+        "channel_c_tiso_linotte"
+      ],
+      "samples": 6
+    }
+  }
+}

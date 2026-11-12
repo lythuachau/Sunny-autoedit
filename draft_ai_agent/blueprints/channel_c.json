@@ -1,0 +1,381 @@
+{
+  "schema_version": 1,
+  "blueprint_id": "channel_c_deterministic_v1",
+  "public_channel": "C",
+  "selection": {
+    "mode": "single",
+    "default_style_id": "channel_c_tiso_linotte"
+  },
+  "api_contract": {
+    "allowed_outputs": [
+      "segment_id",
+      "story_role",
+      "importance",
+      "emotion",
+      "highlight_phrase"
+    ],
+    "forbidden_outputs": [
+      "track",
+      "template_key",
+      "animation_key",
+      "sfx_template",
+      "transition",
+      "keyframe",
+      "color"
+    ]
+  },
+  "variants": [
+    {
+      "style_id": "channel_c_tiso_linotte",
+      "public_channel": "C",
+      "sample_count": 6,
+      "timeline": {
+        "duration_us": {
+          "median": 244530000,
+          "p25": 219725000,
+          "p75": 348175000
+        },
+        "track_count_mode": {
+          "audio": 17,
+          "effect": 3,
+          "filter": 1,
+          "sticker": 12,
+          "text": 2,
+          "video": 12
+        },
+        "segment_count_median": {
+          "audio": 85,
+          "effect": 5,
+          "filter": 1,
+          "sticker": 17,
+          "text": 153,
+          "video": 79
+        },
+        "normalized_bins": [
+          {
+            "index": 0,
+            "range": [
+              0.0,
+              0.0833
+            ],
+            "text_share": 0.1349,
+            "animation_per_text": 0.1691,
+            "sfx_share": 0.1799,
+            "highlight_per_text": 0.0
+          },
+          {
+            "index": 1,
+            "range": [
+              0.0833,
+              0.1667
+            ],
+            "text_share": 0.1508,
+            "animation_per_text": 0.2171,
+            "sfx_share": 0.1367,
+            "highlight_per_text": 0.0
+          },
+          {
+            "index": 2,
+            "range": [
+              0.1667,
+              0.25
+            ],
+            "text_share": 0.1409,
+            "animation_per_text": 0.2183,
+            "sfx_share": 0.1385,
+            "highlight_per_text": 0.0
+          },
+          {
+            "index": 3,
+            "range": [
+              0.25,
+              0.3333
+            ],
+            "text_share": 0.1091,
+            "animation_per_text": 0.1909,
+            "sfx_share": 0.1007,
+            "highlight_per_text": 0.0
+          },
+          {
+            "index": 4,
+            "range": [
+              0.3333,
+              0.4167
+            ],
+            "text_share": 0.0933,
+            "animation_per_text": 0.1809,
+            "sfx_share": 0.0594,
+            "highlight_per_text": 0.0
+          },
+          {
+            "index": 5,
+            "range": [
+              0.4167,
+              0.5
+            ],
+            "text_share": 0.1091,
+            "animation_per_text": 0.1364,
+            "sfx_share": 0.0863,
+            "highlight_per_text": 0.0
+          },
+          {
+            "index": 6,
+            "range": [
+              0.5,
+              0.5833
+            ],
+            "text_share": 0.0843,
+            "animation_per_text": 0.1647,
+            "sfx_share": 0.0827,
+            "highlight_per_text": 0.0
+          },
+          {
+            "index": 7,
+            "range": [
+              0.5833,
+              0.6667
+            ],
+            "text_share": 0.0675,
+            "animation_per_text": 0.25,
+            "sfx_share": 0.0719,
+            "highlight_per_text": 0.0
+          },
+          {
+            "index": 8,
+            "range": [
+              0.6667,
+              0.75
+            ],
+            "text_share": 0.0268,
+            "animation_per_text": 0.3333,
+            "sfx_share": 0.0234,
+            "highlight_per_text": 0.0
+          },
+          {
+            "index": 9,
+            "range": [
+              0.75,
+              0.8333
+            ],
+            "text_share": 0.0387,
+            "animation_per_text": 0.4872,
+            "sfx_share": 0.0468,
+            "highlight_per_text": 0.0
+          },
+          {
+            "index": 10,
+            "range": [
+              0.8333,
+              0.9167
+            ],
+            "text_share": 0.0288,
+            "animation_per_text": 0.6552,
+            "sfx_share": 0.0414,
+            "highlight_per_text": 0.0
+          },
+          {
+            "index": 11,
+            "range": [
+              0.9167,
+              1.0
+            ],
+            "text_share": 0.0159,
+            "animation_per_text": 0.6875,
+            "sfx_share": 0.0324,
+            "highlight_per_text": 0.0625
+          }
+        ]
+      },
+      "text": {
+        "font_whitelist": [
+          "linotte",
+          "other"
+        ],
+        "font_distribution": [
+          {
+            "key": "linotte",
+            "count": 998,
+            "ratio": 0.9901
+          },
+          {
+            "key": "other",
+            "count": 10,
+            "ratio": 0.0099
+          }
+        ],
+        "template_whitelist": [
+          "text:d10e1ec93fb2cd3b1a70",
+          "text:75a1f9c3b6bc7c0a5751",
+          "text:f96922d53bdf64451940",
+          "text:b8c2ecf47e9bb164a117",
+          "text:3e889a69f34acd06e49c",
+          "text:f84527e6f94db390945f",
+          "text:699e56b7f0ec9de0631f",
+          "text:22b386d57a54dd58f3cf"
+        ],
+        "primary_template_key": "text:d10e1ec93fb2cd3b1a70",
+        "position": {
+          "x": 0.0,
+          "y": -0.56
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0
+        },
+        "highlight": {
+          "enabled": false,
+          "target_ratio": 0.001,
+          "color": "#ffec17",
+          "maximum_phrases_per_segment": 1
+        }
+      },
+      "animation": {
+        "target_per_minute": 9.6122,
+        "template_whitelist": [
+          "animation:in:7604816047325154573",
+          "animation:in:7631614926074809607",
+          "animation:in:7563492361758690577",
+          "animation:in:7527870705392717057",
+          "animation:in:6763470111253729803",
+          "animation:in:7054480742507614722",
+          "animation:in:7648940790793653525",
+          "animation:in:7616364700548254983",
+          "animation:in:7646371686568250645",
+          "animation:in:6918927741362377218",
+          "animation:in:7403256520537805329",
+          "animation:in:6865175746420150792"
+        ],
+        "deterministic_pattern": [
+          "animation:in:7604816047325154573",
+          "animation:in:7631614926074809607",
+          "animation:in:7563492361758690577",
+          "animation:in:7527870705392717057",
+          "animation:in:6763470111253729803",
+          "animation:in:7054480742507614722",
+          "animation:in:7648940790793653525"
+        ],
+        "phase_distribution": [
+          {
+            "key": "in",
+            "count": 211,
+            "ratio": 0.9214
+          },
+          {
+            "key": "loop",
+            "count": 17,
+            "ratio": 0.0742
+          },
+          {
+            "key": "out",
+            "count": 1,
+            "ratio": 0.0044
+          }
+        ]
+      },
+      "sfx": {
+        "target_per_minute": 23.6205,
+        "minimum_gap_us": 2405416,
+        "category_pattern": [
+          "other",
+          "pop",
+          "cartoon",
+          "ding",
+          "whoosh",
+          "impact"
+        ],
+        "category_distribution": [
+          {
+            "key": "other",
+            "count": 166,
+            "ratio": 0.2986
+          },
+          {
+            "key": "pop",
+            "count": 98,
+            "ratio": 0.1763
+          },
+          {
+            "key": "cartoon",
+            "count": 95,
+            "ratio": 0.1709
+          },
+          {
+            "key": "ding",
+            "count": 66,
+            "ratio": 0.1187
+          },
+          {
+            "key": "whoosh",
+            "count": 58,
+            "ratio": 0.1043
+          },
+          {
+            "key": "impact",
+            "count": 30,
+            "ratio": 0.054
+          },
+          {
+            "key": "cash",
+            "count": 19,
+            "ratio": 0.0342
+          },
+          {
+            "key": "awkward_pause",
+            "count": 12,
+            "ratio": 0.0216
+          },
+          {
+            "key": "eating",
+            "count": 10,
+            "ratio": 0.018
+          },
+          {
+            "key": "laugh",
+            "count": 2,
+            "ratio": 0.0036
+          }
+        ],
+        "template_whitelist": [
+          "sfx:blob 03 mp3:pop",
+          "sfx:ting ting mp3:other",
+          "sfx:ding 01 mp3:ding",
+          "sfx:bubble mp3:pop",
+          "sfx:swoosh 03 mp3:whoosh",
+          "sfx::other",
+          "sfx:cartoon accent 29 mp3:cartoon",
+          "sfx:blob 01 wav:pop",
+          "sfx:ting ting ting mp3:other",
+          "sfx:cartoon up 02 mp3:cartoon",
+          "sfx:swish 1 mp3:whoosh",
+          "sfx:punch 01 mp3:impact",
+          "sfx:cartoon confuse 02 wav:cartoon",
+          "sfx:img 5547 mov:other",
+          "sfx:pop motion 17 1 71361:pop",
+          "sfx:awkward pause 02 mp3:awkward_pause"
+        ],
+        "volume": 0.2211,
+        "source_offset_us": 0
+      },
+      "music": {
+        "required": true,
+        "primary": "tiso",
+        "whitelist": [
+          "tiso"
+        ]
+      },
+      "video": {
+        "apply_color": false,
+        "observed_color_draft_ratio": 0.0,
+        "color_template_whitelist": [],
+        "transition_count_median": 4,
+        "video_effect_count_median": 2
+      },
+      "constraints": {
+        "deterministic": true,
+        "allow_api_structure_decisions": false,
+        "allow_unlisted_templates": false,
+        "preserve_source_video_color": true
+      }
+    }
+  ]
+}

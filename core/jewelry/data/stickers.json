@@ -1,0 +1,764 @@
+{
+  "schema_version": 1,
+  "source_file": "harvested_capcut_materials.json",
+  "source_sha256": "612949f09a11a6acd85ba7526b232d6ecd6336b8318a750c5842c698d7386954",
+  "native_playback_verified": false,
+  "items": [
+    {
+      "resource_id": "7588424869784653074",
+      "name": "Cute Cat-Shy and Hungry EN ",
+      "sample_parent": "7588424869784653074",
+      "sample_sha256": "253ee9dcf68ff8a29c7a308c2cbf46fcbb0256fb3d5c5b2c57406e01f80a6f1b"
+    },
+    {
+      "resource_id": "7477265827981544765",
+      "name": "Cartoon Splash Effect FX",
+      "sample_parent": "7477265827981544765",
+      "sample_sha256": "37b4620c6dafd2aa7ff44bc0e030185da76232fb5137550e01ea1ba21c26b94c"
+    },
+    {
+      "resource_id": "7553619480782343477",
+      "name": "DOODLE EN TALKING EXPRESSION DOODLE",
+      "sample_parent": "7553619480782343477",
+      "sample_sha256": "42a6510bc06a2b7695b2cfae10bdee88c9965b15f5da8c88988c501d331be138"
+    },
+    {
+      "resource_id": "7600253713986374920",
+      "name": "Food Sweet Potato  EN",
+      "sample_parent": "7600253713986374920",
+      "sample_sha256": "4196a5d0f3d0c44be75accf73797da85d2cd4f6b904f5a74da59ca31e45c8b06"
+    },
+    {
+      "resource_id": "7325058194055744774",
+      "name": "Blur Pink Heart",
+      "sample_parent": "7325058194055744774",
+      "sample_sha256": "4213441541ac06151779179d4f4396ee16a0b3f1ca02bf3ce9d113cd71d20a4d"
+    },
+    {
+      "resource_id": "7646296415244946708",
+      "name": "Doodle Sparkle EN",
+      "sample_parent": "7646296415244946708",
+      "sample_sha256": "69ddd5ecdff84c2f1d7fd5959d87e1b256a47d743f889d7cd8460d5734b3ca49"
+    },
+    {
+      "resource_id": "7635238548186205460",
+      "name": "落書きの星",
+      "sample_parent": "7635238548186205460",
+      "sample_sha256": "9f69df2ded9e423bb6f1d7a999a48a058a5827a88b3f7915ef436a69f6989530"
+    },
+    {
+      "resource_id": "7636428810677734676",
+      "name": "落書き",
+      "sample_parent": "7636428810677734676",
+      "sample_sha256": "131292d7b10dd1ef30a02bc5e8d64f8b239371e0e83a2e2d7e3e8605f3e9f25e"
+    },
+    {
+      "resource_id": "7654543415090171153",
+      "name": "Hand-drawn EN cute sunny",
+      "sample_parent": "7654543415090171153",
+      "sample_sha256": "6e3007fd94afaeda79786e2dc4baebd9ab93471ea27685503b2f0205a339cd9e"
+    },
+    {
+      "resource_id": "7670810235673546002",
+      "name": "Static-HandDrawn Doodle EN sketch draw",
+      "sample_parent": "7670810235673546002",
+      "sample_sha256": "d0f7517761f8af0284855728b3dd350f7229a7d5ab26076ec44c2a1793bc59c2"
+    },
+    {
+      "resource_id": "7675260403127012609",
+      "name": "Pet Meme EN Speaker Cat",
+      "sample_parent": "7675260403127012609",
+      "sample_sha256": "f7409bd09a60aef9428529220fdbe825587430741fd2dd8a4851993d718d2a7d"
+    },
+    {
+      "resource_id": "7668683776049908999",
+      "name": "Meme Cat - Deal Cat",
+      "sample_parent": "7668683776049908999",
+      "sample_sha256": "5c587c8cf5b08a515762ece2aa2b123776e1b947d230f80c0209148c58608a49"
+    },
+    {
+      "resource_id": "7630307728614788373",
+      "name": "びっくりマーク（強調ステッカー）",
+      "sample_parent": "7630307728614788373",
+      "sample_sha256": "1e4bd9924fe10cbdd9f59e4a4841ed30c608c6d8cac1fe8ae778f3ba7f8ffb29"
+    },
+    {
+      "resource_id": "7459073257925348669",
+      "name": "YES, RIGHT",
+      "sample_parent": "7459073257925348669",
+      "sample_sha256": "68eb769405803d78b2d91936445afcd3525a40d1dda1d18811ff4105f8d9626d"
+    },
+    {
+      "resource_id": "7632608001748110608",
+      "name": "Pet Meme EN Thinking Shiba Stickers",
+      "sample_parent": "7632608001748110608",
+      "sample_sha256": "1939b3d44f922d977e1e60edc023bf17b4ab71fe86c2e47a0b286ed535a672e3"
+    },
+    {
+      "resource_id": "7664715514006048021",
+      "name": "Pet EN - Emphasize",
+      "sample_parent": "7664715514006048021",
+      "sample_sha256": "86c97b14678b4c3ab2fed06aae72fe0d6f84109da96c44b748192bb04f7d6567"
+    },
+    {
+      "resource_id": "7663418042499501333",
+      "name": "CLICK HERE CAT BUTTON",
+      "sample_parent": "7663418042499501333",
+      "sample_sha256": "cdfbda05a57f4cfd8df7cb1e31bfd7c2bd708114180b774ca1a845212b97cb95"
+    },
+    {
+      "resource_id": "7633277106067197200",
+      "name": "Fish-eye emoji EN Big eye Surprise MEME",
+      "sample_parent": "7633277106067197200",
+      "sample_sha256": "63fb4575c9289feabb2420cff85158597ad39cb3cd5adb4b049560b0630c2333"
+    },
+    {
+      "resource_id": "7623272013595020564",
+      "name": "Funny Emoji EN Sticker Icon",
+      "sample_parent": "7623272013595020564",
+      "sample_sha256": "b22a643f80c248fffacbabd4ae1ffcc110dffabc14c7735ab47c9c975160b470"
+    },
+    {
+      "resource_id": "7633277375303765249",
+      "name": "Fish-eye emoji EN Fish eye Surprise",
+      "sample_parent": "7633277375303765249",
+      "sample_sha256": "196e4edd39bd19078782ca9b08d8b1ed5db69425490298235acc8eb1c7148503"
+    },
+    {
+      "resource_id": "7351280133707287826",
+      "name": "Funny Meme Face Sticker Set_21",
+      "sample_parent": "7351280133707287826",
+      "sample_sha256": "4d738364c3270540f285ede6d333ab788248c4448f8d349d16cbfcd1732b9705"
+    },
+    {
+      "resource_id": "7476739492942974261",
+      "name": "Highlight EN SIgn",
+      "sample_parent": "7476739492942974261",
+      "sample_sha256": "8eba9498b46be06493c9a572156816884ca264c3199f4551eb911615e2ff7dbf"
+    },
+    {
+      "resource_id": "7533129516483431741",
+      "name": "Japanese Hand - cry sad ikon",
+      "sample_parent": "7533129516483431741",
+      "sample_sha256": "8c89bca495d99dfd694776dcecb4f85a1695802ba19ec3ccf7f6f9bb21c36a20"
+    },
+    {
+      "resource_id": "7351280320701910280",
+      "name": "Funny Meme Face Sticker Set_20",
+      "sample_parent": "7351280320701910280",
+      "sample_sha256": "b3ff0e708ea5f21b395ef04dd5465874fc84be7166dd8fafb65a1283f779c3b4"
+    },
+    {
+      "resource_id": "7596250451109023029",
+      "name": "Pet Meme EN cute cat face point down",
+      "sample_parent": "7596250451109023029",
+      "sample_sha256": "260277af3d27c08802bd6fd7b4e5f1a06a1ab9464181ac736b50c5ce84d0a4f4"
+    },
+    {
+      "resource_id": "7594819263823629621",
+      "name": "Pet Meme EN white cat shocked surprised",
+      "sample_parent": "7594819263823629621",
+      "sample_sha256": "5e906b57c387f0b0d9b238f5aa7f1766d6a872e00bd4c745db274f65d7fe937f"
+    },
+    {
+      "resource_id": "7525656964244802869",
+      "name": "Details EN - Surprised",
+      "sample_parent": "7525656964244802869",
+      "sample_sha256": "a12fe340343aaffd16f47213306abef1e540cf49bc6bceb1e8ef1bee94ae0172"
+    },
+    {
+      "resource_id": "7634581576105364757",
+      "name": "Daily Question Sign Black",
+      "sample_parent": "7634581576105364757",
+      "sample_sha256": "e84b83d83875cde59850d0365b76ca4e1e291a241d0a5cb45721667ae8d7edb3"
+    },
+    {
+      "resource_id": "7572129956784901429",
+      "name": "blur censor en - square blur censored ",
+      "sample_parent": "7572129956784901429",
+      "sample_sha256": "f31acd46a4aa8316b424853d53f0d9cb0b503762279ce15b600480bad237d27a"
+    },
+    {
+      "resource_id": "7452737826317208885",
+      "name": "2025 new year EN - Lucky gold",
+      "sample_parent": "7452737826317208885",
+      "sample_sha256": "4020ef5f35017099c1f39e9439005d8fcdcf9a29c2dc00b5f2b0190a1efce917"
+    },
+    {
+      "resource_id": "7694863317965245716",
+      "name": "static_Cat Expreession EN Cat Thinking",
+      "sample_parent": "7694863317965245716",
+      "sample_sha256": "9e5724ddbb3b10b00134b14f6983d2b9a26916be351346432c18fc796686b8f7"
+    },
+    {
+      "resource_id": "7622161581522160916",
+      "name": "Smile cute cat love",
+      "sample_parent": "7622161581522160916",
+      "sample_sha256": "380a771cd80e730c8a1387b5640c46a65fa231c6b1c225baed126a5245868710"
+    },
+    {
+      "resource_id": "7621914338957348104",
+      "name": "LOVE CAT",
+      "sample_parent": "7621914338957348104",
+      "sample_sha256": "749c6820e31cd0796fbafaae564dfab052e8b22da9473f7d44b56260cf35d4a1"
+    },
+    {
+      "resource_id": "7591709602211974408",
+      "name": "Pet EN - Pet Meme",
+      "sample_parent": "7591709602211974408",
+      "sample_sha256": "5c50b7d672698f38c8e6801b066cba0d13fa82d9985e33db2cd2a3633d72674f"
+    },
+    {
+      "resource_id": "7673902001582968071",
+      "name": "static-cat meme EN Cool Cat",
+      "sample_parent": "7673902001582968071",
+      "sample_sha256": "52e0270cda5f1e46215b9601bb738cf85b07e83229d63fd971fe727678dd8a8c"
+    },
+    {
+      "resource_id": "7647821805276712213",
+      "name": "Pixel EN - Pet Blur",
+      "sample_parent": "7647821805276712213",
+      "sample_sha256": "99e42cf72d4d0083713063c177f7031c227d5cce1d1e1e8dd4830195e21c985b"
+    },
+    {
+      "resource_id": "7682470450454072596",
+      "name": "HUH??",
+      "sample_parent": "7682470450454072596",
+      "sample_sha256": "8a7d668b378c1f6270140ea2935ea3f3f43b104e38eab50c2cbf6e23ad3f2e80"
+    },
+    {
+      "resource_id": "7592887362590412085",
+      "name": "emoji - cute smile sleep",
+      "sample_parent": "7592887362590412085",
+      "sample_sha256": "7c4a73292a273225dc25298aea233a97ac1e89205b8746a49f170d59adcce8d4"
+    },
+    {
+      "resource_id": "7690876196808051976",
+      "name": "dynamic EN pet emoji cat smile smirk lol",
+      "sample_parent": "7690876196808051976",
+      "sample_sha256": "fbfcff4b113c070e57ab81fbff12452a2f29195a0124a66221f367d08f7838c7"
+    },
+    {
+      "resource_id": "7695003661058968853",
+      "name": "STATIC EN PET MEME CAT",
+      "sample_parent": "7695003661058968853",
+      "sample_sha256": "3a57f658e61c2874aa2b8edb2eb712dca5d0641da157633b634dad72286e310f"
+    },
+    {
+      "resource_id": "7582944463375305992",
+      "name": "Pet EN - Pet Meme",
+      "sample_parent": "7582944463375305992",
+      "sample_sha256": "e6cb8697288d5a5edef77dd0a9091849ef3a61c4f738ee9aa279645d2356ebeb"
+    },
+    {
+      "resource_id": "7500585719199550773",
+      "name": "white line down for intro ",
+      "sample_parent": "7500585719199550773",
+      "sample_sha256": "8e69ba02e967aad12b9a6e3d1d9ad2cad4129412f20a3acce393ab6b362c6a8f"
+    },
+    {
+      "resource_id": "7535659666089577781",
+      "name": "EN Star Line Doodle White Curve",
+      "sample_parent": "7535659666089577781",
+      "sample_sha256": "ec19f0532ea58e07302e46be52b71da31100980701a22d61731fb4c0a5b5c416"
+    },
+    {
+      "resource_id": "7657106159152975124",
+      "name": "波線ダイナミック落書き",
+      "sample_parent": "7657106159152975124",
+      "sample_sha256": "86f99d842dd4b68a80836c8688720a9a1cb52d281d6b3b1c08ed484c61b106e2"
+    },
+    {
+      "resource_id": "7229604785182264582",
+      "name": "Line Drawing Allert.gif",
+      "sample_parent": "7229604785182264582",
+      "sample_sha256": "346954afbf2c36e1ea00a4a9413298627a7340076cecec2ab392c18e023a8ae5"
+    },
+    {
+      "resource_id": "7608480798450224402",
+      "name": "Emphasis EN Underlines",
+      "sample_parent": "7608480798450224402",
+      "sample_sha256": "b50d0ad94999edb3e34072804fc8db1828640469e31642a00baa121f439675e7"
+    },
+    {
+      "resource_id": "7516069629643607349",
+      "name": "Emphasis EN Lines Doodle",
+      "sample_parent": "7516069629643607349",
+      "sample_sha256": "ba13b2a34ff95a909bad44eb08d6aae557e0acdb32fb54849f6b058c2d3d7b8d"
+    },
+    {
+      "resource_id": "7485280110522715445",
+      "name": "Highlight EN One Red Arrow Hand Drawn",
+      "sample_parent": "7485280110522715445",
+      "sample_sha256": "91ea0aea7d5dfc30ce7301491297dbd85fd27babedfd1d05360d9cc79c802cc7"
+    },
+    {
+      "resource_id": "7670513120258886933",
+      "name": "Pet Meme EN Megaphone Cat",
+      "sample_parent": "7670513120258886933",
+      "sample_sha256": "b281a00f6b453cc69879483038ec5d3dfd2ae730f63d64aaa808a1b6fb3cf11f"
+    },
+    {
+      "resource_id": "7644420174480788744",
+      "name": "Smart Reading Bowtie Cat",
+      "sample_parent": "7644420174480788744",
+      "sample_sha256": "4a5a4e21a0641ac4bd8936355bd60f1d8e541b681bd242713dcc944b3e963ffc"
+    },
+    {
+      "resource_id": "7340988776174341384",
+      "name": "Funny Character with cute expression",
+      "sample_parent": "7340988776174341384",
+      "sample_sha256": "d3fe5b3ff8a1c65a21b2f11a80b9484fabdfde2218fe6d781b03a6cbe2c450cc"
+    },
+    {
+      "resource_id": "7534180957054717237",
+      "name": "Pet EN Cat Meme Cute Thinking Emoji",
+      "sample_parent": "7534180957054717237",
+      "sample_sha256": "dd9efaf92a74dcd49329b21e6ee186cfc465a5ea4f94c607067b208b0cd678e8"
+    },
+    {
+      "resource_id": "7693788548587080961",
+      "name": "Pet EN - Animal Meme",
+      "sample_parent": "7693788548587080961",
+      "sample_sha256": "6c03bb9348c072a70b017f923e32a999744eacf003e6b4e3882b0a313c5ff573"
+    },
+    {
+      "resource_id": "7535353924929244469",
+      "name": "heart and love EN - ballon cartoon love",
+      "sample_parent": "7535353924929244469",
+      "sample_sha256": "d359daa991dd9a788ba3609075fe3b47463b67c95ca4a7ac50850f2a7fa7b2f9"
+    },
+    {
+      "resource_id": "7510624138956983613",
+      "name": "Daily Vlog EN Scribble Question Mark",
+      "sample_parent": "7510624138956983613",
+      "sample_sha256": "bc27df812c3b3156ef38b455af9dd7e24d71c1e686f9c25a02c6a8afc28eb16e"
+    },
+    {
+      "resource_id": "7562732485650500917",
+      "name": "Emphasis & Interface EN - Surprised Mark",
+      "sample_parent": "7562732485650500917",
+      "sample_sha256": "817affae69fd1c39f57aa6dd921be6b579d3c656ae75976d3e7c2ae3f114a109"
+    },
+    {
+      "resource_id": "7548877616913091901",
+      "name": "Emphasis EN Question Mark",
+      "sample_parent": "7548877616913091901",
+      "sample_sha256": "fcca6c91afa8ae0a3307a332beab582f99985681f61fb484f710b8d954d7569a"
+    },
+    {
+      "resource_id": "7688576613897735431",
+      "name": "MEME KUCING  EN MEME JEMPOL",
+      "sample_parent": "7688576613897735431",
+      "sample_sha256": "10c6c1967a8a8ea07502884e574c5ac023cd39119d5b70ec064f1be32975a402"
+    },
+    {
+      "resource_id": "7581482890911845639",
+      "name": "Pet EN - Pet Meme",
+      "sample_parent": "7581482890911845639",
+      "sample_sha256": "6c9e3d9dc37d6bea2216f20170fa548c8baadfc01941b8b2a248e3545aea6646"
+    },
+    {
+      "resource_id": "7546895286279408957",
+      "name": "Hand Drawn Arrow Doodle",
+      "sample_parent": "7546895286279408957",
+      "sample_sha256": "2f2443bc0d5cd087dbecd7a3612ce824a195722147c9c47776c9c13d49b8aa76"
+    },
+    {
+      "resource_id": "7689728569148312839",
+      "name": "MEME CAT EMOJI M9 UPSET",
+      "sample_parent": "7689728569148312839",
+      "sample_sha256": "55f23c8761faca3a09a2b1ca2ccc8101c4ac31383426272e3a62015bde2709de"
+    },
+    {
+      "resource_id": "7698247168112528647",
+      "name": "meme emoji cat m9 cute cegil",
+      "sample_parent": "7698247168112528647",
+      "sample_sha256": "4b9ca0c9487e44df2274cad618b3efdd4e3ed51d862b2f67a6250953899e9046"
+    },
+    {
+      "resource_id": "7233770882706033925",
+      "name": "152",
+      "sample_parent": "7233770882706033925",
+      "sample_sha256": "a454fea1b85d523ee5305bb7c8b621d7875c9a045983b11556d1ec5543c4f97a"
+    },
+    {
+      "resource_id": "7594437361786817845",
+      "name": "Valentines EN cat shy",
+      "sample_parent": "7594437361786817845",
+      "sample_sha256": "544b71f190d556c5a22b019794f92da49dee3185994f15de34f381271bf84d0d"
+    },
+    {
+      "resource_id": "7583380087505095944",
+      "name": "Pets EN - Shy Fluffy Kitten Making Heart",
+      "sample_parent": "7583380087505095944",
+      "sample_sha256": "139bd546067d3aeed373fb3a56a4a6ac39385d9133f7ad3f610a70db20cabd28"
+    },
+    {
+      "resource_id": "7677060641437306120",
+      "name": "Meme cat - Cool vibes",
+      "sample_parent": "7677060641437306120",
+      "sample_sha256": "a561f2befabefb851cea2bdb074d28d3532dd86a1d7d9a32e8f550e28d85ffb6"
+    },
+    {
+      "resource_id": "7589074091991239954",
+      "name": "Pet EN - Pet Meme",
+      "sample_parent": "7589074091991239954",
+      "sample_sha256": "6402817a6f8eeafa322e4a9ed201969e01f5ccb33d2870050b09f9e98b72ce3f"
+    },
+    {
+      "resource_id": "7569239515827588359",
+      "name": "Pets EN - Pet Meme",
+      "sample_parent": "7569239515827588359",
+      "sample_sha256": "e83c5756622ad2171101d89738c6ae10d6523621f5ad94d51b0abaf7f1cd1c97"
+    },
+    {
+      "resource_id": "7592393965622627637",
+      "name": "oke orange cat meme",
+      "sample_parent": "7592393965622627637",
+      "sample_sha256": "2b8147ceb3b9a45723b9d021029a20f66c545a14d0212d6c94364f58ae7fc3ac"
+    },
+    {
+      "resource_id": "7468871238107106621",
+      "name": "flying cartoon lines",
+      "sample_parent": "7468871238107106621",
+      "sample_sha256": "90352535309d9fc3150c7acc9181d39b09ae33e9def9fc375cb9c2da4102fa53"
+    },
+    {
+      "resource_id": "7553616525224054077",
+      "name": "DOODLE EN COLORFUL DOODLE LINERAYS",
+      "sample_parent": "7553616525224054077",
+      "sample_sha256": "142e1bdb455c3ab421810f54f0da35988edfb721735ec2c581c297eec2a276a1"
+    },
+    {
+      "resource_id": "7605477042867506485",
+      "name": "Shock effect surprise line effect doodle",
+      "sample_parent": "7605477042867506485",
+      "sample_sha256": "d1d0b5d456110fc51c7d3f03c6c5dae3638a26fcc95566051d7dc57ea052ad12"
+    },
+    {
+      "resource_id": "7564658348776410373",
+      "name": "Spark EN - Sparkle",
+      "sample_parent": "7564658348776410373",
+      "sample_sha256": "2494d199f6b3684538cce20f77501cd0934509ae2855244e1b67bed96717dde7"
+    },
+    {
+      "resource_id": "7585339314700094773",
+      "name": "Pets EN - Pet Meme",
+      "sample_parent": "7585339314700094773",
+      "sample_sha256": "8493c4fb61de7cb72e3d6f2719223f72540eba69105b6c176f50180a03b04c32"
+    },
+    {
+      "resource_id": "7597057395717573941",
+      "name": "Pet Meme EN Chick Run!!",
+      "sample_parent": "7597057395717573941",
+      "sample_sha256": "033f450a3c065f45ddc05921f415295b55ef2ad7ff8bd8b1ec3e025f02001273"
+    },
+    {
+      "resource_id": "7636992103968673032",
+      "name": "Face-blocking EN - Blur",
+      "sample_parent": "7636992103968673032",
+      "sample_sha256": "e7c415ce3b9a197d225d7606ada4a9a8b9ffbed6f2d0f48085b727e4f4490122"
+    },
+    {
+      "resource_id": "7318038728746732808",
+      "name": "Sticker Aneh cat meme",
+      "sample_parent": "7318038728746732808",
+      "sample_sha256": "2978f6e69a425e4079b7205fa32a355928fd13ae1022637ec5fae807a045e5cb"
+    },
+    {
+      "resource_id": "7350142548981189895",
+      "name": "Funny Meme Face Sticker_1",
+      "sample_parent": "7350142548981189895",
+      "sample_sha256": "bfbb060d64bdd16d942ba33ce50c2da68dd4c00501bae61039b604c9948ceb4f"
+    },
+    {
+      "resource_id": "7669769734128143636",
+      "name": "Pet EN - Animal Meme",
+      "sample_parent": "7669769734128143636",
+      "sample_sha256": "e950ebaaaee4df943e545e2a501ab68b9d8f49bbbb75cd9dcfc0d8e8051991ed"
+    },
+    {
+      "resource_id": "7672755983952727313",
+      "name": "Pet Meme EN Hand Pointing Cat",
+      "sample_parent": "7672755983952727313",
+      "sample_sha256": "c1c94483cce8eaeb4e2e13fbc129b199853eda242ace0b544e9f745e45d09a79"
+    },
+    {
+      "resource_id": "7671432584252968209",
+      "name": "Pet Meme EN Apologize Cat Reaction",
+      "sample_parent": "7671432584252968209",
+      "sample_sha256": "e0d58cb5d8b97b4beb49c2ff79f598289fb1e1dd06516fb5d29e1328eaace56d"
+    },
+    {
+      "resource_id": "7598958490324831506",
+      "name": "Pet Meme EN Awkward Smile",
+      "sample_parent": "7598958490324831506",
+      "sample_sha256": "216a141c0ca43ba55cbdd46da6187e3fab1f4d9c9ee7420a12a2d994701e3318"
+    },
+    {
+      "resource_id": "7608126028002725138",
+      "name": "Pet EN - Pet Meme",
+      "sample_parent": "7608126028002725138",
+      "sample_sha256": "47534312b21d3f3a408f13293d3c7db630a45fbc26a3196fe6a743f5061de2c4"
+    },
+    {
+      "resource_id": "7597061262194871605",
+      "name": "Pet Meme EN dabbing pose",
+      "sample_parent": "7597061262194871605",
+      "sample_sha256": "28dac0ee21653c6c4d8185bd6ec88761a1a6577e78d2393f813feeaa843df966"
+    },
+    {
+      "resource_id": "7644046288505376007",
+      "name": "こっちを見て！",
+      "sample_parent": "7644046288505376007",
+      "sample_sha256": "dedacd99491139bfbe13d945791f215d08e52219fbdfb6696e6981201bbdf1fc"
+    },
+    {
+      "resource_id": "7588009118728736018",
+      "name": "Pet EN - Pet Meme",
+      "sample_parent": "7588009118728736018",
+      "sample_sha256": "8eab0d2d47b01e8599cfdca296d62ccf237b07f0b0c09a139241ef1df6dc9956"
+    },
+    {
+      "resource_id": "7661817402560187669",
+      "name": "Pet EN - Pet Meme",
+      "sample_parent": "7661817402560187669",
+      "sample_sha256": "59c0399a1ddbd1422ba24f029e3bcd32650fbcb42b8e829154335b087a95561b"
+    },
+    {
+      "resource_id": "7590964799773920565",
+      "name": "Meme Angry Cat EN",
+      "sample_parent": "7590964799773920565",
+      "sample_sha256": "cf49ae071901151b5540980f2e57238b596190ce816e70055bf995c809f442f4"
+    },
+    {
+      "resource_id": "7675247452227751169",
+      "name": "Pet Meme EN Hand Pointing Cat",
+      "sample_parent": "7675247452227751169",
+      "sample_sha256": "141de96765d788548822504c1003d3bfde68aa8bb9542855fa8b73e30292785e"
+    },
+    {
+      "resource_id": "7521682957749210421",
+      "name": "Title EN Sticker Emphasis Arrow",
+      "sample_parent": "7521682957749210421",
+      "sample_sha256": "889a7189477872371c10ae0f000f6696b9b93a4b12de19a517e2cde60970ee53"
+    },
+    {
+      "resource_id": "7526880921941822781",
+      "name": "Sticker EN 3 Hearts",
+      "sample_parent": "7526880921941822781",
+      "sample_sha256": "2280fb4a735595b75d76e2a8fe2eb4d1dcdc1705b1b4576077ebbc479daece5c"
+    },
+    {
+      "resource_id": "7552808983459859765",
+      "name": "Stickers EN Emphasis",
+      "sample_parent": "7552808983459859765",
+      "sample_sha256": "c7a9778d800032ea567c115f17231db24c3cb93d432098e090c0f119960ff39a"
+    },
+    {
+      "resource_id": "7684652763418037520",
+      "name": "Animal meme EN cat schocked",
+      "sample_parent": "7684652763418037520",
+      "sample_sha256": "0b6915b2f6dadd4e42f53eac69f05d12417391a13338fe5bfbce1a3e5811456b"
+    },
+    {
+      "resource_id": "7610042468431580423",
+      "name": "Pet EN - Pet Meme",
+      "sample_parent": "7610042468431580423",
+      "sample_sha256": "61a8de64eebddbdbba569e191e8e39dedebe5d23040e1fe070e6a2adac253cba"
+    },
+    {
+      "resource_id": "7530007103302421813",
+      "name": "Animated Fight Effect Cartoon Style",
+      "sample_parent": "7530007103302421813",
+      "sample_sha256": "3c8b8aaf7c22d91749dd5217f5d7cbf89619ec338215021806901cb2e0e2df68"
+    },
+    {
+      "resource_id": "7629477622409448725",
+      "name": "Blue Emoji Crown Oke Troll Meme Sticker",
+      "sample_parent": "7629477622409448725",
+      "sample_sha256": "56fe23e5b2cafe11b55c1c3431319375649ef03f022f6b8d768be368c5140c1b"
+    },
+    {
+      "resource_id": "7616622457998413109",
+      "name": "Blue Emoji Mewing Troll Meme Stickers EN",
+      "sample_parent": "7616622457998413109",
+      "sample_sha256": "2dee9394c04314b71358b13c81e521cbe782cf0a4c853c699f3d45e9165cd872"
+    },
+    {
+      "resource_id": "7681508944854011154",
+      "name": "Animal Meme EN - Sad cat",
+      "sample_parent": "7681508944854011154",
+      "sample_sha256": "c9573561fc3ef274d6c36c8cf6de4b055a9f6e39fe2c50788ff1910003b70990"
+    },
+    {
+      "resource_id": "7689683173982178578",
+      "name": "MEME CAT EMOJI M9 OKEY",
+      "sample_parent": "7689683173982178578",
+      "sample_sha256": "c76916739fd717b50ddb1ec3b237da05128daa5b8fdda41c82b1548c422e4447"
+    },
+    {
+      "resource_id": "7636026123129851154",
+      "name": "手描き白い星gif",
+      "sample_parent": "7636026123129851154",
+      "sample_sha256": "8d4d1b74c518a78d12dbe97282186e375534d2ebe8df0ffcd295e328f3e0f61c"
+    },
+    {
+      "resource_id": "7497227388825161021",
+      "name": "Emphasis EN - White_Arrow_With_Heart",
+      "sample_parent": "7497227388825161021",
+      "sample_sha256": "9a732854625a5eb60feded0ce233c58b506bc847a3ad76defe4b6c1ecabadcab"
+    },
+    {
+      "resource_id": "7675969677129993490",
+      "name": "Meme cat - Angry",
+      "sample_parent": "7675969677129993490",
+      "sample_sha256": "2e27a3e0556a3a29f89c7394caf8e91362bc2436a539690b3b6cd4bf9aa0829a"
+    },
+    {
+      "resource_id": "7612554680073276725",
+      "name": "Pet Meme EN rat nope reject refuse no",
+      "sample_parent": "7612554680073276725",
+      "sample_sha256": "cd9e05ec47dea45bf455cba57d8cf518b25f232e6f782e875ca764c4983b74ca"
+    },
+    {
+      "resource_id": "7619954878156180789",
+      "name": "Pet Meme - EN",
+      "sample_parent": "7619954878156180789",
+      "sample_sha256": "c51518cea409550ae33114ce54c894ad2d23183684261a9174981128158be580"
+    },
+    {
+      "resource_id": "7669089064313752853",
+      "name": "Pet Meme EN Velocity Cat",
+      "sample_parent": "7669089064313752853",
+      "sample_sha256": "68f97d3fd6c1ce7962293aa1022b8255b9232bdbd0a23c7420edc0ccf894688f"
+    },
+    {
+      "resource_id": "7568632865492061493",
+      "name": "Pets EN - Pet Meme",
+      "sample_parent": "7568632865492061493",
+      "sample_sha256": "69f2a5e8cc5c717b9fed20de555515d24a6a98a20f25fc10ef747d47c13a0c2e"
+    },
+    {
+      "resource_id": "7588711860967329029",
+      "name": "Pets EN - Pet Meme",
+      "sample_parent": "7588711860967329029",
+      "sample_sha256": "233600552126ede7ce7bc1b16b0b3872f8c48a88c4d738ece9f6f51f8f37fbfa"
+    },
+    {
+      "resource_id": "7363599455095950600",
+      "name": "troll face manga meme style funny 1",
+      "sample_parent": "7363599455095950600",
+      "sample_sha256": "b45ae20a5fd8206972649b3efe123014dc10e5a733f79873497952ec2dae2f2d"
+    },
+    {
+      "resource_id": "7685991452735786258",
+      "name": "Cat Meme - Gotcha!  ",
+      "sample_parent": "7685991452735786258",
+      "sample_sha256": "16f05a80ea732c087aced4ae123f85d18cb5be8eec14bb5a0c4b103924688774"
+    },
+    {
+      "resource_id": "7484863412984499517",
+      "name": "PETS EN - Cat Meme",
+      "sample_parent": "7484863412984499517",
+      "sample_sha256": "5afbf9b272dd03db577359a9fd79aa7f11fbd7c24f8a030b9e8256555722789f"
+    },
+    {
+      "resource_id": "7618614830664076552",
+      "name": "Animal meme EN cute cat",
+      "sample_parent": "7618614830664076552",
+      "sample_sha256": "64c8bd95d6c01844cc99641c8ef605f6ee5472ccfcca8c72faf569a8d9d9196d"
+    },
+    {
+      "resource_id": "7682936629207551240",
+      "name": "meme cat_Broke Cat_expression",
+      "sample_parent": "7682936629207551240",
+      "sample_sha256": "44712a085d7380b8f86d040985f9729c3c3fbdad1dcf525e2c5960d75e60791f"
+    },
+    {
+      "resource_id": "7619237379638955272",
+      "name": "Blue Emoji Oke Troll Meme Stickers EN",
+      "sample_parent": "7619237379638955272",
+      "sample_sha256": "39de509948273c621654dd7edca172df24f0bcef7b244a9815f80a3fd743fbfe"
+    },
+    {
+      "resource_id": "7585594952202292485",
+      "name": "Pets EN - Pet Meme",
+      "sample_parent": "7585594952202292485",
+      "sample_sha256": "6eb24da7658d69abc86c7e2b888c707d1f735e6f8fa9cf4e58782fde65d2a30f"
+    },
+    {
+      "resource_id": "7278150826961538310",
+      "name": "手绘烤紫薯",
+      "sample_parent": "7278150826961538310",
+      "sample_sha256": "732b916911e3ee6e091dae330a999831f4210b214fd60a2299a7c9fbf0c1e8cf"
+    },
+    {
+      "resource_id": "7276212333695782149",
+      "name": "树枝 树木 树",
+      "sample_parent": "7276212333695782149",
+      "sample_sha256": "7611f689c90345b189880f90f23acbc823383d5944615f00fd84d92141903f71"
+    },
+    {
+      "resource_id": "7583562885406788871",
+      "name": "Pets EN - Sad Kitten in Yellow Banana ",
+      "sample_parent": "7583562885406788871",
+      "sample_sha256": "f8213363a7138a965bef8b8ef380bd1a7875ddda473a8d4c1500677f84ecadc2"
+    },
+    {
+      "resource_id": "7553207492587605301",
+      "name": "Doodle EN - Sweat lines",
+      "sample_parent": "7553207492587605301",
+      "sample_sha256": "c67d9c4ded90b6cccf36549fc9585121cd07ff5dd9328271cf6046c91ea4cd05"
+    },
+    {
+      "resource_id": "7596596758747172103",
+      "name": "Emoji EN Scared Emoji",
+      "sample_parent": "7596596758747172103",
+      "sample_sha256": "f31d37e2a241991947474e484f63e4fe3ddf041574d11b91ef4b26e17601a66f"
+    },
+    {
+      "resource_id": "7622233892346547464",
+      "name": "Pet Meme EN Cat Scream Fear Panic Angry",
+      "sample_parent": "7622233892346547464",
+      "sample_sha256": "d215c713c5937435327b97612b3d9b6a641a69f422cd0fac334afc5ef56ce250"
+    },
+    {
+      "resource_id": "7585084116971015429",
+      "name": "Pet EN Meme Sad Cry Cat",
+      "sample_parent": "7585084116971015429",
+      "sample_sha256": "2d73210e9eb14827cee4f1e43f40233c0f269ddf0a65a061f2707d75d0a21f4d"
+    },
+    {
+      "resource_id": "7596723407912455442",
+      "name": "Pet Meme EN Office Worker",
+      "sample_parent": "7596723407912455442",
+      "sample_sha256": "cee61f4501c659549033cab46681580d146bb2752db7e9fb0dffe2a882317f1a"
+    },
+    {
+      "resource_id": "7572516297980808466",
+      "name": "Pets EN - Pet Meme",
+      "sample_parent": "7572516297980808466",
+      "sample_sha256": "0b14d967b917b85f3a36e6d3984af608c4eb5b0693e09c1ea407a73fd4e57acf"
+    },
+    {
+      "resource_id": "7631870725023894804",
+      "name": "White Brush Stroke Collection",
+      "sample_parent": "7631870725023894804",
+      "sample_sha256": "923793ff9b89f20b908515fdb0411073ac81d2f0c89dfc494a9157c775f480da"
+    },
+    {
+      "resource_id": "7649257162476195093",
+      "name": "White Brush Stroke",
+      "sample_parent": "7649257162476195093",
+      "sample_sha256": "53bd9b9f2411c79bcdcd8f6693a3c435c59b5a13f62e157b3f0d2ea9dc702ad1"
+    },
+    {
+      "resource_id": "7233795384139631877",
+      "name": "🥔",
+      "sample_parent": "7233795384139631877",
+      "sample_sha256": "eac79b9879a9893f6ca0ef5c7a7b3ce1274a42be5de39d31782b420175b96a6f"
+    }
+  ]
+}

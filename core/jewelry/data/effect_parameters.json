@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "source_sha256": "612949f09a11a6acd85ba7526b232d6ecd6336b8318a750c5842c698d7386954",
+  "source_file": "E:\\capcut rv\\re_artifacts\\harvested_capcut_materials.json",
+  "native_preview_verified": false,
+  "items": [
+    {
+      "resource_id": "7399465441057328389",
+      "title": "Ống kính zoom",
+      "package_hash": "6f7b76eec49d46f9397eafb4980a17d4",
+      "package_manifest_sha256": "f018d5228a2d105bb47bce56c2bd641f0cdd0aef79e7781c73caf35593da8310",
+      "sample_sha256": "85e1520e3d4152973bf8ece193b9f00e2e7f785dcf37702c71b13325f5784279",
+      "parameters": [
+        {
+          "name": "effects_adjust_range",
+          "label": "Biên độ",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.3
+        },
+        {
+          "name": "effects_adjust_speed",
+          "label": "Tốc độ",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.33
+        }
+      ]
+    }
+  ]
+}
