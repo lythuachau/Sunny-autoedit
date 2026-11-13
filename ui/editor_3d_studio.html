@@ -1618,8 +1618,8 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
           </div>
         </div>
         <div class="atelier-build-toggles" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-3d);">
-          <label class="toggle-pill-3d" style="padding:5px 10px; font-size:11.5px;" title="Bật để chặn ghép tạm B-roll SKU khác khi kịch bản chưa có thư mục SKU riêng trên NAS">
-            <input type="checkbox" id="strictSkuMatchChk">
+          <label class="toggle-pill-3d" style="padding:5px 10px; font-size:11.5px;" title="Sản phẩm được khóa theo xác nhận của bài; thiếu nguồn đúng sẽ dùng khung chờ">
+            <input type="checkbox" id="strictSkuMatchChk" checked disabled>
             <span>Chỉ dùng B-roll đúng SKU</span>
           </label>
           <label class="toggle-pill-3d" style="padding:5px 10px; font-size:11.5px;" title="Tự cắt khoảng nghỉ dài (>0.42s) & căn chữ sát nhịp nói bằng FFmpeg + Groq Whisper/AudioLab">
@@ -3449,8 +3449,8 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
             <div class="atelier-shoot-facts"><span>${escHtml(skuLabel)}</span><span>Màu: ${escHtml(item.color || 'Tiêu chuẩn')}</span><span>${escHtml(item.variant || 'Mặc định')}</span>${item.other_attributes ? `<span>${escHtml(item.other_attributes)}</span>` : ''}</div>
           </div>
           <div class="atelier-shoot-actions">
-            <div class="atelier-shoot-stock"><span class="badge-3d ${hasStock ? 'badge-stock' : 'badge-need'}">${hasStock ? 'Có B-roll trong kho' : 'Chưa có B-roll'}</span><small>Kho: ${stockCount} / ${escHtml(targetCount)} clip</small></div>
-            <button type="button" class="btn-3d ${hasStock ? '' : 'btn-primary-3d'}" onclick="uploadEditorChecklistBroll(${scriptIndex})">↗ Upload B-roll</button>
+            <div class="atelier-shoot-stock"><span class="badge-3d ${hasStock ? 'badge-stock' : 'badge-need'}">${item.product_intent_state && item.product_intent_state !== 'confirmed' ? 'Chờ xác nhận sản phẩm' : hasStock ? 'Có nguồn đúng phạm vi' : 'Chưa có nguồn đúng'}</span><small>${stockCount} video đúng · ${escHtml(targetCount)} nhịp dự kiến</small></div>
+            <button type="button" class="btn-3d" data-product-intent="${escHtml(item.content_id || '')}">Sản phẩm của bài</button><button type="button" class="btn-3d ${hasStock ? '' : 'btn-primary-3d'}" onclick="uploadEditorChecklistBroll(${scriptIndex})" ${item.product_intent_state && item.product_intent_state !== 'confirmed' ? 'disabled title="Xác nhận sản phẩm trước khi gợi ý tải nguồn"' : ''}>↗ Upload B-roll</button>
           </div>
         </header>
         <div id="editor-shoot-body-${scriptIndex}" class="atelier-shoot-body" role="region" aria-labelledby="editor-shoot-title-${scriptIndex}"${collapsed ? ' hidden inert' : ''}><div class="atelier-shoot-body-inner">
@@ -3562,13 +3562,13 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     const sku = document.getElementById('brollLibrarySku').value;
     const color = document.getElementById('brollLibraryColor').value;
     const variant = document.getElementById('brollLibraryVariant').value;
-    const filtered = items.filter(item => (!sku || String(item.sku_id || '') === sku)
+    const filtered = items.filter(item => (!sku || (item.sku_ids || [item.sku_id]).includes(sku))
       && (!color || String(item.color || '') === color)
       && (!variant || String(item.variant || '') === variant)
       && (!query || normalizeTextTokenJS([item.file_name, item.sku_id, item.product_name, item.description, item.tab_note, item.variant_folder, item.color, item.variant, item.search_text].filter(Boolean).join(' ')).includes(query)));
     const visible = filtered.slice(0, window._atelierBrollLimit || 24);
     const totalSeconds = Math.round(items.reduce((sum, item) => sum + Math.max(0, numVal(item.duration_us)) / 1000000, 0));
-    document.getElementById('brollLibrarySummary').innerHTML = `<span><strong>${items.length}</strong> video</span><span><strong>${new Set(items.map(item => item.sku_id).filter(Boolean)).size}</strong> SKU có nguồn</span><span><strong>${Math.floor(totalSeconds / 60)} phút ${totalSeconds % 60} giây</strong> thời lượng gốc</span>`;
+    document.getElementById('brollLibrarySummary').innerHTML = `<span><strong>${items.length}</strong> video</span><span><strong>${new Set(items.flatMap(item => item.sku_ids || [item.sku_id]).filter(Boolean)).size}</strong> SKU có nguồn</span><span><strong>${Math.floor(totalSeconds / 60)} phút ${totalSeconds % 60} giây</strong> thời lượng gốc</span>`;
     document.getElementById('realMetaCountBadge').textContent = items.length + ' video đang sử dụng';
     document.getElementById('brollLibraryResultCount').textContent = `Hiển thị ${visible.length} / ${filtered.length} video`;
     document.getElementById('brollLibraryMore').hidden = visible.length >= filtered.length;
@@ -3580,7 +3580,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       return;
     }
     box.innerHTML = visible.map((item, index) => {
-      const tags = [item.sku_id, item.color, item.variant, item.other].filter(Boolean);
+      const tags = [...(item.sku_ids || [item.sku_id]), item.color, item.variant, item.other].filter(Boolean);
       const note = item.description || item.tab_note || '';
       const resolution = numVal(item.width) && numVal(item.height) ? `${numVal(item.width)} × ${numVal(item.height)}` : 'Chưa ghi nhận';
       const path = item.path || [currentLiveState.project_root, '01_NGUỒN', 'BROLL', item.relative_path].filter(Boolean).join('\\');
@@ -3590,6 +3590,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
         <div class="atelier-library-tags">${tags.map(tag => `<span>${escHtml(tag)}</span>`).join('')}</div>
         <p class="mono atelier-library-filename">${escHtml(item.file_name || 'Chưa có tên tệp')}</p>
         ${note ? `<p class="atelier-library-note">${escHtml(note)}</p>` : ''}
+        ${item.identity_state ? `<p class="atelier-caption">${item.identity_state === 'conflict' ? 'Nhãn xung đột · tạm loại khi dựng' : item.identity_state === 'confirmed' ? 'Nhãn đã xác nhận theo đoạn' : 'Nhãn chủ nguồn · cần duyệt hình'}</p><button type="button" class="atelier-text-action" data-scope-identity="${escHtml(item.sha256)}">Xem video / nhãn theo đoạn</button>` : ''}
         <details class="atelier-flow-details"><summary>Thông tin tệp &amp; đường dẫn</summary><dl class="atelier-file-properties"><dt>Độ phân giải</dt><dd>${escHtml(resolution)}</dd><dt>Ngày quay</dt><dd>${escHtml(atelierDisplayDate(item.shoot_date))}</dd><dt>Nhóm nguồn</dt><dd>${escHtml(item.variant_folder || 'Mặc định')}</dd><dt>Đường dẫn</dt><dd class="mono">${escHtml(path)}</dd>${note ? `<dt>Ghi chú</dt><dd>${escHtml(note)}</dd>` : ''}</dl></details>
       </article>`;
     }).join('');
@@ -3758,6 +3759,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     const preserveSelection = currentLiveState?.production_date === data.production_date && previousInputs.length > 0;
     const previousSelected = new Set(previousInputs.filter(input => input.checked).map(input => input.value));
     currentLiveState = data;
+    window.SunnyProductScope?.render(data);
     const contents = data.contents || [];
     const skus = data.skus || [];
     const metaIdx = data.metadata_index || {};
@@ -3868,7 +3870,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       window._userInitBuildPrefs = true;
       const sChk = document.getElementById('strictSkuMatchChk');
       const aChk = document.getElementById('smartAudioTrimChk');
-      if (sChk) sChk.checked = !!data.build_preferences.strict_sku_match;
+      if (sChk) { sChk.checked = true; sChk.disabled = true; }
       if (aChk) aChk.checked = !!data.build_preferences.smart_audio_trim;
     }
 
@@ -4068,7 +4070,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   }
 
   function renderAtelierTimelineShots(shots) {
-    return `<ol class="atelier-timeline-grid" aria-label="Cảnh trong bản dựng">${shots.map(shot => `<li class="subcard-3d"><div class="atelier-timeline-heading"><b>Cảnh ${escHtml(shot.shot_index)}</b><span class="mono">${escHtml(shot.target_range_sec || '—')}</span></div><dl class="atelier-file-properties"><dt>Thời lượng</dt><dd>${editorSceneSeconds(shot.duration_sec)}</dd><dt>Tệp nguồn</dt><dd class="mono">${escHtml(shot.file_name || '—')}</dd><dt>Đoạn cắt</dt><dd>${escHtml(shot.source_range_sec || '—')} · gốc ${editorSceneSeconds(shot.clip_total_sec)}</dd><dt>Chuyển cảnh</dt><dd>${escHtml(shot.transition || 'Không ghi nhận')}</dd></dl>${shot.beat_clause || shot.beat_title ? `<p class="atelier-timeline-clause">“${escHtml(shot.beat_clause || shot.beat_title)}”</p>` : ''}</li>`).join('')}</ol>`;
+    return `<ol class="atelier-timeline-grid" aria-label="Cảnh trong bản dựng">${shots.map(shot => `<li class="subcard-3d"><div class="atelier-timeline-heading"><b>Cảnh ${escHtml(shot.shot_index)}</b><span class="mono">${escHtml(shot.target_range_sec || '—')}</span></div><dl class="atelier-file-properties"><dt>Thời lượng</dt><dd>${editorSceneSeconds(shot.duration_sec)}</dd><dt>Tệp nguồn</dt><dd class="mono">${escHtml(shot.file_name || '—')}</dd><dt>Đoạn cắt</dt><dd>${escHtml(shot.source_range_sec || '—')} · gốc ${editorSceneSeconds(shot.clip_total_sec)}</dd><dt>Chuyển cảnh</dt><dd>${escHtml(shot.transition || 'Không ghi nhận')}</dd></dl>${shot.reason ? `<p class="atelier-caption">${escHtml(shot.reason)}</p><details><summary>Lý do loại nguồn khác</summary>${Object.entries(shot.rejected_counts || {}).map(([reason,count]) => `<p class="atelier-caption">${escHtml(reason)} · ${count} video</p>`).join('')}</details>` : ''}${shot.beat_clause || shot.beat_title ? `<p class="atelier-timeline-clause">“${escHtml(shot.beat_clause || shot.beat_title)}”</p>` : ''}</li>`).join('')}</ol>`;
   }
 
   function renderAtelierAuditWarning(message, productName = '', contentId = '') {
@@ -6963,5 +6965,7 @@ const link = gl => {
 <script src="/ui/editor_preview_model.js"></script>
 <script src="/ui/editor_preview_canvas.js"></script>
 <script src="/ui/editor_presentation_preview.js"></script>
+<link rel="stylesheet" href="/ui/studio_product_scope.css">
+<script src="/ui/studio_product_scope.js"></script>
 </body>
 </html>

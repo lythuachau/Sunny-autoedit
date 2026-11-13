@@ -1899,7 +1899,7 @@ class ProjectT:
                 "schema_version": 1,
                 "batch_id": batch_id,
                 "sources": rows,
-                "rule": "Hash chỉ độc quyền trong lô này; các lô khác được dùng lại khi chính sách cho phép.",
+                "rule": "Nguồn cũ giữ quy tắc độc quyền trong lô; kế hoạch khóa sản phẩm mới ghi từng đoạn và cho dùng lại theo xác nhận của bài.",
             },
         )
 
@@ -2379,6 +2379,7 @@ class ProjectT:
                         "duration_us": packet.get("duration_us", 0),
                         "script_preview": preview,
                         "script": script_text,
+                          "script_hash": packet.get("script_hash", ""),
                     }
                 )
             except (OSError, ValueError, KeyError):

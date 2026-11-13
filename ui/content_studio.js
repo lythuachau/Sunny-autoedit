@@ -214,6 +214,7 @@ function renderState() {
   $('pendingAudioCount').textContent = pendingRecords().length;
   renderRecords();
   renderDailySummary();
+  window.SunnyProductScope?.render(studio.state);
 }
 function scanFor(record) {
   return (studio.state?.daily_scan?.items || []).find(item => item.content_id === record.content_id && item.script_text === record.script);
@@ -223,6 +224,7 @@ function recordStatus(record) {
   const scan = scanFor(record);
   if (scan && (scan.tiktok_violations || []).length) return {key: 'flagged', label: 'Cần xem lại', kind: 'warn'};
   if (!record.has_audio) return {key: 'pending_audio', label: 'Chờ audio', kind: 'warn'};
+  if (studio.state?.product_scope?.intents?.[record.content_id]?.state !== 'confirmed') return {key: 'unreviewed', label: 'Chờ xác nhận sản phẩm', kind: 'warn'};
   if (!scan) return {key: 'unreviewed', label: 'Chờ rà soát', kind: ''};
   return {key: 'ready', label: 'Sẵn sàng Editor', kind: 'good'};
 }
@@ -237,7 +239,7 @@ function renderRecords() {
     const status = recordStatus(record);
     const id = escapeHtml(record.content_id);
     const invalid = record.status === 'error' ? 'disabled data-invalid="true"' : '';
-    return `<article class="panel record"><span class="gem-thumb" aria-hidden="true"><svg class="icon"><use href="#i-gem"/></svg></span><div class="record-info"><div class="row between"><h3 class="record-title">${escapeHtml(record.title || record.audio_name || 'Kịch bản')}</h3><span class="chip ${status.kind}">${status.label}</span></div><div class="record-meta break">${id} · ${escapeHtml(record.submitted_by || 'Chưa ghi người gửi')}</div><p class="record-preview">${escapeHtml(record.script_preview || 'Chưa đọc được kịch bản.')}</p><div class="row small"><span class="chip ${record.has_audio ? 'good' : ''}">${record.has_audio ? '♫ Đã có audio' : 'Chưa có audio'}</span><span class="muted">${record.duration_us ? (record.duration_us / 1000000).toFixed(1) + ' giây · ' : ''}Đã lưu NAS</span></div></div><div class="record-actions"><button type="button" class="btn" data-open="${id}" ${invalid}>Mở / sửa</button><button type="button" class="btn ${record.has_audio ? '' : 'primary'}" data-audio="${id}" ${invalid}>${record.has_audio ? 'Đổi audio' : 'Gắn audio'}</button></div></article>`;
+    return `<article class="panel record"><span class="gem-thumb" aria-hidden="true"><svg class="icon"><use href="#i-gem"/></svg></span><div class="record-info"><div class="row between"><h3 class="record-title">${escapeHtml(record.title || record.audio_name || 'Kịch bản')}</h3><span class="chip ${status.kind}">${status.label}</span></div><div class="record-meta break">${id} · ${escapeHtml(record.submitted_by || 'Chưa ghi người gửi')}</div><p class="record-preview">${escapeHtml(record.script_preview || 'Chưa đọc được kịch bản.')}</p><div class="row small"><span class="chip ${record.has_audio ? 'good' : ''}">${record.has_audio ? '♫ Đã có audio' : 'Chưa có audio'}</span><span class="muted">${record.duration_us ? (record.duration_us / 1000000).toFixed(1) + ' giây · ' : ''}Đã lưu NAS</span></div></div><div class="record-actions"><button type="button" class="btn" data-product-intent="${id}" ${invalid}>Sản phẩm của bài</button><button type="button" class="btn" data-open="${id}" ${invalid}>Mở / sửa</button><button type="button" class="btn ${record.has_audio ? '' : 'primary'}" data-audio="${id}" ${invalid}>${record.has_audio ? 'Đổi audio' : 'Gắn audio'}</button></div></article>`;
   }).join('') : `<div class="panel empty"><h3>${all.length ? 'Chưa có hồ sơ khớp bộ lọc' : 'Ngày này chưa có hồ sơ'}</h3><p class="small" style="margin-top:6px">${all.length ? 'Thử đổi từ khóa hoặc trạng thái.' : 'Tạo bài ở tab Soạn bài hoặc thêm TXT ở tab Nhập lô.'}</p></div>`;
 }
 function renderDailySummary() {

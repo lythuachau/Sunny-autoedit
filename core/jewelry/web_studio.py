@@ -339,6 +339,13 @@ class StudioWebServer:
                                 404, {"error": "Chưa có đường dẫn Vibi này."}
                             )
                         return
+                    if path == "/api/editor/product-scope/media":
+                        from .product_scope import stream_source
+
+                        self._check_editor_origin(navigation=True)
+                        project = studio.project(query.get("project_root", [""])[0])
+                        stream_source(self, project, query.get("source_hash", [""])[0])
+                        return
                     if path == "/api/editor/handoff/download":
                         self._check_editor_origin(navigation=True)
                         data = {"project_root": query.get("project_root", [""])[0], "job_id": query.get("job_id", [""])[0]}
@@ -388,6 +395,7 @@ class StudioWebServer:
                         "/ui/content_cursor.json", "/ui/editor_cursor.json",
                         "/ui/editor_preview_model.js", "/ui/editor_preview_canvas.js",
                         "/ui/editor_presentation_preview.js", "/ui/editor_presentation_preview.css",
+                        "/ui/studio_product_scope.js", "/ui/studio_product_scope.css",
                     ):
                         self._send_file(studio.workspace / "ui" / Path(path).name)
                     elif path in ("/content_studio.js", "/ui/content_studio.js"):
@@ -504,7 +512,7 @@ class StudioWebServer:
                     length = int(self.headers.get("Content-Length", "0"))
                     sku_scope = ""
                     editor_scope = ""
-                    protected_editor = path.startswith(("/api/editor/build/", "/api/editor/handoff/", "/api/editor/cleanup/", "/api/editor/review/")) or path in {"/api/editor/auto-build", "/api/editor/sync-pc-to-nas", "/api/editor/cleanup-old-builds", "/api/editor/open-drafts-dir", "/api/editor/check-capcut", "/api/editor/quick-create-sku", "/api/editor/presentation/text-layout"}
+                    protected_editor = path.startswith(("/api/editor/build/", "/api/editor/handoff/", "/api/editor/cleanup/", "/api/editor/review/", "/api/editor/product-scope/")) or path in {"/api/editor/auto-build", "/api/editor/sync-pc-to-nas", "/api/editor/cleanup-old-builds", "/api/editor/open-drafts-dir", "/api/editor/check-capcut", "/api/editor/quick-create-sku", "/api/editor/presentation/text-layout"}
                     if protected_editor:
                         editor_scope = self._check_editor_origin(local_only=path in {"/api/editor/open-drafts-dir", "/api/editor/check-capcut", "/api/editor/sync-pc-to-nas", "/api/editor/handoff/server-preview"})
                         if path == "/api/editor/handoff/upload":
@@ -584,6 +592,22 @@ class StudioWebServer:
 
                     raw_body = self.rfile.read(length) if length > 0 else b"{}"
                     data = json.loads(raw_body.decode("utf-8"))
+                    if path.startswith("/api/editor/product-scope/"):
+                        from .product_scope import (
+                            IdentityCommand,
+                            IntentCommand,
+                            ProductScopeStore,
+                        )
+
+                        model = IntentCommand if path.endswith("/intent") else IdentityCommand if path.endswith("/identity") else None
+                        if model is None:
+                            raise ValueError("Thao tác phạm vi sản phẩm chưa hợp lệ.")
+                        command = model.model_validate(data)
+                        project = studio.project(command.project_root)
+                        store = ProductScopeStore(project)
+                        record = store.save_intent(command) if isinstance(command, IntentCommand) else store.save_identity(command)
+                        self._send_json(200, {"ok": True, "record": record})
+                        return
                     if (
                         path.startswith("/api/settings/credentials/")
                         and isinstance(data, dict)
@@ -851,6 +875,11 @@ class StudioWebServer:
         cfg = self.settings.load()
         prefs = self._load_form_preferences()
         ckpt = load_broll_upload_checkpoint(self.checkpoint_path)
+        from .product_scope import apply_scope_to_scan, library_index, scope_state
+
+        product_scope = scope_state(proj, day_packets, meta_idx)
+        scan_data = apply_scope_to_scan(proj, scan_data, day_packets, product_scope)
+        meta_idx = library_index(proj, meta_idx, product_scope)
         return {
             "ok": True,
             "role": self.role,
@@ -866,6 +895,7 @@ class StudioWebServer:
             "daily_scan": scan_data,
             "tiktok_policy_reference": list(TIKTOK_POLICY_CATEGORIES),
             "metadata_index": meta_idx,
+            "product_scope": product_scope,
             "broll_batches_today": broll_batches_today,
             "capcut_env": check_capcut_environment(proj.root),
             "transitions": self._curated_transitions(cfg),
@@ -1532,7 +1562,7 @@ class StudioWebServer:
                     f"Đồng bộ trực tiếp Cấu hình v{cfg.version} mới nhất từ DB: {len(cfg.automation.transitions.resource_ids)} chuyển cảnh & nhịp B-roll ({min_s:.1f}s – {max_s:.1f}s / câu)."
                 )
             _log(
-                f"Chế độ vận hành: Khớp SKU = {'🔒 Chuẩn Sản Xuất (Strict)' if strict_sku_match else '🟡 Linh hoạt'} · "
+                f"Chế độ vận hành: Khớp SKU = {'🔒 Khóa sản phẩm đã xác nhận; thiếu dùng khung chờ'} · "
                 f"Xử lý Audio = {'🎙️ Lọc khoảng lặng & căn chữ thông minh' if smart_audio_trim else '⚡ Nguyên bản tốc độ cao'} · "
                 f"Lưới khung hình = 30fps chuẩn CapCut PC."
             )
@@ -1729,11 +1759,14 @@ class StudioWebServer:
                         "summary": summary,
                     }
                 )
+                if summary.get("placeholder_count"):
+                    _log(f"  ⚠️ {summary['placeholder_count']} cảnh chờ nguồn đúng · marker SUNNY · CHỜ NGUỒN; bản cũ vẫn giữ trạng thái, chưa sẵn sàng bàn giao hoàn thiện.")
                 try:
-                    self.jobs.supersede_content_jobs(
-                        [cur.content_id], reason=f"Đã có bản thay thế {jid}",
-                        archive_unedited_drafts=False, replacement_job_id=jid, project_root=str(proj.root)
-                    )
+                    if not summary.get("placeholder_count"):
+                        self.jobs.supersede_content_jobs(
+                            [cur.content_id], reason=f"Đã có bản thay thế {jid}",
+                            archive_unedited_drafts=False, replacement_job_id=jid, project_root=str(proj.root)
+                        )
                 except (OSError, ValueError) as supersede_error:
                     _log(f"Giữ trạng thái bản cũ do lỗi cập nhật: {supersede_error}")
                 interim = {
