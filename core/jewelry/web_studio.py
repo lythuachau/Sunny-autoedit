@@ -378,7 +378,13 @@ class StudioWebServer:
                         self._send_html(
                             studio.workspace / "ui" / "editor_3d_studio.html"
                         )
-                    elif path in ("/ui/editor_workflow.js", "/ui/editor_workflow.css", "/ui/editor_workstation.js", "/ui/editor_workstation.css", "/ui/studio_brand_shine.js", "/ui/studio_brand_shine.css"):
+                    elif path in (
+                        "/ui/editor_workflow.js", "/ui/editor_workflow.css",
+                        "/ui/editor_workstation.js", "/ui/editor_workstation.css",
+                        "/ui/studio_brand_shine.js", "/ui/studio_brand_shine.css",
+                        "/ui/studio_cursor.js", "/ui/studio_cursor.css",
+                        "/ui/content_cursor.json", "/ui/editor_cursor.json",
+                    ):
                         self._send_file(studio.workspace / "ui" / Path(path).name)
                     elif path in ("/content_studio.js", "/ui/content_studio.js"):
                         self._send_file(studio.workspace / "ui" / "content_studio.js")
