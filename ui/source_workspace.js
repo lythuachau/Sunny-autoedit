@@ -75,7 +75,10 @@
   function cards(rows,library=false){
     const selection=library?libSelected:selected;
     return rows.map(row=>{
-      const url=urls.get(row.sha256),image=row.thumbnail_url;return `<article class="sw-card ${selection.has(row.sha256)?'selected':''}" data-sha="${row.sha256}" data-library="${library}"><div class="sw-thumb">${image?`<img loading="lazy" src="${esc(image)}" alt="Khung hình ${esc(row.file_name)}" onerror="this.hidden=true">`:`<span class="sw-thumb-fallback">${icon('film')}<span>${url?'VIDEO TRÊN MÁY':'VIDEO'}</span></span>`}<label class="sw-card-check"><input type="checkbox" data-sw-select="${row.sha256}" data-library="${library}" aria-label="Chọn ${esc(row.file_name)}" ${selection.has(row.sha256)?'checked':''}></label><button class="sw-play" type="button" data-sw="play" data-sha="${row.sha256}" data-library="${library}" aria-label="Phát ${esc(row.file_name)}">${icon('play')}</button>${library?`<button type="button" class="sw-quick-trigger" data-sw="quick-preview" data-sha="${row.sha256}" aria-label="Xem nhanh ${esc(row.file_name)}" aria-pressed="false">Xem nhanh</button><span class="sw-quick-state" hidden></span>`:''}<span class="sw-duration">${row.duration_us?(row.duration_us/1e6).toFixed(1)+'s':'Chờ kiểm tra'}</span></div><div class="sw-card-copy"><span class="sw-badge ${!row.classified?'warn':row.existing?'':'new'}">${esc(library?(states[row.state] || row.state):rowState(row))}</span><h4 title="${esc(row.file_name)}">${esc(row.file_name)}</h4><div class="sw-tags">${tagged(row.metadata).slice(0,5).map(t=>`<span class="sw-tag">${esc(t)}</span>`).join('')}${row.metadata.segments?.length?`<span class="sw-tag">${row.metadata.segments.length} đoạn đã gán</span>`:''}</div><div class="sw-card-foot"><button type="button" data-sw="edit" data-sha="${row.sha256}" data-library="${library}">Phân loại / đoạn</button>${library?`<button type="button" data-sw="add-library-one" data-sha="${row.sha256}">+ Vào bài</button>`:`<button type="button" data-sw="remove" data-sha="${row.sha256}" aria-label="Gỡ ${esc(row.file_name)} khỏi giỏ bài">Gỡ khỏi bài</button>`}</div></div></article>`;
+      const url=urls.get(row.sha256),image=row.thumbnail_url;
+      const selectButton=library?`<button type="button" class="sw-card-select" data-sw="select-library" data-sha="${row.sha256}" data-library="true" aria-label="Chọn ${esc(row.file_name)}" aria-pressed="${selection.has(row.sha256)}"></button>`:'';
+      const mediaActions=library?`<span class="sw-selection-mark" aria-hidden="true">${icon('check')}</span><span class="sw-quick-state" hidden></span>`:`<label class="sw-card-check"><input type="checkbox" data-sw-select="${row.sha256}" data-library="false" aria-label="Chọn ${esc(row.file_name)}" ${selection.has(row.sha256)?'checked':''}></label><button class="sw-play" type="button" data-sw="play" data-sha="${row.sha256}" data-library="false" aria-label="Phát ${esc(row.file_name)}">${icon('play')}</button>`;
+      return `<article class="sw-card ${selection.has(row.sha256)?'selected':''}" data-sha="${row.sha256}" data-library="${library}">${selectButton}<div class="sw-thumb">${image?`<img loading="lazy" src="${esc(image)}" alt="Khung hình ${esc(row.file_name)}" onerror="this.hidden=true">`:`<span class="sw-thumb-fallback">${icon('film')}<span>${url?'VIDEO TRÊN MÁY':'VIDEO'}</span></span>`}${mediaActions}<span class="sw-duration">${row.duration_us?(row.duration_us/1e6).toFixed(1)+'s':'Chờ kiểm tra'}</span></div><div class="sw-card-copy"><span class="sw-badge ${!row.classified?'warn':row.existing?'':'new'}">${esc(library?(states[row.state] || row.state):rowState(row))}</span><h4 title="${esc(row.file_name)}">${esc(row.file_name)}</h4><div class="sw-tags">${tagged(row.metadata).slice(0,5).map(t=>`<span class="sw-tag">${esc(t)}</span>`).join('')}${row.metadata.segments?.length?`<span class="sw-tag">${row.metadata.segments.length} đoạn đã gán</span>`:''}</div><div class="sw-card-foot"><button type="button" data-sw="edit" data-sha="${row.sha256}" data-library="${library}">Phân loại / đoạn</button>${library?`<button type="button" data-sw="add-library-one" data-sha="${row.sha256}">+ Vào bài</button>`:`<button type="button" data-sw="remove" data-sha="${row.sha256}" aria-label="Gỡ ${esc(row.file_name)} khỏi giỏ bài">Gỡ khỏi bài</button>`}</div></div></article>`;
     }).join('');
   }
   function visibleRows(){return (draft?.rows || []).filter(r=>(workspaceFilter==='all' || workspaceFilter==='new'&&!r.existing || workspaceFilter==='existing'&&r.existing || workspaceFilter==='pending'&&!r.classified) && (!search || (r.file_name+' '+tagged(r.metadata).join(' ')).toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi'))));}
@@ -87,7 +90,7 @@
   }
   function updateSelection(library=false){
     const set=library?libSelected:selected,root=$(library?'sourceLibraryRoot':'sourceWorkspaceRoot');
-    root.querySelectorAll('.sw-card').forEach(e=>{const yes=set.has(e.dataset.sha);e.classList.toggle('selected',yes);e.querySelector('input[type=checkbox]').checked=yes;});
+    root.querySelectorAll('.sw-card').forEach(e=>{const yes=set.has(e.dataset.sha);e.classList.toggle('selected',yes);const checkbox=e.querySelector('input[type=checkbox]'),button=e.querySelector('.sw-card-select');if(checkbox)checkbox.checked=yes;if(button)button.setAttribute('aria-pressed',String(yes));});
     root.querySelectorAll(library?'[data-sw-lib-selected]':'[data-sw-selected]').forEach(e=>{e.textContent=(library?'': '· ')+set.size+' đang chọn';});
   }
   function renderGrid(){const rows=visibleRows();$('swGrid').innerHTML=cards(rows)||'<div class="sw-empty">Không có video khớp bộ lọc.</div>';installMarquee();localThumbnails();}
@@ -139,7 +142,8 @@
     return new Promise(resolve=>{showDialog(title,body,()=>{dialogResolve=null;resolve(true);return true;},label);dialogResolve=resolve;});
   }
   function play(sha,library=false){
-    const row=library?source.items.find(i=>i.sha256===sha):draft.rows.find(i=>i.sha256===sha);if(!row)return;
+    if(library)return;
+    const row=draft?.rows.find(i=>i.sha256===sha);if(!row)return;
     const url=urls.get(sha) || row.media_url;if(!url){announce('Chọn lại tệp trên máy để xem video này.','error');return;}
     showDialog(row.file_name,`<video src="${esc(url)}" controls autoplay playsinline></video><p class="sw-small">${esc(tagged(row.metadata).join(' · '))}</p><p class="sw-small">Thumbnail hỗ trợ chọn nhanh; nhãn không thay thế việc xem đúng đoạn hình.</p>`);
   }
@@ -293,6 +297,7 @@
     if(action==='dialog-confirm'){if(!dialogAction)return;button.disabled=true;try{const result=await dialogAction();if(result!==false)closeDialog();}catch(error){if($('swDialogStatus'))$('swDialogStatus').textContent=error.message;}finally{button.disabled=false;}return;}
     if(action==='sound'){sound=!sound;localStorage.setItem('sunny.source.sound',sound?'on':'off');tone();renderWorkspace();return;}
     if(action==='play'){play(sha,library);return;}
+    if(action==='select-library'){if(!source?.items.some(i=>i.sha256===sha))return;libSelected.has(sha)?libSelected.delete(sha):libSelected.add(sha);updateSelection(true);return;}
     if(busy||adding)return;
     if(action==='files')$('swFileInput').click();
     if(action==='apply')await applyBulk();
@@ -366,9 +371,9 @@
   function stop(){
     const token=active;if(!token)return;active=null;clearTimeout(token.timer);token.controller.abort();token.observer?.disconnect();
     release(token);
-    token.card.classList.remove('sw-previewing');token.note.hidden=true;token.button.textContent='Xem nhanh';token.button.setAttribute('aria-pressed','false');token.button.removeAttribute('aria-busy');
+    token.card.classList.remove('sw-previewing');token.note.hidden=true;token.card.removeAttribute('aria-busy');
   }
-  function message(token,text){if(active!==token)return;token.note.textContent=text;token.note.hidden=false;token.button.title=text;}
+  function message(token,text){if(active!==token)return;token.note.textContent=text;token.note.hidden=false;}
   function delay(ms,signal){return new Promise(resolve=>{const done=()=>{clearTimeout(timer);signal.removeEventListener('abort',done);resolve();};const timer=setTimeout(done,ms);signal.addEventListener('abort',done,{once:true});});}
   async function fetchPreview(token,enqueue){
     const fields={...token.context,source_hash:token.card.dataset.sha};
@@ -383,30 +388,32 @@
         if(active!==token)return;result=await fetchPreview(token,result.status==='busy');
       }
       if(active!==token || !token.card.isConnected)return;
-      if(result.status!=='ready' || !result.preview_url)throw new Error('Xem nhanh đang chờ; anh vẫn xem được video gốc.');
+      if(result.status!=='ready' || !result.preview_url)throw new Error('Xem nhanh chưa sẵn sàng.');
       const saved=players.get(token.sourceKey);players.delete(token.sourceKey);
       if(saved && saved.key!==result.key)dispose(saved.video);
       const video=saved?.key===result.key?saved.video:document.createElement('video');token.video=video;token.result=result;video.className='sw-quick-video';video.muted=true;video.defaultMuted=true;video.loop=true;video.playsInline=true;video.preload='none';video.setAttribute('aria-hidden','true');video.tabIndex=-1;
-      const ready=()=>{if(active===token){token.card.classList.add('sw-previewing');token.button.removeAttribute('aria-busy');message(token,result.label);}};
+      const ready=()=>{if(active===token){token.card.classList.add('sw-previewing');token.card.removeAttribute('aria-busy');token.note.hidden=true;}};
       video.onloadeddata=ready;
-      video.onerror=()=>{if(active===token){token.failed=true;token.card.classList.remove('sw-previewing');token.button.removeAttribute('aria-busy');message(token,'Xem nhanh lỗi · bấm ▶ để xem gốc');}};
+      video.onerror=()=>{if(active===token){token.failed=true;token.card.classList.remove('sw-previewing');token.card.removeAttribute('aria-busy');message(token,'Chưa phát được xem nhanh.');}};
       if(!saved || saved.key!==result.key)video.src=result.preview_url;
       token.card.querySelector('.sw-thumb').prepend(video);if(video.readyState>=2)ready();await video.play();
-    }catch(error){if(active!==token || error.name==='AbortError')return;token.button.removeAttribute('aria-busy');message(token,'Chưa có xem nhanh · bấm ▶ để xem gốc');}
+    }catch(error){if(active!==token || error.name==='AbortError')return;token.card.removeAttribute('aria-busy');message(token,'Chưa có xem nhanh · thử rê lại.');}
   }
   function start(card,explicit=false){
     if(!card || document.hidden || reduced.matches&&!explicit)return;
     if(active?.card===card)return;stop();const context=window.SunnySources?.previewContext();if(!context?.project_root)return;
     const sourceKey=JSON.stringify([context.project_root,card.dataset.sha]);
-    const token={card,context,sourceKey,explicit,sticky:explicit&&matchMedia('(hover:none)').matches,button:card.querySelector('.sw-quick-trigger'),note:card.querySelector('.sw-quick-state'),controller:new AbortController()};if(!token.button || !token.note)return;
-    active=token;token.button.setAttribute('aria-pressed','true');token.button.setAttribute('aria-busy','true');token.button.textContent='Dừng xem';
+    const token={card,context,sourceKey,explicit,sticky:explicit&&matchMedia('(hover:none)').matches,note:card.querySelector('.sw-quick-state'),controller:new AbortController()};if(!token.note)return;
+    active=token;token.card.setAttribute('aria-busy','true');
     token.observer=new IntersectionObserver(entries=>{if(active===token&&entries.some(e=>!e.isIntersecting))stop();},{threshold:0.01});token.observer.observe(card.querySelector('.sw-thumb'));
     token.timer=setTimeout(()=>load(token),explicit||players.has(sourceKey)?0:180);
   }
   document.addEventListener('pointerover',event=>{if(event.pointerType==='touch')return;const card=cardFor(event.target);if(card && !card.contains(event.relatedTarget))start(card);});
   document.addEventListener('pointerout',event=>{const card=cardFor(event.target);if(active?.card===card && !card.contains(event.relatedTarget) && !active.sticky)stop();});
+  document.addEventListener('focusin',event=>{if(event.target.matches('.sw-card-select')&&!matchMedia('(hover:none)').matches)start(cardFor(event.target));});
+  document.addEventListener('focusout',event=>{const card=cardFor(event.target);if(active?.card===card&&!card.contains(event.relatedTarget))stop();});
   document.addEventListener('click',event=>{
-    const button=event.target.closest('[data-sw]');if(button?.dataset.sw==='quick-preview'){const card=cardFor(button);if(active?.card===card&&active.explicit)stop();else{stop();start(card,true);}return;}
+    const button=event.target.closest('[data-sw]');if(button?.dataset.sw==='select-library'){const card=cardFor(button);if(active?.card===card&&active.sticky&&!card.classList.contains('selected'))stop();else start(card,true);return;}
     if(button || active&&!active.card.contains(event.target))stop();
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});document.addEventListener('keydown',event=>{if(event.key==='Escape')stop();});
