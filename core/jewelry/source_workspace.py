@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import mimetypes
 import re
 import shutil
 import threading
@@ -521,6 +522,23 @@ class SourceWorkspace:
                     result = {"ok": True, **self.state(project)}
                 elif not post and action == "import":
                     result = self.import_state(project, raw.get("import_id", ""))
+                elif action == "content-audio":
+                    if post:
+                        raise ValueError("Nghe audio cần yêu cầu đọc.")
+                    packet = project.content(raw.get("content_id", ""))
+                    if not packet.get("has_audio") or not packet.get("audio_path"):
+                        raise ValueError("Hồ sơ này chưa có audio.")
+                    path = Path(packet["audio_path"]).resolve(strict=True)
+                    if not path.is_relative_to(project.voice.resolve()):
+                        raise ValueError("Audio không thuộc kho hồ sơ.")
+                    stream_preview(
+                        handler,
+                        path,
+                        content_type=mimetypes.guess_type(path.name)[0]
+                        or "application/octet-stream",
+                        cache_control="private, no-store",
+                    )
+                    return True
                 elif action in {"preview", "preview-media"}:
                     catalog = SourceCatalog(project, self.studio.store_root)
                     asset = catalog.assets().get(raw.get("source_hash"))

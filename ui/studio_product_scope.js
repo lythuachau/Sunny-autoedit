@@ -142,7 +142,7 @@
     if (!next?.product_scope) return;
     let panel = $('productScopePanel');
     const editorContainer = $('realNasContentsContainer');
-    if (!panel && editorContainer) {
+    if (!panel && editorContainer && !editorContainer.closest('#sourceProfilesRoot')) {
       panel = document.createElement('section'); panel.id = 'productScopePanel'; panel.className = 'sunny-scope';
       editorContainer.before(panel);
     }

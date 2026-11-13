@@ -464,7 +464,13 @@ class SourcePreviews:
         return descriptor["target"]
 
 
-def stream_preview(handler, path: Path):
+def stream_preview(
+    handler,
+    path: Path,
+    *,
+    content_type: str = "video/mp4",
+    cache_control: str = "private, max-age=86400, immutable",
+):
     with path.open("rb") as stream:
         size = path.stat().st_size
         start, end = 0, size - 1
@@ -487,9 +493,9 @@ def stream_preview(handler, path: Path):
                 handler.end_headers()
                 return
         handler.send_response(206 if value else 200)
-        handler.send_header("Content-Type", "video/mp4")
+        handler.send_header("Content-Type", content_type)
         handler.send_header("Accept-Ranges", "bytes")
-        handler.send_header("Cache-Control", "private, max-age=86400, immutable")
+        handler.send_header("Cache-Control", cache_control)
         handler.send_header("Content-Length", str(end - start + 1))
         if value:
             handler.send_header("Content-Range", f"bytes {start}-{end}/{size}")

@@ -46,7 +46,7 @@
   }
 
   function signature() {
-    return JSON.stringify([command(), currentLiveState?.settings_summary?.fingerprint, currentLiveState?.metadata_index, currentLiveState?.daily_scan, currentLiveState?.taxonomy, currentLiveState?.contents, currentLiveState?.product_scope]);
+    return JSON.stringify([command(), currentLiveState?.settings_summary?.fingerprint, currentLiveState?.metadata_index, currentLiveState?.taxonomy, currentLiveState?.contents, currentLiveState?.product_scope]);
   }
 
   async function api(path, data) {

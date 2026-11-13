@@ -1465,7 +1465,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       <div class="atelier-day"><label for="shootDateInput">Ngày làm việc</label><input class="input-3d mono" type="date" id="shootDateInput" onchange="selectEditorWorkingDate()" aria-describedby="editorDateMode"><button type="button" class="atelier-date-mode" id="editorDateMode" onclick="useEditorToday()" disabled>Hôm nay · Tự động</button><span class="atelier-connection" id="atelierConnection" role="status" data-state="loading">Đang tải dữ liệu NAS…</span></div>
     </div>
   </section>
-  <nav class="step-tabs" role="tablist" aria-label="Các bước sản xuất"><button class="btn-3d" role="tab" id="tabBtn1" aria-controls="editorTab1" aria-selected="false" onclick="switchEditorTab(1)"><span class="atelier-step-number">01</span><span class="atelier-step-copy">Hồ sơ<small>Kịch bản &amp; audio</small></span></button><button class="btn-3d" role="tab" id="tabBtn2" aria-controls="editorTab2" aria-selected="false" onclick="switchEditorTab(2)"><span class="atelier-step-number">02</span><span class="atelier-step-copy">Cảnh cần quay<small>Rà soát B-roll</small></span></button><button class="btn-3d" role="tab" id="tabBtn3" aria-controls="editorTab3" aria-selected="false" onclick="switchEditorTab(3)"><span class="atelier-step-number">03</span><span class="atelier-step-copy">Kho B-roll<small>Phân loại & tải lên</small></span></button><button class="btn-3d" role="tab" id="tabBtn4" aria-controls="editorTab4" aria-selected="false" onclick="switchEditorTab(4)"><span class="atelier-step-number">04</span><span class="atelier-step-copy">Dựng & bàn giao<small>CapCut & nhật ký</small></span></button></nav>
+  <nav class="step-tabs" role="tablist" aria-label="Các khu vực Editor"><button class="btn-3d" role="tab" id="tabBtn1" aria-controls="editorTab1" aria-selected="false" onclick="switchEditorTab(1)"><span class="atelier-step-number">01</span><span class="atelier-step-copy">Hồ sơ &amp; nguồn<small>Kịch bản · audio · video</small></span></button><button class="btn-3d" role="tab" id="tabBtn2" aria-controls="editorTab2" aria-selected="false" onclick="switchEditorTab(2)"><span class="atelier-step-number">02</span><span class="atelier-step-copy">Gợi ý cảnh quay<small>Tùy chọn · không chặn dựng</small></span></button><button class="btn-3d" role="tab" id="tabBtn3" aria-controls="editorTab3" aria-selected="false" onclick="switchEditorTab(3)"><span class="atelier-step-number">03</span><span class="atelier-step-copy">Thư viện<small>SKU · biến thể · thuộc tính</small></span></button><button class="btn-3d" role="tab" id="tabBtn4" aria-controls="editorTab4" aria-selected="false" onclick="switchEditorTab(4)"><span class="atelier-step-number">04</span><span class="atelier-step-copy">Dựng & bàn giao<small>CapCut & nhật ký</small></span></button></nav>
   <button type="button" id="wsHandoffNotice" class="btn-3d" hidden></button>
   <section id="wsTasks" class="card-3d ws-task-panel" hidden><h2>Tác vụ máy trạm của tôi</h2><ol id="wsTaskList"></ol></section>
   <main id="editorWorkspace" tabindex="-1">
@@ -1473,10 +1473,18 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
 <!-- TAB 1: MÔI TRƯỜNG CAPCUT PC THỰC TẾ & DANH SÁCH HỒ SƠ THẬT TRÊN NAS      -->
 <!-- ======================================================================= -->
 <section class="view-panel active" id="editorTab1">
-  <div class="card-3d atelier-script-panel">
-    <div class="atelier-script-heading"><h2>Kịch bản &amp; audio trong ngày</h2><span class="badge-3d badge-stock" id="realContentsBadge">Đang tải…</span></div>
-    <p class="atelier-caption">Hồ sơ từ Content · Rê chuột hoặc chạm vào card để xem hiệu ứng.</p>
-    <div id="realNasContentsContainer" class="atelier-script-grid" role="list" aria-label="Kịch bản trong ngày"><div class="subcard-3d">Đang tải hồ sơ từ NAS…</div></div>
+  <div id="sourceProfilesRoot" class="source-app sw-profiles-layout">
+    <aside class="sw-panel sw-profile-sidebar" aria-labelledby="swProfilesHeading">
+      <div class="sw-between"><h2 id="swProfilesHeading">Hồ sơ trong ngày</h2><span class="badge-3d badge-stock" id="realContentsBadge">Đang tải…</span></div>
+      <p class="sw-small">Chọn bài để xem kịch bản, nghe audio và chuẩn bị nguồn.</p>
+      <label class="sw-field"><span>Tìm hồ sơ</span><input id="swProfileSearch" type="search" placeholder="Tên bài hoặc lời thoại…" autocomplete="off"></label>
+      <div id="realNasContentsContainer" class="sw-profile-list" role="group" aria-label="Chọn hồ sơ trong ngày"><div class="sw-empty">Đang tải hồ sơ từ NAS…</div></div>
+      <p id="swProfileCount" class="sw-small" role="status" aria-live="polite"></p>
+    </aside>
+    <div class="sw-profile-main">
+      <section id="sourceProfileDetail" class="sw-panel sw-profile-detail" tabindex="-1" aria-label="Chi tiết hồ sơ đang chọn"></section>
+      <div id="sourceWorkspaceRoot"></div>
+    </div>
   </div>
 </section>
 
@@ -1487,23 +1495,25 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   <div class="card-3d atelier-checklist-panel">
     <div class="atelier-checklist-heading">
       <div>
-        <h2>Cảnh cần quay · <span id="scanDateTitle">—</span></h2>
-        <p>Mỗi kịch bản, một kế hoạch quay. Chọn cảnh để xem lời thoại và hướng dẫn chi tiết.</p>
+        <h2>Gợi ý cảnh quay · <span id="scanDateTitle">—</span></h2>
+        <p>Chưa biết quay gì? Tham khảo ý tưởng theo câu thoại, góc máy và hành động.</p>
+        <p class="atelier-caption"><strong>Tùy chọn.</strong> Không cần quay đủ các cảnh này để dựng. Gợi ý không tự đổi sản phẩm, giỏ video hay nhãn nguồn.</p>
       </div>
-      <button class="btn-3d btn-primary-3d" id="btnEditorRunScan" onclick="triggerCodexScanFromEditor()" title="Phân tích lại kịch bản bằng Codex và cập nhật kế hoạch quay">✦ Rà soát kịch bản</button>
+      <button class="btn-3d btn-primary-3d" id="btnEditorRunScan" onclick="triggerCodexScanFromEditor()" title="Tạo ý tưởng tham khảo từ kịch bản, không thêm yêu cầu nguồn bắt buộc">✦ Tạo / làm mới gợi ý</button>
     </div>
     <div class="atelier-checklist-toolbar">
-      <div class="atelier-checklist-filters" role="group" aria-label="Lọc kịch bản theo kho B-roll">
+      <label class="sw-suggestion-picker">Kịch bản<select id="editorSuggestionContent" class="select-3d" onchange="filterChecklist(window._editorChecklistFilter || 'all')"><option value="">Tất cả hồ sơ</option></select></label>
+      <div class="atelier-checklist-filters" role="group" aria-label="Lọc gợi ý theo nguồn tham khảo">
         <button class="btn-3d" onclick="filterChecklist('all')" id="fltAll" aria-pressed="true">Tất cả</button>
-        <button class="btn-3d" onclick="filterChecklist('need')" id="fltNeed" aria-pressed="false">Chưa có cần quay</button>
-        <button class="btn-3d" onclick="filterChecklist('stock')" id="fltStock" aria-pressed="false">Có trong kho</button>
+        <button class="btn-3d" onclick="filterChecklist('need')" id="fltNeed" aria-pressed="false">Chưa có nguồn tham khảo</button>
+        <button class="btn-3d" onclick="filterChecklist('stock')" id="fltStock" aria-pressed="false">Có nguồn tham khảo</button>
       </div>
-      <span id="checklistVisibleCount" role="status" aria-live="polite">Đang tải kế hoạch quay…</span>
+      <span id="checklistVisibleCount" role="status" aria-live="polite">Đang tải gợi ý…</span>
     </div>
     <details id="editorDailySummaryBanner" class="subcard-3d atelier-checklist-summary" hidden></details>
     <div id="checklistTable">
-      <div id="checklistTbody" class="atelier-shoot-list" role="list" aria-label="Kịch bản và cảnh cần quay">
-        <div class="atelier-checklist-empty" role="listitem">Đang đọc kế hoạch quay từ NAS…</div>
+      <div id="checklistTbody" class="atelier-shoot-list" role="list" aria-label="Kịch bản và cảnh quay gợi ý">
+        <div class="atelier-checklist-empty" role="listitem">Đang đọc gợi ý từ NAS…</div>
       </div>
       <p id="checklistFilterEmpty" class="atelier-checklist-empty" role="status" hidden>Không có kịch bản phù hợp bộ lọc này.</p>
     </div>
@@ -1892,10 +1902,11 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   function filterChecklist(mode) {
     const filter = ['all', 'need', 'stock'].includes(mode) ? mode : 'all';
     window._editorChecklistFilter = filter;
+    const selectedContent = document.getElementById('editorSuggestionContent')?.value || '';
     const cards = Array.from(document.querySelectorAll('#checklistTbody .atelier-shoot-card'));
     let visible = 0;
     cards.forEach(card => {
-      card.hidden = filter !== 'all' && card.dataset.status !== filter;
+      card.hidden = (filter !== 'all' && card.dataset.status !== filter) || (!!selectedContent && card.dataset.contentId !== selectedContent);
       if (!card.hidden) visible += 1;
     });
     [['fltAll', 'all'], ['fltNeed', 'need'], ['fltStock', 'stock']].forEach(([id, value]) => {
@@ -3058,7 +3069,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   async function triggerCodexScanFromEditor() {
     const btn = document.getElementById('btnEditorRunScan');
     btn.disabled = true;
-    btn.textContent = '⏳ Đang chạy Codex Login rà soát...';
+    btn.textContent = 'Đang tạo ý tưởng cảnh quay…';
     try {
       const resp = await fetch('/api/content/run-daily-scan', {
         method: 'POST',
@@ -3069,14 +3080,14 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
         })
       });
       const data = await resp.json();
-      if (!resp.ok || !data.ok) throw new Error(data.error || 'Lỗi rà soát kịch bản');
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'Chưa tạo được gợi ý cảnh quay');
       renderLiveEditorState(data.state);
-      showToast('Đã rà soát xong ' + (data.result.total_scripts || 0) + ' kịch bản thật trên NAS!');
+      showToast('Đã tạo gợi ý cho ' + (data.result.total_scripts || 0) + ' hồ sơ. Đây là ý tưởng tham khảo, không phải yêu cầu nguồn bắt buộc.');
     } catch (err) {
       showToast(err.message || String(err));
     } finally {
       btn.disabled = false;
-      btn.textContent = '🤖✨ Chạy / Làm Mới Rà Soát Codex Login Ngay';
+      btn.textContent = '✦ Tạo / làm mới gợi ý';
     }
   }
 
@@ -3370,7 +3381,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   function uploadEditorChecklistBroll(sIdx) {
     const item = window._editorScanItems[sIdx];
     if (item && window.SunnySources) { window.SunnySources.openContent(item.content_id); return; }
-    if (item) jumpToUpload(item.sku_id || '', item.product_name || '', item.color || '', item.variant || '');
+    if (item) switchEditorTab(1);
   }
 
   function editorChecklistTitle(item, index) {
@@ -3420,7 +3431,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       if (!sentences.length) return '<div class="atelier-checklist-empty">Chưa có dữ liệu chia câu cho kịch bản này.</div>';
       return `<div class="atelier-scene-grid" role="region" aria-label="Lời thoại theo câu" tabindex="0">
         ${sentences.map(sentence => `<section class="subcard-3d atelier-sentence-card">
-          <div class="atelier-scene-tile-head"><span>CÂU ${escHtml(sentence.sentence_index)}</span><span>${escHtml(sentence.broll_clips_needed ?? 0)} B-roll</span></div>
+          <div class="atelier-scene-tile-head"><span>CÂU ${escHtml(sentence.sentence_index)}</span><span>${escHtml(sentence.broll_clips_needed ?? 0)} góc quay gợi ý</span></div>
           <p class="atelier-scene-description">${escHtml(sentence.time_range || '')} · ${editorSceneSeconds(sentence.estimated_seconds)}</p>
           <blockquote>“${escHtml(sentence.sentence_text || '')}”</blockquote>
         </section>`).join('')}</div><p class="atelier-scene-hint">Cuộn trong khung để xem các câu còn lại.</p>`;
@@ -3442,7 +3453,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     const targetCount = item.recommended_broll_count || shots.length;
     const skuLabel = item.sku_id ? [item.sku_id, item.product_name].filter(Boolean).join(' · ') : 'Chưa gắn SKU';
     return `
-      <article id="editor-shoot-${scriptIndex}" class="subcard-3d atelier-shoot-card" data-script-index="${scriptIndex}" data-status="${hasStock ? 'stock' : 'need'}" role="listitem" aria-labelledby="editor-shoot-title-${scriptIndex}">
+      <article id="editor-shoot-${scriptIndex}" class="subcard-3d atelier-shoot-card" data-script-index="${scriptIndex}" data-content-id="${escHtml(item.content_id || '')}" data-status="${hasStock ? 'stock' : 'need'}" role="listitem" aria-labelledby="editor-shoot-title-${scriptIndex}">
         <header class="atelier-shoot-header">
           <div class="atelier-shoot-identity">
             <span class="atelier-shoot-index">Kịch bản ${String(scriptIndex + 1).padStart(2, '0')} · ${editorSceneSeconds(item.audio_duration_sec)} audio · ${shots.length} cảnh</span>
@@ -3450,14 +3461,14 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
             <div class="atelier-shoot-facts"><span>${escHtml(skuLabel)}</span><span>Màu: ${escHtml(item.color || 'Tiêu chuẩn')}</span><span>${escHtml(item.variant || 'Mặc định')}</span>${item.other_attributes ? `<span>${escHtml(item.other_attributes)}</span>` : ''}</div>
           </div>
           <div class="atelier-shoot-actions">
-            <div class="atelier-shoot-stock"><span class="badge-3d ${hasStock ? 'badge-stock' : 'badge-need'}">${item.product_intent_state && item.product_intent_state !== 'confirmed' ? 'Chờ xác nhận sản phẩm' : hasStock ? 'Có nguồn đúng phạm vi' : 'Chưa có nguồn đúng'}</span><small>${stockCount} video đúng · ${escHtml(targetCount)} nhịp dự kiến</small></div>
-            <button type="button" class="btn-3d" data-product-intent="${escHtml(item.content_id || '')}">Sản phẩm của bài</button><button type="button" class="btn-3d ${hasStock ? '' : 'btn-primary-3d'}" onclick="uploadEditorChecklistBroll(${scriptIndex})" ${item.product_intent_state && item.product_intent_state !== 'confirmed' ? 'disabled title="Xác nhận sản phẩm trước khi gợi ý tải nguồn"' : ''}>↗ Upload B-roll</button>
+            <div class="atelier-shoot-stock"><span class="badge-3d badge-stock">Ý tưởng tham khảo</span><small>${stockCount} video có thể tham khảo · ${escHtml(targetCount)} cảnh gợi ý</small></div>
+            <button type="button" class="btn-3d" onclick="uploadEditorChecklistBroll(${scriptIndex})">Mở hồ sơ &amp; nguồn →</button>
           </div>
         </header>
         <div id="editor-shoot-body-${scriptIndex}" class="atelier-shoot-body" role="region" aria-labelledby="editor-shoot-title-${scriptIndex}"${collapsed ? ' hidden inert' : ''}><div class="atelier-shoot-body-inner">
-        <details class="atelier-shoot-source"><summary>Nguồn audio & thông tin kho</summary><dl><dt>Audio</dt><dd>${escHtml(item.audio_name || 'Chưa có tên file')}</dd><dt>Hồ sơ</dt><dd>${escHtml(item.content_id || '—')}</dd><dt>Sản phẩm</dt><dd>${escHtml(item.product_name || 'Chưa nhận diện')}</dd><dt>Ghi chú kho</dt><dd>${escHtml(item.nas_status || (hasStock ? 'Đã có B-roll phù hợp trong kho.' : 'Chưa có B-roll phù hợp, cần chuẩn bị quay.'))}</dd></dl></details>
+        <details class="atelier-shoot-source"><summary>Nguồn audio & thông tin kho</summary><dl><dt>Audio</dt><dd>${escHtml(item.audio_name || 'Chưa có tên file')}</dd><dt>Hồ sơ</dt><dd>${escHtml(item.content_id || '—')}</dd><dt>Sản phẩm</dt><dd>${escHtml(item.product_name || 'Chưa nhận diện')}</dd><dt>Ghi chú kho</dt><dd>${escHtml(item.nas_status || (hasStock ? 'Đã có B-roll phù hợp trong kho.' : 'Chưa có nguồn tham khảo. Có thể quay thêm nếu phù hợp với ý tưởng của anh.'))}</dd></dl></details>
         <div class="atelier-shoot-scenes">
-          <div class="atelier-scene-toolbar"><h4>Kế hoạch cảnh quay</h4><div class="atelier-scene-modes" role="group" aria-label="Cách xem kịch bản ${scriptIndex + 1}">
+          <div class="atelier-scene-toolbar"><h4>Ý tưởng cảnh quay · không bắt buộc</h4><div class="atelier-scene-modes" role="group" aria-label="Cách xem kịch bản ${scriptIndex + 1}">
             <button type="button" id="editor-mode-${scriptIndex}-grid" class="btn-3d" onclick="setEditorViewMode(${scriptIndex}, 'grid')" aria-pressed="${mode === 'grid'}">Lưới ${shots.length} cảnh</button>
             <button type="button" id="editor-mode-${scriptIndex}-spotlight" class="btn-3d" onclick="setEditorViewMode(${scriptIndex}, 'spotlight')" aria-pressed="${mode === 'spotlight'}">Từng nhịp</button>
             <button type="button" id="editor-mode-${scriptIndex}-sentences" class="btn-3d" onclick="setEditorViewMode(${scriptIndex}, 'sentences')" aria-pressed="${mode === 'sentences'}">Theo ${sentences.length} câu</button>
@@ -3780,27 +3791,9 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     document.getElementById('realDraftsDir').value = env.drafts_dir || '';
     document.getElementById('realInstallerPath').value = env.installer_path || 'Chưa có bộ cài';
 
-    const readyAudioCount = contents.filter(c => c.has_audio !== false).length;
-    const pendingAudioCount = contents.length - readyAudioCount;
-    document.getElementById('realContentsBadge').textContent =
-      `${contents.length} kịch bản (${readyAudioCount} đủ Audio · ${pendingAudioCount} chờ Audio)`;
-    const cBox = document.getElementById('realNasContentsContainer');
-    if (!contents.length) {
-      cBox.innerHTML = `<div class="subcard-3d">Chưa có kịch bản nào trong ngày <b>${data.production_date}</b> trên NAS (<span class="mono">01_NGUỒN/VOICE/${data.production_date}</span>).</div>`;
-    } else {
-      cBox.innerHTML = contents.map((c, idx) => {
-        const hasAudio = c.has_audio !== false;
-        const durSec = ((c.duration_us || 0) / 1000000).toFixed(1);
-        const titleLabel = c.title || c.audio_name || c.content_id.slice(0, 12);
-        return `
-          <article class="atelier-pixel-card" role="listitem" tabindex="0" aria-label="Hồ sơ ${escHtml(titleLabel)}">
-            <div class="atelier-pixel-card-head"><span class="atelier-pixel-index">HỒ SƠ ${String(idx+1).padStart(2,'0')}</span><span class="badge-3d ${hasAudio ? 'badge-stock' : 'badge-need'}">${hasAudio ? 'Có audio' : 'Chờ audio'}</span></div>
-            <h3>${escHtml(titleLabel)}</h3>
-            <p>${escHtml(c.script_preview || '')}${(c.script_preview || '').length ? '…' : ''}</p>
-            <div class="atelier-pixel-card-footer" style="justify-content:space-between;flex-wrap:wrap"><span>${hasAudio ? durSec+' giây audio' : 'Gắn audio trong Content để bắt đầu dựng'}</span><button type="button" class="atelier-text-action" data-sw="content-sources" data-cid="${escHtml(c.content_id)}">Nguồn cho bài →</button></div>
-          </article>
-        `;
-      }).join('');
+    if (!window.SunnySources) {
+      document.getElementById('realContentsBadge').textContent = contents.length + ' bài';
+      document.getElementById('realNasContentsContainer').innerHTML = '<div class="sw-profile-empty">Đang chuẩn bị Hồ sơ & nguồn…</div>';
     }
 
     // TAB 2: Real Daily Scan Checklist
@@ -3817,16 +3810,20 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       window._editorCollapsedCards = {};
     }
     window._editorScanItems = scanItems;
+    const suggestionPicker = document.getElementById('editorSuggestionContent');
+    const selectedSuggestion = suggestionPicker.value;
+    suggestionPicker.innerHTML = '<option value="">Tất cả hồ sơ</option>' + contents.map(p => `<option value="${escHtml(p.content_id)}">${escHtml(p.title || p.audio_name || p.content_id)}</option>`).join('');
+    suggestionPicker.value = contents.some(p => p.content_id === selectedSuggestion) ? selectedSuggestion : '';
     const stockCount = scanItems.filter(item => numVal(item.nas_matching_count) > 0).length;
     document.getElementById('fltAll').textContent = `Tất cả (${scanItems.length})`;
-    document.getElementById('fltNeed').textContent = `Chưa có cần quay (${scanItems.length - stockCount})`;
-    document.getElementById('fltStock').textContent = `Có trong kho (${stockCount})`;
+    document.getElementById('fltNeed').textContent = `Chưa có nguồn tham khảo (${scanItems.length - stockCount})`;
+    document.getElementById('fltStock').textContent = `Có nguồn tham khảo (${stockCount})`;
     if (!scanItems.length) {
       sumBanner.hidden = true;
       tbody.innerHTML = `
         <div class="atelier-checklist-empty" role="listitem">
-          <strong>Chưa có kế hoạch quay cho ngày ${escHtml(data.production_date)}.</strong>
-          <p>Hiện có ${contents.length} kịch bản trong ngày. Bấm “Rà soát kịch bản” để phân tích lời thoại và chuẩn bị cảnh B-roll.</p>
+          <strong>Chưa tạo gợi ý cảnh quay cho ngày ${escHtml(data.production_date)}.</strong>
+          <p>Hiện có ${contents.length} kịch bản trong ngày. Bấm “Tạo / làm mới gợi ý” nếu anh cần ý tưởng quay. Có thể bỏ qua mục này và dựng từ nguồn đã chọn trong Hồ sơ & nguồn.</p>
         </div>
       `;
       filterChecklist(window._editorChecklistFilter);
