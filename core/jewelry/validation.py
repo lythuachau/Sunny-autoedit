@@ -114,7 +114,9 @@ def validate_sources(
     checked = set()
     for index, shot in enumerate(plan.shots):
         path = input_path(shot.asset.path)
-        if not path.is_relative_to(root):
+        from .product_planning import is_placeholder
+
+        if not path.is_relative_to(root) and not is_placeholder(plan, shot):
             raise ValueError("B-roll nằm ngoài kho nguồn đã chỉ định")
         if shot.asset.file_name != path.name:
             raise ValueError("Tên B-roll không khớp nguồn")
@@ -160,6 +162,15 @@ def inspect_native_project(
     _, content = DraftStore().load(project_path)
     baseline_fingerprint = content_fingerprint(content)
     issues = []
+    if plan.product_scope:
+        marks = (content.get("time_marks") or {}).get("mark_items", [])
+        for index, shot in enumerate(plan.shots, 1):
+            if (shot.source_evidence or {}).get("placeholder") and not any(
+                m.get("title") == f"SUNNY · CHỜ NGUỒN · CẢNH {index:02d}"
+                and m.get("time_range") == {"start": shot.target_start_us, "duration": 0}
+                for m in marks
+            ):
+                issues.append(f"Thiếu marker khung chờ ở cảnh {index}")
     creative_issues = []
     canvas = content.get("canvas_config", {})
     canvas_size = (canvas.get("width"), canvas.get("height"))

@@ -37,7 +37,12 @@ class VisualDecision(ProjectModel):
 
 def review_issues(job) -> list[str]:
     status = visual_status(job)
-    return [status["label"]] if status["required"] else []
+    issues = [status["label"]] if status["required"] else []
+    if job.verification.get("source_placeholder_count"):
+        issues.append(
+            f"Còn {job.verification['source_placeholder_count']} khung chờ B-roll; chưa sẵn sàng bàn giao hoàn thiện"
+        )
+    return issues
 
 
 def visual_status(job) -> dict:
@@ -49,6 +54,37 @@ def visual_status(job) -> dict:
         plan = JewelryPlan.model_validate_json(
             Path(job.plan_path).read_text(encoding="utf-8")
         )
+        if plan.product_scope:
+            from .product_scope import ProductScopeStore, inventory
+            from .project import ProjectT
+
+            project = ProjectT(str(Path(plan.repo_root).parents[1]))
+            scope = plan.product_scope
+            packet = project.content(job.content_id)
+            current = ProductScopeStore(project).intent(
+                job.content_id, packet["script_hash"]
+            )
+            if (
+                current != scope["intent"]
+                or inventory(project)["revision"] != scope["inventory_revision"]
+            ):
+                return {
+                    "required": True,
+                    "state": "stale",
+                    "label": "Sản phẩm/nhãn nguồn đã đổi; cần đối chiếu lại",
+                    "scene_count": len(plan.shots),
+                }
+            count = sum(
+                bool((shot.source_evidence or {}).get("placeholder"))
+                for shot in plan.shots
+            )
+            if count:
+                return {
+                    "required": True,
+                    "state": "missing_sources",
+                    "label": f"{count} cảnh chờ B-roll đúng sản phẩm",
+                    "scene_count": len(plan.shots),
+                }
         decisions = record.get("decisions", [])
         verified = (
             record.get("plan_file_hash") == file_hash(Path(job.plan_path))
@@ -96,6 +132,10 @@ class WorkflowReviews:
         )
         if selected_index is not None and not 1 <= selected_index <= len(plan.shots):
             raise ValueError("Cảnh không thuộc kế hoạch dựng này.")
+        if plan.product_scope:
+            from .product_planning import visual_items
+
+            return plan, visual_items(plan, selected_index)
         library = ProjectLibrary(project, self.studio.store_root)
         items = {
             str(Path(item["path"]).resolve()): item
@@ -207,6 +247,7 @@ class WorkflowReviews:
                 | {
                     "image_url": f"/api/editor/review/image?job_id={job.job_id}&project_root={quote(str(project.root), safe='')}&shot_index={item['shot_index']}",
                     "review_method": item["record"].get("review_method", "unverified"),
+                    "placeholder": item.get("placeholder", False),
                 }
                 for item in items
             ],
@@ -298,6 +339,15 @@ class WorkflowReviews:
                 )
             for item in items:
                 record = item["record"]
+                if plan.product_scope:
+                    if (
+                        item.get("placeholder")
+                        and by_index[item["shot_index"]]["matches_product"]
+                    ):
+                        raise ValueError(
+                            "Cảnh đang là khung chờ. Bổ sung nguồn đúng rồi dựng lại trước khi duyệt hình hoàn thiện."
+                        )
+                    continue
                 library.review_source(
                     SourceVisualReview(
                         source_path=item["source_path"],

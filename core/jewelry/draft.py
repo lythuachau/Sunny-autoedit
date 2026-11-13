@@ -181,9 +181,16 @@ class MateDraftBuilder:
             )
             staged = {}
             for index, shot in enumerate(plan.shots):
-                path = self._reference_direct_media(
-                    Path(shot.asset.path), shot.asset.sha256
-                )
+                from .product_planning import is_placeholder
+
+                if is_placeholder(plan, shot):
+                    path = assets / f"waiting_{shot.asset.sha256[:16]}.mp4"
+                    if not path.is_file():
+                        shutil.copy2(shot.asset.path, path)
+                else:
+                    path = self._reference_direct_media(
+                        Path(shot.asset.path), shot.asset.sha256
+                    )
                 if shot.asset.sha256 not in staged:
                     vid_mat = draft.VideoMaterial(str(path))
                     if 0 < shot.asset.duration_us - vid_mat.duration <= 50_000:
@@ -305,6 +312,9 @@ class MateDraftBuilder:
                 caption_report_path = output / CAPTION_REPORT_NAME
                 write_json(caption_report_path, caption_report)
                 caption_report_hash = file_hash(caption_report_path)
+            from .product_planning import add_source_markers
+
+            add_source_markers(content, plan)
             self.store.synchronize_after_edit(output, content)
             if request_report is not None:
                 if voice_report is not None:

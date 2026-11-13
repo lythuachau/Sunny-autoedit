@@ -46,7 +46,7 @@
   }
 
   function signature() {
-    return JSON.stringify([command(), currentLiveState?.settings_summary?.fingerprint, currentLiveState?.metadata_index, currentLiveState?.daily_scan, currentLiveState?.taxonomy, currentLiveState?.contents]);
+    return JSON.stringify([command(), currentLiveState?.settings_summary?.fingerprint, currentLiveState?.metadata_index, currentLiveState?.daily_scan, currentLiveState?.taxonomy, currentLiveState?.contents, currentLiveState?.product_scope]);
   }
 
   async function api(path, data) {
@@ -65,7 +65,7 @@
     if (content.has_audio === false) return {state: 'audio', label: 'Chờ audio', detail: 'Gắn audio tại Content.', count: 0};
     const row = quote && quoteSignature === signature() ? quote.items.find(item => item.content_id === content.content_id) : null;
     if (!row) return {state: 'unscanned', label: 'Chưa kiểm tra nguồn', detail: 'Đối chiếu SKU, thuộc tính và ngày quay trên máy chủ.', count: 0};
-    return {state: row.state === 'ready' ? 'available' : row.state === 'warning' ? 'short' : 'missing', label: row.state === 'ready' ? 'Có nguồn khớp' : row.state === 'warning' ? 'SKU dự phòng · cần xác nhận' : 'Chưa đủ điều kiện', detail: [row.sku_id, ...Object.values(row.required_attributes || {}), row.detail].filter(Boolean).join(' · '), count: row.count || 0};
+    return {state: row.state === 'ready' ? 'available' : row.state === 'warning' ? 'short' : 'missing', label: row.state === 'ready' ? 'Có nguồn khớp' : row.state === 'needs_confirmation' ? 'Chờ xác nhận sản phẩm' : row.state === 'review_draft' ? 'Dựng nháp · có khung chờ' : 'Chưa đủ điều kiện', detail: [row.sku_id, ...Object.values(row.required_attributes || {}), row.detail].filter(Boolean).join(' · '), count: row.count || 0};
   }
 
   function updateSourceLabels() {
@@ -86,7 +86,7 @@
     const active = taskRoot === context().project_root && task && !finished.has(task.status);
     const valid = quote && quoteSignature === signature();
     button.disabled = !ready || !selected || checking || active || (valid && !quote.ready_count);
-    button.textContent = active ? 'Đang dựng · xem tiến độ bên dưới' : !ready ? 'Chờ tải dữ liệu hồ sơ' : checking ? 'Đang kiểm tra nguồn…' : valid ? quote.ready_count ? `Dựng ${quote.ready_count} hồ sơ${quote.blocked_count ? ' · bỏ qua ' + quote.blocked_count : ''} →` : 'Bổ sung nguồn trước khi dựng' : selected ? `Kiểm tra ${selected} hồ sơ →` : 'Chọn hồ sơ có audio';
+    button.textContent = active ? 'Đang dựng · xem tiến độ bên dưới' : !ready ? 'Chờ tải dữ liệu hồ sơ' : checking ? 'Đang kiểm tra nguồn…' : valid ? quote.ready_count ? `Dựng ${quote.ready_count} hồ sơ${quote.blocked_count ? ' · bỏ qua ' + quote.blocked_count : ''} →` : 'Kiểm tra audio / hồ sơ trước khi dựng' : selected ? `Kiểm tra ${selected} hồ sơ →` : 'Chọn hồ sơ có audio';
     box.dataset.warning = String(!!checkError || !!(valid && quote.blocked_count));
     const renderKey = JSON.stringify([ready, selected, active, valid, quote?.revision, checking, checkError]);
     if (readinessRenderKey === renderKey) return;
@@ -100,7 +100,7 @@
       box.innerHTML = `<h3>Kiểm tra nguồn trên máy chủ</h3><p>${checking ? 'Đang đối chiếu kịch bản với kho B-roll…' : escape(checkError || 'Lựa chọn đã thay đổi; cần kiểm tra lại trước khi dựng.')}</p><button type="button" class="atelier-text-action" data-workflow-check ${checking ? 'disabled' : ''}>Kiểm tra lại</button>`;
       return;
     }
-    box.innerHTML = `<h3>Đối chiếu trước khi dựng</h3><div class="atelier-readiness-counts"><span><strong>${quote.ready_count}/${quote.items.length}</strong> có nguồn khớp</span><span><strong>${quote.blocked_count}</strong> bị chặn</span></div><p>Hồ sơ thiếu nguồn sẽ được bỏ qua. Thời lượng và phân bổ clip được kiểm tra tiếp khi lập kế hoạch; chưa xác nhận bản dựng đã hoàn thiện.</p>${quote.fallback_count ? `<p class="workflow-warning">${quote.fallback_count} hồ sơ đề xuất SKU khác: chỉ dựng sau khi anh xác nhận trong bước tiếp theo.</p>` : ''}<details class="atelier-flow-details"><summary>Xem từng hồ sơ · ${quote.items.length}</summary><ul class="workflow-preflight-list">${quote.items.map(row => `<li data-status="${row.state}"><b>${escape(row.title)}</b><span>${escape(row.sku_id || 'Chưa xác định SKU')}${row.fallback ? ' · SKU dự phòng' : ''}</span><small>${escape(row.detail)}</small></li>`).join('')}</ul></details><div class="atelier-readiness-links"><button type="button" class="atelier-text-action" data-workflow-check>Kiểm tra lại</button><button type="button" class="atelier-text-action" onclick="openAtelierBrollLibrary()">Mở kho B-roll →</button></div>`;
+    box.innerHTML = `<h3>Đối chiếu trước khi dựng</h3><div class="atelier-readiness-counts"><span><strong>${quote.production_ready_count || 0}/${quote.items.length}</strong> có nguồn đúng</span><span><strong>${quote.blocked_count}</strong> bị chặn</span></div><p>${quote.review_draft_count || 0} hồ sơ sẽ dựng nháp với khung chờ khi thiếu nguồn đúng hoặc chưa xác nhận sản phẩm. Giữ audio/phụ đề; không mượn video sản phẩm khác. Chỉ hồ sơ thiếu audio/bị lỗi mới bỏ qua.</p>${quote.fallback_count ? `<p class="workflow-warning">${quote.fallback_count} hồ sơ đề xuất SKU khác: chỉ dựng sau khi anh xác nhận trong bước tiếp theo.</p>` : ''}<details class="atelier-flow-details"><summary>Xem từng hồ sơ · ${quote.items.length}</summary><ul class="workflow-preflight-list">${quote.items.map(row => `<li data-status="${row.state}"><b>${escape(row.title)}</b><span>${escape(row.sku_id || 'Chưa xác định SKU')}${row.fallback ? ' · SKU dự phòng' : ''}</span><small>${escape(row.detail)}</small><button type="button" class="atelier-text-action" data-product-intent="${escape(row.content_id)}">Xác nhận / chỉnh sản phẩm</button></li>`).join('')}</ul></details><div class="atelier-readiness-links"><button type="button" class="atelier-text-action" data-workflow-check>Kiểm tra lại</button><button type="button" class="atelier-text-action" onclick="openAtelierBrollLibrary()">Mở kho B-roll →</button></div>`;
     if (detailsOpen) box.querySelector('details').open = true;
   }
 
@@ -193,10 +193,11 @@
       const data = command();
       const expected = signature();
       const quoted = quote;
-      const alternatives = quoted.items.filter(row => row.state === 'warning');
+      const alternatives = [];
+      const reviewDrafts = quoted.items.filter(row => ['needs_confirmation','review_draft'].includes(row.state));
       await confirmAction({
         title: `Dựng ${quoted.ready_count} hồ sơ đã kiểm tra?`,
-        body: `<p>Ngày ${escape(data.production_date)} · ${quoted.blocked_count} hồ sơ thiếu điều kiện được bỏ qua. Bản cũ chỉ đổi trạng thái sau khi bản thay thế dựng thành công; các thư mục cũ vẫn được giữ.</p>${alternatives.length ? `<h3>Xác nhận dùng SKU dự phòng</h3><ul>${alternatives.map(row => `<li><b>${escape(row.title)}</b> → ${escape(row.sku_id)}${row.script_product_hint ? ' · kịch bản: ' + escape(row.script_product_hint) : ''}</li>`).join('')}</ul><p class="workflow-warning">Nguồn khác sản phẩm cần được kiểm tra thủ công trước khi xuất video.</p>` : ''}<p>Dự án được tạo trên NAS. PC LAN tải gói draft về CapCut riêng, chỉnh xong gửi lại ZIP.</p>`,
+        body: `<p>Ngày ${escape(data.production_date)} · ${quoted.blocked_count} hồ sơ thiếu điều kiện được bỏ qua. Bản cũ chỉ đổi trạng thái sau khi bản thay thế dựng thành công; các thư mục cũ vẫn được giữ.</p>${alternatives.length ? `<h3>Xác nhận dùng SKU dự phòng</h3><ul>${alternatives.map(row => `<li><b>${escape(row.title)}</b> → ${escape(row.sku_id)}${row.script_product_hint ? ' · kịch bản: ' + escape(row.script_product_hint) : ''}</li>`).join('')}</ul><p class="workflow-warning">Nguồn khác sản phẩm cần được kiểm tra thủ công trước khi xuất video.</p>` : ''}${reviewDrafts.length ? `<p class="workflow-warning">${reviewDrafts.length} bản nháp cần kiểm tra: ${reviewDrafts.map(r => escape(r.title)).join(", ")}. Những cảnh chưa có nguồn đúng sẽ có khung chờ và marker SUNNY · CHỜ NGUỒN. Chưa coi đây là bản bàn giao hoàn thiện.</p>` : ""}<p>Dự án được tạo trên NAS. PC LAN tải gói draft về CapCut riêng, chỉnh xong gửi lại ZIP.</p>`,
         label: alternatives.length ? 'Đồng ý SKU dự phòng & dựng' : `Bắt đầu dựng ${quoted.ready_count} hồ sơ`,
         run: async () => {
           if (expected !== signature()) throw new Error('Lựa chọn đã đổi. Đóng hộp thoại và kiểm tra nguồn lại.');
@@ -289,7 +290,7 @@
     try {
       showToast('Đang lấy bộ ảnh bằng chứng đúng phạm vi từng cảnh…');
       const data = await api('/api/editor/review/visual-context', {...context(), job_id: jobId});
-      await confirmAction({title: 'Duyệt hình nguồn từng cảnh', body: `<p>Metadata chỉ xác nhận nhãn nguồn. Xem ảnh đầu/giữa/cuối và tự chọn kết luận từng cảnh; bước này không thay thế xem preview chuyển động trong CapCut.</p><div class="workflow-visual-grid">${data.items.map(item => `<article class="workflow-review-difference"><b>Cảnh ${item.shot_index} · ${escape(item.sku_id)}</b><p>${escape(item.file_name)} · ${(item.source_start_us / 1000000).toFixed(2)}s → ${((item.source_start_us + item.duration_us) / 1000000).toFixed(2)}s</p><img src="${escape(item.image_url)}" alt="Ảnh bằng chứng đầu, giữa và cuối cảnh ${item.shot_index}" loading="lazy" data-review-image="${item.shot_index}"><label>Kết luận hình ảnh<select data-visual-decision="${item.shot_index}"><option value="">Chọn sau khi xem bộ ảnh</option><option value="match">Khớp sản phẩm và nội dung cần quay</option><option value="reject">Chưa khớp, cần chọn lại nguồn</option></select></label></article>`).join('')}</div><label>Ghi nhận khi duyệt<textarea id="workflowVisualNote" maxlength="4000" placeholder="Nhận xét về sản phẩm, góc quay và các cảnh cần xử lý…"></textarea></label>`, label: 'Lưu kết luận từng cảnh', run: async () => {
+      await confirmAction({title: 'Duyệt hình nguồn từng cảnh', body: `<p>Metadata chỉ xác nhận nhãn nguồn. Xem ảnh đầu/giữa/cuối và tự chọn kết luận từng cảnh; bước này không thay thế xem preview chuyển động trong CapCut.</p><div class="workflow-visual-grid">${data.items.map(item => `<article class="workflow-review-difference"><b>Cảnh ${item.shot_index} · ${item.placeholder ? "KHUNG CHỜ · cần thay nguồn" : escape(item.sku_id)}</b><p>${escape(item.file_name)} · ${(item.source_start_us / 1000000).toFixed(2)}s → ${((item.source_start_us + item.duration_us) / 1000000).toFixed(2)}s</p><img src="${escape(item.image_url)}" alt="Ảnh bằng chứng đầu, giữa và cuối cảnh ${item.shot_index}" loading="lazy" data-review-image="${item.shot_index}"><label>Kết luận hình ảnh<select data-visual-decision="${item.shot_index}"><option value="">Chọn sau khi xem bộ ảnh</option><option value="match">Khớp sản phẩm và nội dung cần quay</option><option value="reject">Chưa khớp, cần chọn lại nguồn</option></select></label></article>`).join('')}</div><label>Ghi nhận khi duyệt<textarea id="workflowVisualNote" maxlength="4000" placeholder="Nhận xét về sản phẩm, góc quay và các cảnh cần xử lý…"></textarea></label>`, label: 'Lưu kết luận từng cảnh', run: async () => {
         const note = $('workflowVisualNote').value.trim();
         if (!note) throw new Error('Điền ghi nhận khi duyệt hình.');
         const decisions = data.items.map(item => {

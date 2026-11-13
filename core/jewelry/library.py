@@ -485,6 +485,11 @@ class ProjectLibrary:
         return {"review_path": str(path), "matches_product": review.matches_product}
 
     def validate_plan(self, job, request, plan) -> None:
+        if plan.product_scope is not None:
+            from .product_planning import validate_product_plan
+
+            validate_product_plan(self.project, job, request, plan, self.folder.parents[1])
+            return
         matched = self.match(job, request)
         selection = matched["selection"]
         if (

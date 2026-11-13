@@ -1,19 +1,15 @@
 from __future__ import annotations
 
 import json
-import re
 import threading
 import time
 from datetime import date, datetime
 from pathlib import Path
-from types import SimpleNamespace
 from uuid import uuid4
 
 from pydantic import Field, field_validator, model_validator
 
-from .build_sources import matching_sources, source_requirements
 from .editor_operations import file_lock, workflow_lock
-from .jobs import JewelryJobs
 from .project import LOCAL_ZONE, ProjectModel, ProjectT, atomic_json, fingerprint
 
 TERMINAL_TASKS = {"success", "partial", "failed", "interrupted"}
@@ -66,9 +62,9 @@ def build_preflight(studio, data: dict) -> dict:
         for p in project.contents()
         if p.get("production_date") == day
     }
-    scan = project.load_daily_scan(day)
-    request = SimpleNamespace(production_date=day, source_policy="prefer_same_day")
-    library = SimpleNamespace(project=project)
+    from .product_scope import content_readiness, inventory
+
+    stock = inventory(project)
     rows = []
     for cid in command.content_ids:
         packet = packets.get(cid)
@@ -79,6 +75,7 @@ def build_preflight(studio, data: dict) -> dict:
             "title": (packet or {}).get("title")
             or (packet or {}).get("audio_name")
             or cid,
+            "fallback": False,
         }
         try:
             if packet is None:
@@ -86,74 +83,20 @@ def build_preflight(studio, data: dict) -> dict:
             if packet.get("has_audio") is False:
                 raise ValueError("Hồ sơ đang chờ audio.")
             content = project.content(cid)
-            sku_id, method, hint = JewelryJobs._resolve_target_sku_for_script(
-                library,
-                request,
-                content["script"],
-                cid,
-                allow_empty_sku=command.strict_sku_match,
-            )
-            fallback = method.startswith("fallback_")
-            row.update(sku_id=sku_id, fallback=fallback, script_product_hint=hint)
-            if fallback and command.strict_sku_match:
-                raise ValueError(
-                    "Chưa xác định nguồn đúng SKU. Cần gán SKU và bổ sung nguồn trước."
-                )
-            daily = next(
-                (
-                    s
-                    for s in (scan or {}).get("items", [])
-                    if s.get("content_id") == cid
-                ),
-                None,
-            )
-            required = source_requirements(project, sku_id, content["script"], daily)
-            row["required_attributes"] = required.values
-            items = matching_sources(project, sku_id, required.values, day)
-            if not items:
-                names = {"color": "Màu", "quality": "Hạng", "condition": "Tình trạng"}
-                labels = " · ".join(
-                    f"{names.get(k, k)}: {v}" for k, v in required.values.items()
-                )
-                raise ValueError(
-                    f"Chưa có clip đúng SKU/thuộc tính/ngày quay. {labels}"
-                )
+            readiness = content_readiness(project, content, stock)
             row.update(
-                state="warning" if fallback else "ready",
-                sku_id=sku_id,
-                required_attributes=required.values,
-                count=len({p["sha256"] for p in items}),
-                pool_seconds=round(
-                    sum(int(p.get("duration_us", 0)) for p in items) / 1e6, 1
-                ),
-                fallback=fallback,
-                script_product_hint=hint,
-                detail=f"{len(items)} clip khớp; thời lượng và phân bổ được kiểm tra tiếp khi lập kế hoạch.",
+                readiness,
                 script_hash=content["script_hash"],
                 audio_hash=content.get("audio_hash", ""),
             )
         except (OSError, ValueError) as error:
-            reason = str(error)
-            missing = re.match(r"^\[THIẾU_SKU:([^\]]+)\]\s*(.*)$", reason)
-            row["detail"] = missing.group(2) if missing else reason
-            if missing:
-                row["missing_product_name"] = missing.group(1)
+            row["detail"] = str(error)
         rows.append(row)
-    inventory = [
-        (
-            p.get("sha256"),
-            p.get("sku_id"),
-            p.get("attributes"),
-            p.get("shoot_date"),
-            p.get("duration_us"),
-        )
-        for p in project.broll_metadata_index().get("items", [])
-    ]
     settings_fingerprint = studio.settings.load().fingerprint()
     version = fingerprint(
         {
             "rows": rows,
-            "inventory": inventory,
+            "inventory": stock["revision"],
             "skus": project.skus(),
             "settings": settings_fingerprint,
         }
@@ -165,7 +108,11 @@ def build_preflight(studio, data: dict) -> dict:
         "items": rows,
         "ready_count": sum(r["state"] != "blocked" for r in rows),
         "blocked_count": sum(r["state"] == "blocked" for r in rows),
-        "fallback_count": sum(r["state"] == "warning" for r in rows),
+        "fallback_count": 0,
+        "production_ready_count": sum(r["state"] == "ready" for r in rows),
+        "review_draft_count": sum(
+            r["state"] in {"needs_confirmation", "review_draft"} for r in rows
+        ),
         "revision": version,
         "settings_fingerprint": settings_fingerprint,
     }

@@ -238,6 +238,7 @@ class Shot(Model):
     rationale: str = Field(min_length=1)
     transition_name: str = ""
     transition_duration_us: Microseconds = 0
+    source_evidence: dict | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def validate_source(self):
@@ -275,6 +276,7 @@ class JewelryPlan(Model):
     mix: MixSettings | None = None
     configuration_fingerprint: str = ""
     source_scope_fingerprint: str = ""
+    product_scope: dict | None = Field(default=None, exclude_if=lambda v: v is None)
     revision: int = Field(default=1, ge=1)
 
     @model_validator(mode="after")

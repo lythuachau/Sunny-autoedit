@@ -707,15 +707,18 @@ class JewelryJobs:
                         "DELETE FROM jewelry_sources WHERE batch_id=? AND job_id=?",
                         (bid, jid),
                     )
+                    connection.execute("DELETE FROM jewelry_source_ranges WHERE batch_id=? AND job_id=?", (bid, jid))
                     superseded += 1
             for stale_jid in stale_job_ids:
                 connection.execute(
                     "DELETE FROM jewelry_sources WHERE job_id=?",
                     (stale_jid,),
                 )
+                connection.execute("DELETE FROM jewelry_source_ranges WHERE job_id=?", (stale_jid,))
             connection.execute(
                 "DELETE FROM jewelry_sources WHERE job_id NOT IN (SELECT id FROM jewelry_jobs)"
             )
+            connection.execute("DELETE FROM jewelry_source_ranges WHERE job_id NOT IN (SELECT id FROM jewelry_jobs)")
 
         if archive_unedited_drafts and drafts_to_archive:
             pc_archive_root = self.base.root / "archived_pc_drafts"
@@ -749,6 +752,7 @@ class JewelryJobs:
             before = connection.total_changes
             for jid in stale:
                 connection.execute("DELETE FROM jewelry_sources WHERE job_id=?", (jid,))
+                connection.execute("DELETE FROM jewelry_source_ranges WHERE job_id=?", (jid,))
             released = connection.total_changes - before
         return {"released_source_locks": released, "archived_pc_drafts": [], "active_kept_drafts": [], "confirmation_required": bool(archive_untracked_pc_drafts)}
 
@@ -898,7 +902,6 @@ class JewelryJobs:
     ) -> list[dict]:
         from .project import segment_script_into_timed_beats
 
-        total_sec = max(0.5, total_us / 1_000_000.0)
         raw_beats: list[dict] = []
         if daily_item and daily_item.get("required_brolls"):
             for b in daily_item["required_brolls"]:
@@ -913,12 +916,12 @@ class JewelryJobs:
                         }
                     )
         if not raw_beats:
-            _, seg_beats = segment_script_into_timed_beats(script_text, total_sec)
+            seg_beats = segment_script_into_timed_beats(script_text, total_us)["beats"]
             for b in seg_beats:
                 raw_beats.append(
                     {
                         "weight_us": max(500_000, round(float(b["estimated_seconds"]) * 1_000_000)),
-                        "clause_text": b.get("clause_text") or "",
+                        "clause_text": b.get("script_clause") or "",
                         "shot_title": b.get("shot_title") or "",
                         "shot_description": b.get("shot_description") or "",
                     }
@@ -1380,18 +1383,25 @@ class JewelryJobs:
         strict_sku_match: bool = False,
         smart_audio_trim: bool = False,
     ) -> JewelryJob:
-        from .catalog import inspect_source
-        from .library import AttributeAssessment, ProductSelection, SourceVisualReview
-        from .media import file_hash, probe_media
-        from .models import MixSettings, Shot
-        from .project import normalized
         from .settings import ConfigurationStore
-        from .transition_pool import select_transitions_for_plan
 
         job = self.get(job_id)
         request = self.request(job.batch_id)
         if request.script_mode != "package":
             raise ValueError("Tự động ghép metadata B-roll áp dụng cho lô Project T")
+        if sku_id or required_attributes:
+            from .product_scope import ProductScopeStore, text_key
+            from .project import ProjectT
+
+            project = ProjectT(request.project_root)
+            packet = project.content(job.content_id)
+            status = ProductScopeStore(project).intent(job.content_id, packet["script_hash"])
+            intent = (status.get("record") or {}).get("intent", {})
+            if status["state"] != "confirmed" or (sku_id and sku_id != intent.get("primary_sku_id")) or any(
+                text_key(value) not in {text_key(v) for v in intent.get("required_attributes", {}).get(key, [])}
+                for key, value in (required_attributes or {}).items()
+            ):
+                raise ValueError("Tham số chọn nguồn khác xác nhận của bài. Chỉnh Sản phẩm của bài trước; không ghi đè khóa bằng lời gọi dựng.")
         if use_latest_settings:
             latest_cfg = ConfigurationStore(self.base.root).load()
             if request.configuration is None or (
@@ -1431,584 +1441,10 @@ class JewelryJobs:
                 verification=job.verification | audio_prep_meta,
             )
 
+        from .product_planning import auto_plan
+
         library, request = self._project_library(job)
-        library.catalog()
-        packet = library.project.content(job.content_id)
-        daily = library.project.load_daily_scan(request.production_date)
-        daily_item = next(
-            (
-                it
-                for it in (daily or {}).get("items", [])
-                if it.get("content_id") == job.content_id
-            ),
-            None,
-        )
-        target_sku, sku_match_method, script_product_hint = (
-            self._resolve_target_sku_for_script(
-                library,
-                request,
-                job.script_text,
-                job.content_id,
-                explicit_sku=sku_id,
-                allow_empty_sku=strict_sku_match,
-            )
-        )
-        sku_obj = library.project.sku(target_sku)
-        sku_warning = ""
-        if sku_match_method in {"fallback_available_sku", "fallback_first_sku", "fallback_empty_sku"}:
-            hint_label = script_product_hint or "sản phẩm trong kịch bản"
-            if strict_sku_match:
-                raise ValueError(
-                    f"[THIẾU_SKU:{hint_label}] Chế độ Khớp SKU Chuẩn Sản Xuất đang BẬT: "
-                    f"Kịch bản nói về '{hint_label}' chưa có mã SKU & video B-roll riêng trên NAS "
-                    f"(không mượn tạm {sku_obj['sku_id']} · {sku_obj['name']})."
-                )
-            if sku_match_method == "fallback_empty_sku":
-                sku_warning = (
-                    f"Sản phẩm '{hint_label}' đã có mã SKU nhưng hiện có 0 video B-roll trên NAS; "
-                    f"đang dùng tạm nguồn sẵn có của {sku_obj['sku_id']} · {sku_obj['name']}."
-                )
-            else:
-                sku_warning = (
-                    f"Kịch bản nói về '{hint_label}' chưa có mã SKU/B-roll riêng trên NAS; "
-                    f"đang dùng tạm nguồn sẵn có của {sku_obj['sku_id']} · {sku_obj['name']}."
-                )
-
-        from .build_sources import source_requirements
-
-        requirements = source_requirements(
-            library.project, sku_obj["sku_id"], job.script_text, daily_item, required_attributes
-        )
-        full_quote = job.script_text.strip()
-        assessments = {
-            key: AttributeAssessment(
-                status="constrained" if key in requirements.values else "not_mentioned",
-                value=requirements.values.get(key, ""),
-                script_quote=full_quote if key in requirements.values else "",
-                rationale="Ràng buộc thống nhất từ kịch bản và rà soát; không bỏ thuộc tính khi kho thiếu nguồn."
-                if key in requirements.values else "Không có ràng buộc thuộc tính này.",
-            )
-            for key in requirements.known.keys() | requirements.values.keys()
-        }
-
-        selection = ProductSelection(
-            expected_revision=job.revision,
-            script_hash=packet["script_hash"],
-            sku_id=sku_obj["sku_id"],
-            attribute_assessments=assessments,
-            script_quotes=[full_quote],
-            evidence="Tự động đối chiếu từ broll_metadata_index.json và kịch bản ngày "
-            + request.production_date,
-            user_approval="Người dùng bấm Ghép B-roll tự động từ Metadata Index trên NAS",
-        )
-        job = self.select_product(job_id, selection)
-        matched = self.catalog_job(job_id)
-        available = [c for c in matched["candidates"] if c.get("available_for_job")]
-        if not available:
-            raise ValueError(
-                matched.get("exception")
-                or f"Chưa có B-roll khả dụng trên NAS cho {sku_obj['sku_id']}"
-            )
-        ranked_meta = {
-            item["sha256"]: item.get("match_score", 0)
-            for item in library.project.search_broll_metadata(
-                sku_id=sku_obj["sku_id"],
-                query=job.script_text,
-                shoot_date=request.production_date,
-                source_policy=request.source_policy,
-            )
-        }
-        available.sort(
-            key=lambda c: (
-                ranked_meta.get(c["sha256"], 0),
-                c.get("shoot_date", ""),
-                c.get("shoot_time") or "",
-                c.get("duration_us", 0),
-            ),
-            reverse=True,
-        )
-
-        saved_audio = AudioEditPlan.model_validate_json(
-            Path(job.audio_plan_path).read_text(encoding="utf-8")
-        )
-        total_us = saved_audio.duration_us
-
-        # Fairly partition unique B-roll pool across unplanned jobs in the same batch sharing this SKU
-        # using Duration-Balanced Greedy Bin Packing (balances total seconds per voice duration, not raw file count!)
-        same_sku_jobs: list[tuple[str, int]] = [(job.job_id, max(1_000_000, total_us))]
-        for sib in self.list(job.batch_id):
-            if sib.job_id != job.job_id and sib.state in {"created", "audio_ready"}:
-                try:
-                    sib_sku, _, _ = self._resolve_target_sku_for_script(
-                        library,
-                        request,
-                        sib.script_text,
-                        sib.content_id,
-                        allow_empty_sku=strict_sku_match,
-                    )
-                    if sib_sku == sku_obj["sku_id"]:
-                        if sib.audio_plan_path and Path(sib.audio_plan_path).is_file():
-                            sib_dur = AudioEditPlan.model_validate_json(
-                                Path(sib.audio_plan_path).read_text(encoding="utf-8")
-                            ).duration_us
-                        else:
-                            sib_dur = probe_media(input_path(sib.source_path)).duration_us
-                        same_sku_jobs.append((sib.job_id, max(1_000_000, sib_dur)))
-                except Exception:
-                    pass
-        same_sku_jobs.sort(key=lambda pair: (-pair[1], pair[0]))
-        remaining_for_sku = len(same_sku_jobs)
-        if remaining_for_sku > 1 and len(available) >= remaining_for_sku:
-            pool_by_len = sorted(
-                available,
-                key=lambda c: (
-                    c.get("duration_us", 0),
-                    ranked_meta.get(c["sha256"], 0),
-                    c.get("shoot_date", ""),
-                    c["sha256"],
-                ),
-                reverse=True,
-            )
-            buckets: list[list[dict]] = [[] for _ in range(remaining_for_sku)]
-            bucket_durs: list[int] = [0] * remaining_for_sku
-            # Seed each bucket with 1 of the longest clips first so every video has high-headroom footage
-            for b_i in range(remaining_for_sku):
-                clip0 = pool_by_len[b_i]
-                buckets[b_i].append(clip0)
-                bucket_durs[b_i] += int(clip0.get("duration_us", 0))
-            # Greedily balance remaining clips by lowest (allocated_duration / voice_duration) ratio
-            for clip in pool_by_len[remaining_for_sku:]:
-                best_b = min(
-                    range(remaining_for_sku),
-                    key=lambda b_i: (
-                        bucket_durs[b_i] / same_sku_jobs[b_i][1],
-                        len(buckets[b_i]),
-                        b_i,
-                    ),
-                )
-                buckets[best_b].append(clip)
-                bucket_durs[best_b] += int(clip.get("duration_us", 0))
-            my_idx = next(
-                (i for i, (jid_k, _) in enumerate(same_sku_jobs) if jid_k == job.job_id),
-                0,
-            )
-            available = sorted(
-                buckets[my_idx],
-                key=lambda c: (
-                    ranked_meta.get(c["sha256"], 0),
-                    c.get("shoot_date", ""),
-                    c.get("shoot_time") or "",
-                    c.get("duration_us", 0),
-                ),
-                reverse=True,
-            )
-        allocated_pool_us = sum(int(c.get("duration_us", 0)) for c in available)
-        active_cfg = request.configuration
-        auto_cfg = active_cfg.automation if active_cfg else None
-        transition_dur_us = (
-            auto_cfg.transitions.duration_ms * 1000 if auto_cfg else 350_000
-        )
-        min_shot_us = (
-            round(auto_cfg.pacing.minimum_seconds * 1_000_000)
-            if auto_cfg
-            else 1_000_000
-        )
-        target_shot_us = (
-            round(auto_cfg.pacing.target_seconds * 1_000_000)
-            if auto_cfg
-            else 2_500_000
-        )
-        max_shot_us = (
-            round(auto_cfg.pacing.maximum_seconds * 1_000_000)
-            if auto_cfg
-            else 3_000_000
-        )
-        handle_us = (transition_dur_us + 1) // 2
-
-        max_avail_dur = max(c["duration_us"] for c in available)
-        clip_safe_max_us = max(min_shot_us, max_avail_dur - 2 * handle_us)
-        effective_max_shot_us = min(max_shot_us, clip_safe_max_us)
-
-        beat_items = self._compute_smart_beat_plan(
-            job.script_text,
-            daily_item,
-            total_us,
-            min_shot_us,
-            target_shot_us,
-            effective_max_shot_us,
-        )
-        from .audio_timing import align_beats_to_words
-
-        timing_source = job.verification.get("timing_source") or (
-            "recognized_words" if str(job.verification.get("audio_engine", "")).startswith("groq") else "estimated_script"
-        )
-        beat_items, timing_alignment = align_beats_to_words(
-            beat_items, saved_audio.mapped_words, minimum_us=min_shot_us,
-            maximum_us=effective_max_shot_us, recognized=timing_source == "recognized_words",
-        )
-        chosen_shots = len(beat_items)
-        max_seg_d = max(b["duration_us"] for b in beat_items)
-        req_clip_d = max_seg_d + 2 * handle_us if chosen_shots > 1 else total_us
-        usable_candidates = [c for c in available if c["duration_us"] >= req_clip_d]
-        if not usable_candidates:
-            usable_candidates = available
-            chosen_shots = 1
-            beat_items = [
-                {
-                    "duration_us": total_us,
-                    "clause_text": job.script_text[:120],
-                    "shot_title": "Toàn cảnh sản phẩm",
-                    "shot_description": "",
-                }
-            ]
-            timing_alignment = {"mode": "single_clip", "cut_count": 0, "word_aligned_count": 0, "inside_word_count": 0, "boundaries": [], "warnings": ["Chỉ đủ nguồn cho một cảnh; cần kiểm tra lại nhịp dựng."]}
-
-        if chosen_shots == 1:
-            cand = usable_candidates[0]
-            if cand["duration_us"] < total_us:
-                raise ValueError(
-                    f"Video B-roll ({cand['duration_us'] / 1e6:.1f}s) ngắn hơn thời lượng voice-over ({total_us / 1e6:.1f}s); hãy thêm B-roll dài hơn hoặc nhiều file hơn."
-                )
-            shot_specs = [
-                (
-                    cand,
-                    0,
-                    0,
-                    total_us,
-                    "",
-                    0,
-                    beat_items[0]["clause_text"],
-                    beat_items[0]["shot_title"],
-                )
-            ]
-        else:
-            # Semantic & balanced assignment of B-roll candidates to each timed beat
-            usage_counts: dict[str, int] = {c["sha256"]: 0 for c in usable_candidates}
-            used_dur_by_sha: dict[str, int] = {c["sha256"]: 0 for c in usable_candidates}
-            selected_cands = []
-            prev_sha = ""
-            for b_idx, beat in enumerate(beat_items):
-                b_dur = beat["duration_us"]
-                in_h = handle_us if b_idx > 0 else 0
-                out_h = handle_us if b_idx < chosen_shots - 1 else 0
-                need_d = b_dur + in_h + out_h
-                fitting_b = [
-                    c for c in usable_candidates if c["duration_us"] >= need_d
-                ] or usable_candidates
-                non_adj = [
-                    c for c in fitting_b if c["sha256"] != prev_sha
-                ] or fitting_b
-                beat_tokens = {
-                    t
-                    for t in normalized(
-                        f"{beat['shot_title']} {beat['shot_description']} {beat['clause_text']}"
-                    ).split()
-                    if len(t) >= 3
-                }
-
-                def _cand_key(c: dict) -> tuple:
-                    sha = c["sha256"]
-                    fresh_room = int(
-                        c["duration_us"] - used_dur_by_sha.get(sha, 0) >= need_d
-                    )
-                    desc_norm = normalized(
-                        f"{c.get('description', '')} {c.get('file_name', '')}"
-                    )
-                    sem_hits = sum(1 for tok in beat_tokens if tok in desc_norm)
-                    return (
-                        fresh_room,
-                        -usage_counts.get(sha, 0),
-                        sem_hits,
-                        ranked_meta.get(sha, 0),
-                        c["duration_us"],
-                    )
-
-                chosen_c = max(non_adj, key=_cand_key)
-                selected_cands.append(chosen_c)
-                prev_sha = chosen_c["sha256"]
-                usage_counts[prev_sha] = usage_counts.get(prev_sha, 0) + 1
-                used_dur_by_sha[prev_sha] = (
-                    used_dur_by_sha.get(prev_sha, 0) + need_d
-                )
-
-            shot_descs = [
-                f"{selected_cands[i].get('description', '')} {beat_items[i]['shot_title']} {beat_items[i]['shot_description']} {beat_items[i]['clause_text']}"
-                for i in range(chosen_shots)
-            ]
-            transitions = select_transitions_for_plan(
-                active_cfg,
-                chosen_shots - 1,
-                job.job_id,
-                shot_descriptions=shot_descs,
-            )
-
-            # Pre-compute ZERO-OVERLAP source timecode windows for every clip used
-            slices_by_sha: dict[str, list[tuple[int, int, int, int]]] = {}
-            for i in range(chosen_shots):
-                sha = selected_cands[i]["sha256"]
-                in_h = handle_us if i > 0 else 0
-                out_h = handle_us if i < chosen_shots - 1 else 0
-                slices_by_sha.setdefault(sha, []).append(
-                    (i, beat_items[i]["duration_us"], in_h, out_h)
-                )
-
-            def _snap_src_30fps(raw_s: int, min_s: int, max_s: int) -> int:
-                f_idx = round(raw_s * 30 / 1_000_000)
-                for cand_f in (f_idx, f_idx + 1, f_idx - 1):
-                    val = (cand_f * 1_000_000) // 30
-                    if min_s <= val <= max_s:
-                        return val
-                return min(max(min_s, raw_s), max_s)
-
-            allocated_src_starts: dict[int, int] = {}
-            cand_by_sha = {c["sha256"]: c for c in usable_candidates}
-            for sha, req_list in slices_by_sha.items():
-                clip_dur = cand_by_sha[sha]["duration_us"]
-                total_span_need = sum(
-                    in_h + d_us + out_h for _, d_us, in_h, out_h in req_list
-                )
-                k_count = len(req_list)
-                if clip_dur >= total_span_need:
-                    slack = clip_dur - total_span_need
-                    gap = slack // (k_count + 1)
-                    # Trim initial camera button shake up to 0.4s when slack permits
-                    cursor_src = min(400_000, gap) if gap > 0 else 0
-                    rem_slack = slack - cursor_src
-                    inter_gap = rem_slack // k_count if k_count > 1 else 0
-                    for s_pos, (shot_idx, d_us, in_h, out_h) in enumerate(req_list):
-                        if s_pos > 0:
-                            cursor_src += inter_gap
-                        src_start = cursor_src + in_h
-                        max_valid = max(in_h, clip_dur - d_us - out_h)
-                        src_start = _snap_src_30fps(src_start, max(in_h, cursor_src + in_h), max_valid)
-                        allocated_src_starts[shot_idx] = src_start
-                        cursor_src = src_start + d_us + out_h
-                else:
-                    for s_pos, (shot_idx, d_us, in_h, out_h) in enumerate(req_list):
-                        max_valid = max(in_h, clip_dur - d_us - out_h)
-                        if k_count <= 1 or max_valid <= in_h:
-                            allocated_src_starts[shot_idx] = _snap_src_30fps(in_h, in_h, max_valid)
-                        else:
-                            step = (max_valid - in_h) // (k_count - 1)
-                            raw_st = min(max_valid, in_h + s_pos * step)
-                            allocated_src_starts[shot_idx] = _snap_src_30fps(raw_st, in_h, max_valid)
-
-            shot_specs = []
-            cursor_us = 0
-            for i in range(chosen_shots):
-                cand = selected_cands[i]
-                dur_us = beat_items[i]["duration_us"]
-                src_start = allocated_src_starts[i]
-                trans_name = transitions[i] if i < chosen_shots - 1 else ""
-                trans_dur = transition_dur_us if i < chosen_shots - 1 else 0
-                shot_specs.append(
-                    (
-                        cand,
-                        src_start,
-                        cursor_us,
-                        dur_us,
-                        trans_name,
-                        trans_dur,
-                        beat_items[i]["clause_text"],
-                        beat_items[i]["shot_title"],
-                    )
-                )
-                cursor_us += dur_us
-
-        shots = []
-        shots_detail = []
-        windows_by_sha: dict[str, list[tuple[int, int]]] = {}
-        overlap_us_total = 0
-        visual_cache_dir = self.base.root / "visual_review_cache"
-
-        for idx, (
-            cand,
-            src_start,
-            target_start,
-            dur_us,
-            trans_name,
-            trans_dur,
-            beat_clause,
-            beat_title,
-        ) in enumerate(shot_specs):
-            in_handle = handle_us if idx > 0 else 0
-            out_handle = handle_us if idx < len(shot_specs) - 1 else 0
-            inspect_start = max(0, src_start - in_handle)
-            inspect_dur = min(
-                cand["duration_us"] - inspect_start,
-                (src_start - inspect_start) + dur_us + out_handle,
-            )
-            insp = inspect_source(
-                request.broll_dir,
-                cand["path"],
-                visual_cache_dir,
-                start_us=inspect_start,
-                duration_us=inspect_dur,
-            )
-            insp_json_path = Path(insp["contact_path"]).parent / "inspection.json"
-            frame_hashes = {
-                str(input_path(f)): file_hash(input_path(f)) for f in insp["frames"]
-            }
-            self.review_source(
-                job_id,
-                SourceVisualReview(
-                    source_path=str(input_path(cand["path"])),
-                    source_hash=cand["sha256"],
-                    inspection_path=str(input_path(str(insp_json_path))),
-                    frame_hashes=frame_hashes,
-                    sku_id=sku_obj["sku_id"],
-                    matches_product=None,
-                    review_method="metadata",
-                    observation_reference=f"Đã trích xuất {len(frame_hashes)} frame và kiểm tra metadata index; chưa duyệt nội dung hình ({cand.get('description') or cand['file_name']})",
-                    notes=cand.get("description")
-                    or f"B-roll chuẩn SKU {sku_obj['sku_id']}",
-                ),
-            )
-            rationale_parts = [
-                p
-                for p in (
-                    beat_title,
-                    f'"{beat_clause}"' if beat_clause else "",
-                    cand.get("description") or f"SKU {sku_obj['sku_id']}",
-                )
-                if p
-            ]
-            rationale_str = " · ".join(rationale_parts)[:280]
-            shots.append(
-                Shot(
-                    asset=MediaAsset(
-                        path=str(input_path(cand["path"])),
-                        file_name=cand["file_name"],
-                        sha256=cand["sha256"],
-                        duration_us=cand["duration_us"],
-                        width=cand["width"],
-                        height=cand["height"],
-                        has_audio=cand["has_audio"],
-                    ),
-                    source_start_us=src_start,
-                    target_start_us=target_start,
-                    duration_us=dur_us,
-                    product_id=sku_obj["sku_id"],
-                    rationale=rationale_str,
-                    transition_name=trans_name,
-                    transition_duration_us=trans_dur,
-                )
-            )
-            w_start, w_end = src_start, src_start + dur_us
-            for prev_s, prev_e in windows_by_sha.get(cand["sha256"], []):
-                ov = max(0, min(w_end, prev_e) - max(w_start, prev_s))
-                overlap_us_total += ov
-            windows_by_sha.setdefault(cand["sha256"], []).append((w_start, w_end))
-            shots_detail.append(
-                {
-                    "shot_index": idx + 1,
-                    "file_name": cand["file_name"],
-                    "clip_total_sec": round(cand["duration_us"] / 1_000_000, 2),
-                    "source_range_sec": f"{src_start / 1_000_000:.2f}s → {(src_start + dur_us) / 1_000_000:.2f}s",
-                    "target_range_sec": f"{target_start / 1_000_000:.2f}s → {(target_start + dur_us) / 1_000_000:.2f}s",
-                    "duration_sec": round(dur_us / 1_000_000, 2),
-                    "transition": trans_name or "(Kết thúc)",
-                    "beat_title": beat_title,
-                    "beat_clause": beat_clause,
-                    "spoken_text": beat_items[idx].get("spoken_text", ""),
-                }
-            )
-
-        music_mode = request.music_mode
-        music_path = request.music_path if music_mode == "file" else ""
-        music_hash = None
-        if music_mode == "file" and music_path:
-            music_hash = file_hash(input_path(music_path))
-        elif music_mode == "auto":
-            music_mode = "none"
-
-        if music_mode != request.music_mode:
-            with self.base.connect() as connection, connection:
-                updated_req = request.model_copy(update={"music_mode": music_mode})
-                connection.execute(
-                    "UPDATE jewelry_batches SET request=? WHERE id=?",
-                    (updated_req.model_dump_json(), job.batch_id),
-                )
-                request = updated_req
-
-        voice_gain = (
-            max(-60.0, min(20.0, float(active_cfg.mix_reference.voice_gain_db)))
-            if active_cfg and active_cfg.mix_reference
-            else 0.0
-        )
-        music_gain = (
-            max(-60.0, min(20.0, float(active_cfg.mix_reference.music_gain_db)))
-            if active_cfg and active_cfg.mix_reference
-            else -18.0
-        )
-        plan = JewelryPlan(
-            job_id=job.job_id,
-            batch_id=job.batch_id,
-            repo_root=str(input_path(request.broll_dir)),
-            audio=saved_audio,
-            shots=shots,
-            music_path=music_path,
-            music_mode=music_mode,
-            music_trend_verified=False,
-            music_hash=music_hash,
-            music_rationale="Tự động cấu hình theo lô",
-            mix=MixSettings(
-                voice_gain_db=voice_gain,
-                music_gain_db=music_gain,
-                reference=(
-                    active_cfg.mix_reference.reference
-                    if active_cfg and active_cfg.mix_reference
-                    else "NAS Metadata Auto-Plan"
-                ),
-            ),
-            configuration_fingerprint=request.configuration.fingerprint()
-            if request.configuration
-            else "",
-            source_scope_fingerprint=matched["selection"]["source_scope_fingerprint"],
-        )
-        ready = self.set_plan(job_id, plan)
-        shot_secs = [s.duration_us / 1_000_000 for s in shots]
-        video_total_us = sum(s.duration_us for s in shots)
-        plan_summary = {
-            "audio_name": saved_audio.source_name,
-            "audio_duration_sec": round(total_us / 1_000_000, 2),
-            "original_audio_duration_sec": round(
-                saved_audio.original_duration_us / 1_000_000, 2
-            ),
-            "trimmed_silence_sec": round(
-                max(0, saved_audio.original_duration_us - total_us) / 1_000_000, 2
-            ),
-            "audio_engine": audio_prep_meta.get(
-                "audio_engine",
-                (job.verification or {}).get("audio_engine", "weighted_script"),
-            ),
-            "video_duration_sec": round(video_total_us / 1_000_000, 2),
-            "coverage_pct": round((video_total_us / max(1, total_us)) * 100.0, 2),
-            "shot_count": len(shots),
-            "unique_broll_files": len({s.asset.sha256 for s in shots}),
-            "allocated_pool_sec": round(allocated_pool_us / 1_000_000, 2),
-            "min_shot_sec": round(min(shot_secs), 2) if shot_secs else 0.0,
-            "avg_shot_sec": round(sum(shot_secs) / len(shot_secs), 2)
-            if shot_secs
-            else 0.0,
-            "max_shot_sec": round(max(shot_secs), 2) if shot_secs else 0.0,
-            "overlapping_source_frames_sec": round(overlap_us_total / 1_000_000, 2),
-            "sku_id": sku_obj["sku_id"],
-            "sku_name": sku_obj["name"],
-            "sku_match_method": sku_match_method,
-            "script_product_hint": script_product_hint,
-            "sku_warning": sku_warning,
-            "timing_alignment": timing_alignment,
-            "source_review_method": "metadata",
-            "visual_review_required": True,
-            "shots_detail": shots_detail,
-        }
-        return self._update(
-            ready,
-            ready.state,
-            ready.message,
-            verification=ready.verification | {"auto_plan_summary": plan_summary},
-        )
+        return auto_plan(self, job, request, library)
 
     def sheet_context(self, batch_id: str) -> dict:
         request = self.request(batch_id)
@@ -2341,6 +1777,7 @@ class JewelryJobs:
         changed = self._update(job, "failed", reason[:1000]) if job.state != "failed" else job
         with self.base.connect() as connection, connection:
             connection.execute("DELETE FROM jewelry_sources WHERE batch_id=? AND job_id=?", (job.batch_id, job_id))
+            connection.execute("DELETE FROM jewelry_source_ranges WHERE batch_id=? AND job_id=?", (job.batch_id, job_id))
         return changed
 
     def exclude(self, job_id: str, reason: str) -> JewelryJob:
