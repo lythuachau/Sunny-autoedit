@@ -12,6 +12,7 @@ from .animations import (
     validate_text_animations,
 )
 from .caption_timing import POLICY as CAPTION_POLICY
+from .caption_timing import SUPPORTED_POLICIES as CAPTION_POLICIES
 from .caption_timing import layout_captions
 from .media import file_hash
 from .stickers import add_stickers, inspect_stickers, validate_stickers
@@ -52,10 +53,15 @@ def clipped_range(
 
 
 def caption_rows(
-    audio, settings, canonical_script: str = "", *, timing_source="recognized_words"
+    audio,
+    settings,
+    canonical_script: str = "",
+    *,
+    timing_source="recognized_words",
+    policy=CAPTION_POLICY,
 ) -> list[dict]:
     return layout_captions(
-        audio, settings, canonical_script, timing_source=timing_source
+        audio, settings, canonical_script, timing_source=timing_source, policy=policy
     ).rows
 
 
@@ -371,8 +377,9 @@ def inspect_presentation(
                     presentation.captions,
                     plan.caption_script,
                     timing_source=plan.caption_timing_source,
+                    policy=caption_policy,
                 )
-                if caption_policy == CAPTION_POLICY
+                if caption_policy in CAPTION_POLICIES
                 else legacy_caption_rows(
                     plan.audio, presentation.captions, plan.caption_script
                 )

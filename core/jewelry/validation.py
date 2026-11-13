@@ -9,11 +9,9 @@ from pathlib import Path
 from draft_ai_agent.draft_store import DraftStore
 
 from .caption_timing import (
-    POLICY as CAPTION_POLICY,
-)
-from .caption_timing import (
     REPORT_NAME as CAPTION_REPORT_NAME,
 )
+from .caption_timing import SUPPORTED_POLICIES as CAPTION_POLICIES
 from .caption_timing import (
     inspect_review_report,
     layout_captions,
@@ -502,7 +500,7 @@ def inspect_native_project(
     caption_timing = {}
     caption_issues = []
     if (
-        caption_policy == CAPTION_POLICY
+        caption_policy in CAPTION_POLICIES
         and presentation
         and presentation.captions.enabled
     ):
@@ -511,6 +509,7 @@ def inspect_native_project(
             presentation.captions,
             plan.caption_script,
             timing_source=plan.caption_timing_source,
+            policy=caption_policy,
         ).report()
         report_path = project_path / CAPTION_REPORT_NAME
         try:
@@ -536,7 +535,7 @@ def inspect_native_project(
             }
         except (OSError, ValueError, KeyError, TypeError):
             caption_issues.append("Thiếu hoặc lỗi báo cáo phụ đề cần sửa tay")
-    elif caption_policy not in {"legacy", CAPTION_POLICY}:
+    elif caption_policy != "legacy" and caption_policy not in CAPTION_POLICIES:
         caption_issues.append("Chưa hỗ trợ phiên bản căn phụ đề của draft")
     presentation_issues = (
         inspect_presentation(

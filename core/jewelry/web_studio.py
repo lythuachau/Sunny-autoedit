@@ -1604,6 +1604,8 @@ class StudioWebServer:
                         for warning in subtitles.get("warnings", []):
                             _log("  ⚠️ " + warning)
                         timing = subtitles.get("timing", {})
+                        if timing.get("policy") == "phrase_aware_v2":
+                            _log(f"  Chia phụ đề theo câu/cụm nghĩa: {timing.get('caption_count', 0)} đoạn; giữ chữ kịch bản và mốc nhận dạng, không chia đều thời gian.")
                         if timing.get("manual_count"):
                             _log(f"  ⚠️ Phụ đề có {timing['manual_count']} cụm cần sửa tay; vẫn tiếp tục dựng và đánh dấu trên timeline, không đổi audio/mốc từ gốc.")
                     if planned_job.verification.get("audio_fallback"):

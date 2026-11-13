@@ -4,9 +4,11 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from uuid import uuid4
 
+from .caption_phrases import has_internal_sentence_end, pack_phrase_components
 from .subtitles import correct_subtitles, spoken_script
 
-POLICY = "overlap_safe_v1"
+POLICY = "phrase_aware_v2"
+SUPPORTED_POLICIES = frozenset({"overlap_safe_v1", POLICY})
 REPORT_NAME = "sunny_caption_review.json"
 
 
@@ -15,10 +17,11 @@ class CaptionLayout:
     rows: list[dict] = field(default_factory=list)
     review_items: list[dict] = field(default_factory=list)
     merged_overlap_count: int = 0
+    policy: str = POLICY
 
     def report(self) -> dict:
         return {
-            "policy": POLICY,
+            "policy": self.policy,
             "caption_count": len(self.rows),
             "manual_count": len(self.review_items),
             "merged_overlap_count": self.merged_overlap_count,
@@ -30,9 +33,16 @@ class CaptionLayout:
 
 
 def layout_captions(
-    audio, settings, canonical_script: str = "", *, timing_source="recognized_words"
+    audio,
+    settings,
+    canonical_script: str = "",
+    *,
+    timing_source="recognized_words",
+    policy=POLICY,
 ) -> CaptionLayout:
-    result = CaptionLayout()
+    if policy not in SUPPORTED_POLICIES:
+        raise ValueError("Phiên bản chia phụ đề chưa được hỗ trợ")
+    result = CaptionLayout(policy=policy)
     correction = (
         correct_subtitles(audio, canonical_script) if canonical_script.strip() else None
     )
@@ -80,6 +90,10 @@ def layout_captions(
             start = min(item.start_us for item in group)
             end = max(item.end_us for item in group)
             reasons = []
+            if policy == POLICY and has_internal_sentence_end(text):
+                reasons.append(
+                    "Một nhóm mốc nhận dạng chứa cả cuối câu và đầu ý sau; cần kiểm tra/chia tay."
+                )
             if any(right.start_us < left.start_us for left, right in pairwise(group)):
                 reasons.append("Mốc từ đi lùi; đã giữ cụm chung để không chồng phụ đề.")
             if (
@@ -106,22 +120,11 @@ def layout_captions(
             result.merged_overlap_count += len(group) - 1
             start_index = index + 1
 
-    packed = []
-    for component in components:
-        previous = packed[-1] if packed else None
-        combined = f"{previous['text']} {component['text']}" if previous else ""
-        if (
-            previous
-            and not previous["reasons"]
-            and not component["reasons"]
-            and len(combined.split()) <= settings.max_words
-            and len(combined) <= settings.max_characters
-            and component["end_us"] - previous["start_us"] <= 8_000_000
-        ):
-            previous["text"] = combined
-            previous["end_us"] = component["end_us"]
-        else:
-            packed.append(component)
+    packed = (
+        pack_phrase_components(components, settings, canonical_script)
+        if policy == POLICY
+        else _pack_overlap_components(components, settings)
+    )
     for index, row in enumerate(packed):
         duration = row["end_us"] - row["start_us"]
         result.rows.append(
@@ -142,6 +145,26 @@ def layout_captions(
                 )
             )
     return result
+
+
+def _pack_overlap_components(components, settings):
+    packed = []
+    for component in components:
+        previous = packed[-1] if packed else None
+        combined = f"{previous['text']} {component['text']}" if previous else ""
+        if (
+            previous
+            and not previous["reasons"]
+            and not component["reasons"]
+            and len(combined.split()) <= settings.max_words
+            and len(combined) <= settings.max_characters
+            and component["end_us"] - previous["start_us"] <= 8_000_000
+        ):
+            previous["text"] = combined
+            previous["end_us"] = component["end_us"]
+        else:
+            packed.append(component)
+    return packed
 
 
 def _review_item(index, text, start, duration, reasons) -> dict:
