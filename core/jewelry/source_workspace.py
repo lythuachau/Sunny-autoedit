@@ -14,6 +14,7 @@ from .product_scope import ProductIntent, legacy_inventory
 from .project import ProjectT
 from .source_catalog import CatalogConflict, SourceCatalog, label_metadata, now
 from .source_models import ImportCommand
+from .source_previews import SourcePreviews, stream_preview
 
 VIDEO_TYPES = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
 
@@ -26,6 +27,7 @@ class SourceWorkspace:
         self.lock = threading.RLock()
         self.running: set[str] = set()
         self.thumbnail_slots = threading.BoundedSemaphore(2)
+        self.previews = SourcePreviews.shared(studio.store_root)
 
     def project(self, root=""):
         project = ProjectT(root or self.studio.default_project_root)
@@ -519,6 +521,36 @@ class SourceWorkspace:
                     result = {"ok": True, **self.state(project)}
                 elif not post and action == "import":
                     result = self.import_state(project, raw.get("import_id", ""))
+                elif action in {"preview", "preview-media"}:
+                    catalog = SourceCatalog(project, self.studio.store_root)
+                    asset = catalog.assets().get(raw.get("source_hash"))
+                    if not asset:
+                        raise ValueError("Video không thuộc kho.")
+                    if action == "preview-media":
+                        if post:
+                            raise ValueError("Phát preview cần yêu cầu đọc.")
+                        stream_preview(
+                            handler,
+                            self.previews.media_path(
+                                project, asset, raw.get("key", "")
+                            ),
+                        )
+                        return True
+                    result = {
+                        "ok": True,
+                        **self.previews.request(project, asset, enqueue=post),
+                    }
+                    if result["status"] == "ready":
+                        result["preview_url"] = (
+                            "/api/editor/sources/preview-media?"
+                            + urlencode(
+                                {
+                                    "project_root": str(project.root),
+                                    "source_hash": asset["sha256"],
+                                    "key": result["key"],
+                                }
+                            )
+                        )
                 elif not post and action == "thumbnail":
                     catalog = SourceCatalog(project, self.studio.store_root)
                     item = catalog.assets().get(raw.get("source_hash"))
