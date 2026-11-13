@@ -350,11 +350,22 @@
 (() => {
   'use strict';
   let active=null;
+  const players=new Map();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const cardFor=element=>element instanceof Element?element.closest('.sw-card[data-library="true"]'):null;
+  function dispose(video){video.pause();video.onloadeddata=null;video.onerror=null;video.removeAttribute('src');video.load();video.remove();}
+  function release(token){
+    const video=token.video;if(!video)return;video.pause();video.onloadeddata=null;video.onerror=null;video.remove();
+    if(token.result && !token.failed && video.readyState>=2){
+      const old=players.get(token.sourceKey);if(old && old.video!==video)dispose(old.video);
+      players.delete(token.sourceKey);players.set(token.sourceKey,{video,key:token.result.key});
+      while(players.size>3){const key=players.keys().next().value;dispose(players.get(key).video);players.delete(key);}
+    }else dispose(video);
+    token.video=null;
+  }
   function stop(){
     const token=active;if(!token)return;active=null;clearTimeout(token.timer);token.controller.abort();token.observer?.disconnect();
-    if(token.video){token.video.pause();token.video.removeAttribute('src');token.video.load();token.video.remove();}
+    release(token);
     token.card.classList.remove('sw-previewing');token.note.hidden=true;token.button.textContent='Xem nhanh';token.button.setAttribute('aria-pressed','false');token.button.removeAttribute('aria-busy');
   }
   function message(token,text){if(active!==token)return;token.note.textContent=text;token.note.hidden=false;token.button.title=text;}
@@ -373,19 +384,24 @@
       }
       if(active!==token || !token.card.isConnected)return;
       if(result.status!=='ready' || !result.preview_url)throw new Error('Xem nhanh đang chờ; anh vẫn xem được video gốc.');
-      const video=document.createElement('video');token.video=video;video.className='sw-quick-video';video.muted=true;video.defaultMuted=true;video.loop=true;video.playsInline=true;video.preload='none';video.setAttribute('aria-hidden','true');video.tabIndex=-1;
-      video.addEventListener('loadeddata',()=>{if(active===token){token.card.classList.add('sw-previewing');token.button.removeAttribute('aria-busy');message(token,result.label);}});
-      video.addEventListener('error',()=>{if(active===token){token.card.classList.remove('sw-previewing');token.button.removeAttribute('aria-busy');message(token,'Xem nhanh lỗi · bấm ▶ để xem gốc');}});
-      video.src=result.preview_url;token.card.querySelector('.sw-thumb').prepend(video);await video.play();
+      const saved=players.get(token.sourceKey);players.delete(token.sourceKey);
+      if(saved && saved.key!==result.key)dispose(saved.video);
+      const video=saved?.key===result.key?saved.video:document.createElement('video');token.video=video;token.result=result;video.className='sw-quick-video';video.muted=true;video.defaultMuted=true;video.loop=true;video.playsInline=true;video.preload='none';video.setAttribute('aria-hidden','true');video.tabIndex=-1;
+      const ready=()=>{if(active===token){token.card.classList.add('sw-previewing');token.button.removeAttribute('aria-busy');message(token,result.label);}};
+      video.onloadeddata=ready;
+      video.onerror=()=>{if(active===token){token.failed=true;token.card.classList.remove('sw-previewing');token.button.removeAttribute('aria-busy');message(token,'Xem nhanh lỗi · bấm ▶ để xem gốc');}};
+      if(!saved || saved.key!==result.key)video.src=result.preview_url;
+      token.card.querySelector('.sw-thumb').prepend(video);if(video.readyState>=2)ready();await video.play();
     }catch(error){if(active!==token || error.name==='AbortError')return;token.button.removeAttribute('aria-busy');message(token,'Chưa có xem nhanh · bấm ▶ để xem gốc');}
   }
   function start(card,explicit=false){
     if(!card || document.hidden || reduced.matches&&!explicit)return;
     if(active?.card===card)return;stop();const context=window.SunnySources?.previewContext();if(!context?.project_root)return;
-    const token={card,context,explicit,sticky:explicit&&matchMedia('(hover:none)').matches,button:card.querySelector('.sw-quick-trigger'),note:card.querySelector('.sw-quick-state'),controller:new AbortController()};if(!token.button || !token.note)return;
+    const sourceKey=JSON.stringify([context.project_root,card.dataset.sha]);
+    const token={card,context,sourceKey,explicit,sticky:explicit&&matchMedia('(hover:none)').matches,button:card.querySelector('.sw-quick-trigger'),note:card.querySelector('.sw-quick-state'),controller:new AbortController()};if(!token.button || !token.note)return;
     active=token;token.button.setAttribute('aria-pressed','true');token.button.setAttribute('aria-busy','true');token.button.textContent='Dừng xem';
     token.observer=new IntersectionObserver(entries=>{if(active===token&&entries.some(e=>!e.isIntersecting))stop();},{threshold:0.01});token.observer.observe(card.querySelector('.sw-thumb'));
-    token.timer=setTimeout(()=>load(token),explicit?0:300);
+    token.timer=setTimeout(()=>load(token),explicit||players.has(sourceKey)?0:180);
   }
   document.addEventListener('pointerover',event=>{if(event.pointerType==='touch')return;const card=cardFor(event.target);if(card && !card.contains(event.relatedTarget))start(card);});
   document.addEventListener('pointerout',event=>{const card=cardFor(event.target);if(active?.card===card && !card.contains(event.relatedTarget) && !active.sticky)stop();});
@@ -394,5 +410,6 @@
     if(button || active&&!active.card.contains(event.target))stop();
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});document.addEventListener('keydown',event=>{if(event.key==='Escape')stop();});
+  window.addEventListener('pagehide',()=>{stop();players.forEach(entry=>dispose(entry.video));players.clear();});
   reduced.addEventListener('change',()=>{if(reduced.matches)stop();});window.SunnyQuickPreview={stop};
 })();

@@ -231,6 +231,8 @@ class SourcePreviews:
                     )
                     self.worker.start()
                 job = self.jobs[key]
+            if enqueue and job and job["status"] in {"queued", "waiting"}:
+                self.jobs.move_to_end(key, last=False)
             state = (job or {}).get("status", "idle")
             messages = {
                 "queued": "Đang xếp hàng xem nhanh…",
@@ -242,7 +244,11 @@ class SourcePreviews:
             return {
                 "status": state,
                 "message": messages.get(state, "Đang chuẩn bị xem nhanh…"),
-                "retry_after_ms": 1200,
+                "retry_after_ms": {
+                    "queued": 600,
+                    "encoding": 400,
+                    "waiting": 2000,
+                }.get(state, 1200),
             }
 
     def building(self) -> bool:
@@ -313,10 +319,13 @@ class SourcePreviews:
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_name(target.stem + "." + uuid4().hex + ".tmp.mp4")
         command = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
+        decoder_threads = (
+            min(2, os.cpu_count() or 1) if len(recipe["parts"]) == 1 else 1
+        )
         for start, duration in recipe["parts"]:
             command += [
                 "-threads",
-                "1",
+                str(decoder_threads),
                 "-ss",
                 f"{start:.6f}",
                 "-t",
