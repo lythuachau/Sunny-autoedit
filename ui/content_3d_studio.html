@@ -6,6 +6,8 @@
   <title>Sunny Gems · Content Studio</title>
   <meta name="description" content="Soạn kịch bản, quản lý hồ sơ và nhập nội dung hàng loạt cho Sunny Gems.">
   <link rel="icon" href="/sunny_gems_logo.png">
+  <link rel="stylesheet" href="/ui/studio_brand_shine.css">
+  <script src="/ui/studio_brand_shine.js" defer></script>
 
   <style>
 /* Embedded Roboto Flex and Roboto Serif: official Google Fonts WOFF2 subsets.
@@ -229,11 +231,6 @@ summary { cursor: var(--studio-pointer, pointer); }
 .brand { display: flex; align-items: center; gap: 12px; color: #f4ead5; text-decoration: none; }
 .brand img { object-fit: contain; flex-shrink: 0; width: 44px; height: 44px; }
 .wordmark { display: block; font: 27px/1.1 Georgia,"Times New Roman",serif; letter-spacing: -.6px; white-space: nowrap; }
-.shiny-text { --shiny-base: #f4ead5; --shiny-highlight: #ffffff; display: inline-block; color: var(--shiny-base); }
-.brand-name.shiny-text { --shiny-base: #b2c3da; --shiny-highlight: #ffffff; }
-@supports ((background-clip:text) or (-webkit-background-clip:text)) {
-  body[data-ui-motion=full] .shiny-text { background: linear-gradient(120deg,var(--shiny-base) 38%,#f3d299 46%,var(--shiny-highlight) 49%,var(--shiny-highlight) 53%,#f3d299 56%,var(--shiny-base) 62%) var(--brand-shine-position,75%) 0 / 300% 100% no-repeat; background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 5px #ffe0a65c); }
-}
 .workspace-switch { display: flex; gap: 4px; align-items: center; padding: 5px; border: 1px solid #a5bdd226; background: #07132373; border-radius: 100px; box-shadow: inset 0 2px 4px #0003; }
 .workspace-current,.switch-editor { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 16px; border-radius: 100px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .workspace-current { color: #f5e4bf; background: linear-gradient(135deg,#bba47735,#d0bb8a12); border: 1px solid #e7ca9640; box-shadow: 0 2px 5px #0003; }
@@ -677,7 +674,7 @@ body[data-ui-motion=still] :where(.btn,.tab,.icon-button,.motion-toggle,.shortcu
   <a href="#mainContent" class="skip-link">Đến nội dung chính</a>
   <div class="shell app">
     <header class="topbar app-header">
-      <a class="brand" href="#mainContent" aria-label="Sunny Gems Content Studio"><img src="/sunny_gems_logo.png" alt="" width="44" height="44"><span class="wordmark"><span class="brand-name shiny-text">Sunny Gems</span></span></a>
+      <a class="brand" href="#mainContent" aria-label="Sunny Gems Content Studio"><img src="/sunny_gems_logo.png" alt="" width="44" height="44"><span class="wordmark"><span class="brand-name shiny-text studio-brand-shine">Sunny Gems</span></span></a>
       <div class="workspace-switch" aria-label="Không gian làm việc"><span class="workspace-current"><span class="tiny-dot"></span>Content Studio</span><a class="switch-editor" href="/editor" target="_blank" rel="noopener">Editor <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
       <div class="topbar-actions">
         <button type="button" class="motion-toggle" id="toggleBackgroundMotion" aria-label="Hiệu ứng chuyển động" aria-describedby="backgroundInteractionHint" aria-pressed="false" title="Đang dùng nền navy tĩnh" disabled hidden><svg class="icon" aria-hidden="true"><use id="backgroundMotionIcon" href="#i-play"/></svg></button>
@@ -1569,47 +1566,6 @@ function studioMotionEnabled() {
   return document.body.dataset.uiMotion === 'full' && !document.hidden;
 }
 
-function mountBrandShine() {
-  const brand = document.querySelector('.brand-name.shiny-text');
-  if (!brand) return;
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const forcedColors = matchMedia('(forced-colors: active)');
-  const halfCycleMs = 5200;
-  const maxFrameMs = 40;
-  let phase = 0;
-  let frame = 0;
-  let previousTime = null;
-  const enabled = () => studioMotionEnabled() && !reducedMotion.matches && !forcedColors.matches;
-  const stop = () => {
-    if (frame) cancelAnimationFrame(frame);
-    frame = 0;
-    previousTime = null;
-  };
-  const paint = now => {
-    frame = 0;
-    if (!enabled()) { stop(); return; }
-    if (previousTime !== null) {
-      const elapsed = Math.min(maxFrameMs, Math.max(0, now - previousTime));
-      phase = (phase + elapsed * Math.PI / halfCycleMs) % (2 * Math.PI);
-    }
-    previousTime = now;
-    brand.style.setProperty('--brand-shine-position', (50 + 25 * Math.cos(phase)).toFixed(4) + '%');
-    frame = requestAnimationFrame(paint);
-  };
-  const synchronize = () => {
-    if (!enabled()) { stop(); return; }
-    if (!frame) frame = requestAnimationFrame(paint);
-  };
-  new MutationObserver(synchronize).observe(document.body, { attributes: true, attributeFilter: ['data-ui-motion'] });
-  document.addEventListener('visibilitychange', synchronize);
-  reducedMotion.addEventListener('change', synchronize);
-  forcedColors.addEventListener('change', synchronize);
-  window.addEventListener('pagehide', stop);
-  window.addEventListener('pageshow', synchronize);
-  synchronize();
-}
-
-mountBrandShine();
 
 function mountGooeyNavigation() {
   const tabbar = document.querySelector('.tabbar');

@@ -1,0 +1,35 @@
+.studio-brand-shine {
+  --shiny-base: #b2c3da;
+  --shiny-highlight: #ffffff;
+  display: inline-block;
+  color: var(--shiny-base);
+}
+
+@supports ((background-clip:text) or (-webkit-background-clip:text)) {
+  body:not([data-ui-motion="still"]) .studio-brand-shine {
+    background: linear-gradient(120deg,var(--shiny-base) 38%,#f3d299 46%,var(--shiny-highlight) 49%,var(--shiny-highlight) 53%,#f3d299 56%,var(--shiny-base) 62%) var(--brand-shine-position,75%) 0 / 300% 100% no-repeat;
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 5px #ffe0a65c);
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  body:not([data-ui-motion="still"]) .studio-brand-shine,
+  body .studio-brand-shine {
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    filter: none;
+  }
+}
+
+@media (forced-colors:active) {
+  body:not([data-ui-motion="still"]) .studio-brand-shine,
+  body .studio-brand-shine {
+    background: none;
+    -webkit-text-fill-color: CanvasText;
+    color: CanvasText;
+    filter: none;
+  }
+}
