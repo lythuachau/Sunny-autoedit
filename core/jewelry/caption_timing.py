@@ -4,11 +4,12 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from uuid import uuid4
 
+from .caption_display import format_caption, title_case_products
 from .caption_phrases import has_internal_sentence_end, pack_phrase_components
 from .subtitles import correct_subtitles, spoken_script
 
-POLICY = "phrase_aware_v2"
-SUPPORTED_POLICIES = frozenset({"overlap_safe_v1", POLICY})
+POLICY = "display_aware_v3"
+SUPPORTED_POLICIES = frozenset({"overlap_safe_v1", "phrase_aware_v2", POLICY})
 REPORT_NAME = "sunny_caption_review.json"
 
 
@@ -39,6 +40,8 @@ def layout_captions(
     *,
     timing_source="recognized_words",
     policy=POLICY,
+    products: list[str] | None = None,
+    title_case=True,
 ) -> CaptionLayout:
     if policy not in SUPPORTED_POLICIES:
         raise ValueError("Phiên bản chia phụ đề chưa được hỗ trợ")
@@ -59,6 +62,10 @@ def layout_captions(
     if not words:
         text = spoken_script(canonical_script)
         if text:
+            if policy == POLICY:
+                text = format_caption(
+                    text, settings, products, title_case=title_case
+                ).text
             result.rows.append(
                 {"text": text, "start_us": 0, "duration_us": audio.duration_us}
             )
@@ -90,7 +97,7 @@ def layout_captions(
             start = min(item.start_us for item in group)
             end = max(item.end_us for item in group)
             reasons = []
-            if policy == POLICY and has_internal_sentence_end(text):
+            if policy != "overlap_safe_v1" and has_internal_sentence_end(text):
                 reasons.append(
                     "Một nhóm mốc nhận dạng chứa cả cuối câu và đầu ý sau; cần kiểm tra/chia tay."
                 )
@@ -122,10 +129,20 @@ def layout_captions(
 
     packed = (
         pack_phrase_components(components, settings, canonical_script)
-        if policy == POLICY
+        if policy != "overlap_safe_v1"
         else _pack_overlap_components(components, settings)
     )
+    if policy == POLICY and title_case:
+        texts = title_case_products(
+            "\n".join(" ".join(row["text"].split()) for row in packed), products
+        ).split("\n")
+        for row, text in zip(packed, texts, strict=True):
+            row["text"] = text
     for index, row in enumerate(packed):
+        if policy == POLICY:
+            display = format_caption(row["text"], settings, products, title_case=False)
+            row["text"] = display.text
+            row["reasons"] += display.warnings
         duration = row["end_us"] - row["start_us"]
         result.rows.append(
             {

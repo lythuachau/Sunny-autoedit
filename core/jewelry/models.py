@@ -260,6 +260,9 @@ class JewelryPlan(Model):
     repo_root: str = Field(min_length=1)
     audio: AudioEditPlan
     caption_script: str = ""
+    caption_products: list[str] | None = Field(
+        default=None, max_length=500, exclude_if=lambda v: v is None
+    )
     caption_timing_source: Literal[
         "recognized_words", "estimated_script", "unknown"
     ] = "unknown"

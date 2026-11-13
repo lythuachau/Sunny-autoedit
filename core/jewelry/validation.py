@@ -510,6 +510,8 @@ def inspect_native_project(
             plan.caption_script,
             timing_source=plan.caption_timing_source,
             policy=caption_policy,
+            products=plan.caption_products,
+            title_case=presentation.product_title_case is not False,
         ).report()
         report_path = project_path / CAPTION_REPORT_NAME
         try:

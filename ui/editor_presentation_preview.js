@@ -7,12 +7,46 @@
   const shell = panel.closest('.settings-shell-3d');
   const state = {selected: 'title', background: 'dark', sample: {title: null, captions: 'Mỗi viên đá là một câu chuyện. Sunny Gems gửi trao vẻ đẹp dịu dàng.'}, captionIndex: 0, images: new Map(), fonts: new Map(), bounds: [], logoUrl: '', logoHash: '', frame: 0, drag: null, draft: null, initial: {}, localImage: null, localRequest: 0, lastTitle: ''};
   const presentation = () => STG.draft?.automation?.presentation;
+  const layoutState = {key:'', value:null, pending:'', timer:0, request:null, error:''};
   const active = () => !panel.hidden && !document.hidden && $('settingsModalOverlay').classList.contains('open');
   const target = () => state.selected === 'logo' ? presentation()?.logo : presentation()?.[state.selected]?.appearance;
   const setText = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
 
   function refresh() {
     if (active() && !state.frame) state.frame = requestAnimationFrame(() => { state.frame = 0; draw(); });
+  }
+
+  function textLayout(pr) {
+    const products = [...new Set((currentLiveState?.taxonomy?.products || []).flatMap(row => [row.name, ...(row.aliases || [])]).filter(name => typeof name === 'string' && name.trim()))];
+    const input = {text:state.sample.captions, title:state.sample.title ?? (pr.title.text || 'Sunny Gems\nVẻ đẹp từ thiên nhiên'), products,
+      settings:{max_words:pr.captions.max_words, max_characters:pr.captions.max_characters, first_line_words:pr.captions.first_line_words ?? 4}, title_case:pr.product_title_case !== false};
+    const key = JSON.stringify(input);
+    if (layoutState.pending && layoutState.pending !== key) {
+      clearTimeout(layoutState.timer); layoutState.request?.abort(); layoutState.pending = '';
+    }
+    if (layoutState.key !== key && layoutState.pending !== key) {
+      clearTimeout(layoutState.timer); layoutState.request?.abort();
+      layoutState.pending = key; layoutState.error = '';
+      layoutState.timer = setTimeout(async () => {
+        const request = new AbortController(); layoutState.request = request;
+        let timedOut = false;
+        const timeout = setTimeout(() => { timedOut = true; request.abort(); }, 8000);
+        try {
+          const response = await fetch('/api/editor/presentation/text-layout', {method:'POST', headers:{'Content-Type':'application/json'}, body:key, signal:request.signal});
+          const data = await response.json();
+          if (!response.ok || !data.ok) throw new Error(data.error || 'Lỗi bố cục');
+          if (layoutState.pending !== key || request.signal.aborted) return;
+          layoutState.value = data; layoutState.key = key; layoutState.pending = ''; refresh();
+        } catch (error) {
+          if ((!timedOut && request.signal.aborted) || layoutState.pending !== key) return;
+          layoutState.key = key; layoutState.value = null; layoutState.pending = '';
+          layoutState.error = 'Chưa lấy được bố cục dùng chung với draft; đang hiển thị chữ mẫu chưa chia dòng. Đóng/mở khung để thử lại.'; refresh();
+        } finally {
+          clearTimeout(timeout);
+        }
+      }, 150);
+    }
+    return layoutState.key === key && layoutState.value ? layoutState.value : {title:input.title, rows:[input.text], warnings:[]};
   }
 
   function readImage(url) {
@@ -78,11 +112,12 @@
     if (!active() || !presentation()) return;
     const pr = presentation(), selected = pr[state.selected], position = target();
     if (state.lastTitle !== pr.title.text) { state.lastTitle = pr.title.text; state.sample.title = null; }
-    const captions = M.captionSample(state.sample.captions, pr.captions);
+    const sharedLayout = textLayout(pr), captions = sharedLayout.rows;
     state.captionIndex = Math.min(state.captionIndex, captions.length - 1);
-    const text = {title: state.sample.title ?? (pr.title.text || 'Sunny Gems\nVẻ đẹp từ thiên nhiên'), captions: captions[state.captionIndex]};
-    if (document.activeElement !== $('stgPreviewSample')) $('stgPreviewSample').value = text[state.selected] === undefined ? '' : state.selected === 'captions' ? state.sample.captions : text.title;
+    const text = {title: sharedLayout.title, captions: captions[state.captionIndex]};
+    if (document.activeElement !== $('stgPreviewSample')) $('stgPreviewSample').value = state.selected === 'logo' ? '' : state.selected === 'captions' ? state.sample.captions : state.sample.title ?? (pr.title.text || 'Sunny Gems\nVẻ đẹp từ thiên nhiên');
     $('stgPreviewSample').disabled = state.selected === 'logo';
+    $('stgPreviewSample').maxLength = state.selected === 'title' ? 500 : 2000;
     $('stgPreviewCaptionControls').hidden = state.selected !== 'captions';
     setText('stgPreviewCaptionIndex', `${state.captionIndex + 1}/${captions.length}`);
     $('stgPreviewPrevious').disabled = state.captionIndex === 0;
@@ -102,10 +137,15 @@
       families: {title: titleFont.family, captions: captionFont.family}, background: state.background, image: state.background === 'local' ? state.localImage : background?.image, logo: logo?.image});
     state.bounds = result.bounds;
     const warnings = [...result.warnings];
+    warnings.push(...sharedLayout.warnings);
+    if (layoutState.pending) warnings.push('Đang cập nhật bố cục chữ từ bộ chia phụ đề của draft…');
+    if (layoutState.error) warnings.push(layoutState.error);
+    if (position?.shadow) warnings.push('Bóng chữ dùng cùng 4 tham số; độ nhòe trên web là mô phỏng, cần kiểm tra hình cuối trong CapCut.');
     if (state.selected === 'logo' && !logo?.image) warnings.push(logo?.status === 'loading' ? 'Đang nạp ảnh logo…' : 'Chưa có ảnh logo xem trước. Chọn ảnh và xác minh trong cấu hình.');
     if (state.selected !== 'logo' && !/^#[a-f\d]{6}$/i.test(position.color || '')) warnings.push('Mã màu chưa đủ 6 ký tự HEX; preview tạm dùng trắng.');
     if (STG.presSubTab === 'stickers') warnings.push('Sticker được hiển thị bằng tài nguyên native trong CapCut; khung này xem bố cục chữ và logo.');
     if (position?.animations?.enabled) warnings.push('Hoạt ảnh đã chọn sẽ áp dụng khi dựng; preview hiện là bố cục tĩnh.');
+    if (state.selected === 'captions') warnings.push('Xuống dòng và tên sản phẩm dùng chung bộ xử lý với draft. Thời gian mẫu là minh họa; nhóm phụ đề thật còn phụ thuộc mốc audio.');
     setText('stgPreviewLayerStatus', selected?.enabled ? 'Lớp đang bật · chỉnh trên bản cấu hình chưa lưu' : 'Đang xem thử lớp TẮT · bật lớp trong cấu hình để đưa vào bản dựng');
     setText('stgPreviewFontStatus', state.selected === 'logo' ? 'Logo giữ tỷ lệ ảnh gốc; kích thước và vị trí theo bản nháp.' : (state.selected === 'title' ? titleFont.status : captionFont.status));
     setText('stgPreviewWarnings', warnings.join(' '));
@@ -141,6 +181,8 @@
   }
 
   function pause() {
+    clearTimeout(layoutState.timer); layoutState.request?.abort(); layoutState.pending = '';
+    if (layoutState.error) { layoutState.key = ''; layoutState.error = ''; }
     if (state.frame) cancelAnimationFrame(state.frame);
     state.frame = 0;
     if (state.drag && canvas.hasPointerCapture(state.drag.id)) canvas.releasePointerCapture(state.drag.id);

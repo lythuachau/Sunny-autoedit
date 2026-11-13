@@ -2188,11 +2188,15 @@ class JewelryJobs:
             if plan.caption_script and plan.caption_script != job.script_text:
                 raise ValueError("Phụ đề cần dùng đúng kịch bản nguồn của hồ sơ")
             timing_source = job.verification.get("timing_source", "unknown")
+            from .caption_display import product_terms
+
+            library, _ = self._project_library(job)
             plan = JewelryPlan.model_validate(
                 plan.model_dump()
                 | {
                     "caption_script": job.script_text,
                     "caption_timing_source": timing_source,
+                    "caption_products": product_terms(library.project.skus()),
                 }
             )
             caption_report = correct_subtitles(plan.audio, job.script_text).report()
@@ -2214,6 +2218,7 @@ class JewelryJobs:
                 layout_captions(
                     plan.audio, presentation.captions, job.script_text,
                     timing_source=timing_source,
+                    products=plan.caption_products, title_case=presentation.product_title_case is not False,
                 ).report()
                 if caption_report["captions_enabled"] else {}
             )

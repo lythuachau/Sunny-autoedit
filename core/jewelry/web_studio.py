@@ -49,7 +49,7 @@ from .material_catalog import with_selected_items
 from .media import file_hash
 from .models import JewelryRequest
 from .presentation import font_options, validate_logo
-from .presentation_preview import PresentationPreview, cached_font
+from .presentation_preview import PresentationPreview, cached_font, preview_text_layout
 from .preset_imports import PresetImports, PresetRecognition, PresetSelection
 from .project import (
     DEFAULT_PROJECT_ROOT,
@@ -504,7 +504,7 @@ class StudioWebServer:
                     length = int(self.headers.get("Content-Length", "0"))
                     sku_scope = ""
                     editor_scope = ""
-                    protected_editor = path.startswith(("/api/editor/build/", "/api/editor/handoff/", "/api/editor/cleanup/", "/api/editor/review/")) or path in {"/api/editor/auto-build", "/api/editor/sync-pc-to-nas", "/api/editor/cleanup-old-builds", "/api/editor/open-drafts-dir", "/api/editor/check-capcut", "/api/editor/quick-create-sku"}
+                    protected_editor = path.startswith(("/api/editor/build/", "/api/editor/handoff/", "/api/editor/cleanup/", "/api/editor/review/")) or path in {"/api/editor/auto-build", "/api/editor/sync-pc-to-nas", "/api/editor/cleanup-old-builds", "/api/editor/open-drafts-dir", "/api/editor/check-capcut", "/api/editor/quick-create-sku", "/api/editor/presentation/text-layout"}
                     if protected_editor:
                         editor_scope = self._check_editor_origin(local_only=path in {"/api/editor/open-drafts-dir", "/api/editor/check-capcut", "/api/editor/sync-pc-to-nas", "/api/editor/handoff/server-preview"})
                         if path == "/api/editor/handoff/upload":
@@ -629,6 +629,8 @@ class StudioWebServer:
                         self._send_json(200, studio.run_daily_scan(data))
                     elif path == "/api/content/check-tiktok-draft":
                         self._send_json(200, studio.check_tiktok_draft(data))
+                    elif path == "/api/editor/presentation/text-layout":
+                        self._send_json(200, preview_text_layout(data))
                     elif path == "/api/editor/add-taxonomy":
                         self._send_json(200, studio.add_taxonomy(data))
                     elif path == "/api/editor/remove-taxonomy":
@@ -1604,8 +1606,10 @@ class StudioWebServer:
                         for warning in subtitles.get("warnings", []):
                             _log("  ⚠️ " + warning)
                         timing = subtitles.get("timing", {})
-                        if timing.get("policy") == "phrase_aware_v2":
+                        if timing.get("policy") in {"phrase_aware_v2", "display_aware_v3"}:
                             _log(f"  Chia phụ đề theo câu/cụm nghĩa: {timing.get('caption_count', 0)} đoạn; giữ chữ kịch bản và mốc nhận dạng, không chia đều thời gian.")
+                        if timing.get("policy") == "display_aware_v3":
+                            _log("  Bố cục chữ: xuống dòng theo cụm nghĩa và giới hạn dòng trên; tên sản phẩm theo danh mục đã chốt.")
                         if timing.get("manual_count"):
                             _log(f"  ⚠️ Phụ đề có {timing['manual_count']} cụm cần sửa tay; vẫn tiếp tục dựng và đánh dấu trên timeline, không đổi audio/mốc từ gốc.")
                     if planned_job.verification.get("audio_fallback"):

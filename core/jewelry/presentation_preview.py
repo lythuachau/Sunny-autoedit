@@ -7,11 +7,58 @@ import threading
 from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Annotated
 from uuid import uuid4
 
 from PIL import Image, ImageOps
+from pydantic import BaseModel, ConfigDict, Field
 
+from .caption_display import title_case_products
+from .caption_timing import layout_captions
 from .media import file_hash
+from .models import Word
+from .presentation_models import CaptionSettings
+from .subtitles import spoken_script
+
+
+class TextLayoutPreview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(max_length=2000)
+    title: str = Field(default="", max_length=500)
+    settings: CaptionSettings = Field(default_factory=CaptionSettings)
+    products: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
+        default_factory=list, max_length=500
+    )
+    title_case: bool = True
+
+
+def preview_text_layout(data: dict) -> dict:
+    request = TextLayoutPreview.model_validate(data)
+    words = [
+        Word(text=text, start_us=index * 300_000, end_us=(index + 1) * 300_000)
+        for index, text in enumerate(spoken_script(request.text).split())
+    ]
+    layout = layout_captions(
+        SimpleNamespace(mapped_words=words, duration_us=max(1, len(words) * 300_000)),
+        request.settings,
+        products=request.products,
+        title_case=request.title_case,
+    )
+    return {
+        "ok": True,
+        "rows": [row["text"] for row in layout.rows] or [""],
+        "title": title_case_products(request.title, request.products)
+        if request.title_case
+        else request.title,
+        "warnings": list(
+            dict.fromkeys(
+                reason for item in layout.review_items for reason in item["reasons"]
+            )
+        ),
+        "timing_mode": "illustrative",
+    }
 
 
 class PresentationPreview:

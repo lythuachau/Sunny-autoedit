@@ -5355,6 +5355,24 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   }
 
   // ---------------- TAB 6: CHỮ & THƯƠNG HIỆU (TITLE, CAPTIONS, LOGO, STICKERS) ----------------
+  function setStgShadowValue(kind, key, input) {
+    if (!['title', 'captions'].includes(kind)) return;
+    const limits = {opacity_percent:[0,100], blur:[0,100], distance:[0,100], angle:[-180,180]};
+    if (!limits[key] || input.value === '' || !input.validity.valid) return;
+    const app = ensurePresentation()[kind].appearance;
+    app.shadow_settings ||= {opacity_percent:100, blur:15, distance:5, angle:-45};
+    app.shadow_settings[key] = Math.min(limits[key][1], Math.max(limits[key][0], Number(input.value)));
+    for (const control of document.querySelectorAll(`[data-shadow-control="${kind}:${key}"]`)) {
+      if (control !== input) control.value = app.shadow_settings[key];
+    }
+    markSettingsDirty();
+  }
+
+  function resetStgShadow(kind) {
+    ensurePresentation()[kind].appearance.shadow_settings = {opacity_percent:100, blur:15, distance:5, angle:-45};
+    markSettingsDirty(); renderStgPresentation();
+  }
+
   function renderTextAppearanceControls(kind, app) {
     const allFonts = (STG.serverData && STG.serverData.fonts) || [];
     const qFont = (STG.fontSearch[kind] || '').trim().toLowerCase();
@@ -5365,6 +5383,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     }
     const anims = (STG.serverData && STG.serverData.animations) || { text_in: [], text_out: [], text_loop: [] };
     const pathExpr = `ensurePresentation().${kind}.appearance`;
+    const shadow = app.shadow_settings || {opacity_percent:100, blur:15, distance:5, angle:-45};
 
     return `
       <div class="subcard-3d" style="margin-top:10px;">
@@ -5392,7 +5411,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
               <input class="input-3d mono" data-preview-color="color" value="${escHtml(app.color)}" oninput="${pathExpr}.color=this.value.trim(); markSettingsDirty();">
             </div>
             <label style="display:flex; align-items:center; gap:6px; margin-top:6px; font-size:12px; font-weight:700; cursor:pointer;">
-              <input type="checkbox" ${app.shadow ? 'checked' : ''} onchange="${pathExpr}.shadow=this.checked; markSettingsDirty();"> Đổ bóng chữ (Shadow)
+              <input type="checkbox" ${app.shadow ? 'checked' : ''} onchange="${pathExpr}.shadow=this.checked; markSettingsDirty(); renderStgPresentation();"> Đổ bóng chữ (Shadow)
             </label>
           </div>
           <div>
@@ -5406,6 +5425,21 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
           </div>
         </div>
 
+        <fieldset style="margin:10px 0 14px; padding:12px; border:1px solid var(--border-3d); border-radius:10px;" ${app.shadow ? '' : 'disabled'}>
+          <legend style="padding:0 6px; font-size:12px; font-weight:800;">Bóng chữ · ${kind === 'title' ? 'Tiêu đề' : 'Phụ đề'}</legend>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px;">
+            ${[['opacity_percent','Độ mờ / Opacity (%)',0,100],['blur','Độ nhòe / Blur',0,100],['distance','Khoảng cách',0,100],['angle','Góc (°)',-180,180]].map(([key,label,min,max]) => `
+              <div>
+                <label class="field-label" for="stgShadow_${kind}_${key}">${label}</label>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <input type="range" min="${min}" max="${max}" step="1" value="${shadow[key]}" aria-label="${label}" data-shadow-control="${kind}:${key}" style="width:100%; min-width:60px;" oninput="setStgShadowValue('${kind}','${key}',this)">
+                  <input id="stgShadow_${kind}_${key}" type="number" min="${min}" max="${max}" step="1" value="${shadow[key]}" class="input-3d mono" data-shadow-control="${kind}:${key}" style="width:74px; padding:6px;" oninput="setStgShadowValue('${kind}','${key}',this)">
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <button type="button" class="btn-3d" style="margin-top:10px;" onclick="resetStgShadow('${kind}')">Khôi phục bóng mặc định</button>
+        </fieldset>
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; padding-top:8px; border-top:1px dashed var(--border-3d);">
           <!-- VIỀN & NỀN CHỮ -->
           <div style="padding:8px; border-radius:10px; background:var(--surface); border:1px solid var(--border-3d);">
@@ -5527,10 +5561,15 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
               <input type="number" min="1" max="20" step="1" class="input-3d mono" value="${cp.max_words}" oninput="ensurePresentation().captions.max_words=Math.round(numVal(this.value, 6)); markSettingsDirty();">
             </div>
             <div>
-              <label class="field-label">Số ký tự tối đa mỗi dòng (10 – 150)</label>
+              <label class="field-label">Số ký tự tối đa mỗi cụm (10 – 150)</label>
               <input type="number" min="10" max="150" step="1" class="input-3d mono" value="${cp.max_characters}" oninput="ensurePresentation().captions.max_characters=Math.round(numVal(this.value, 45)); markSettingsDirty();">
             </div>
+            <div>
+              <label class="field-label" for="stgCaptionFirstLine">Số từ tối đa dòng trên (mặc định 4)</label>
+              <input id="stgCaptionFirstLine" type="number" min="1" max="8" step="1" class="input-3d mono" value="${cp.first_line_words ?? 4}" oninput="if(this.value !== '' && this.validity.valid) { ensurePresentation().captions.first_line_words=Number(this.value); markSettingsDirty(); }">
+            </div>
           </div>
+          <p class="atelier-field-hint">Đếm theo từ cách nhau bằng khoảng trắng. Ưu tiên ngắt theo cụm nghĩa, phần còn lại xuống dòng dưới; không đổi thời gian/audio. Cụm quá dài vẫn dựng và đánh dấu để chỉnh tay.</p>
         </div>
         ${renderTextAppearanceControls('captions', cp.appearance)}
       `;
@@ -5638,6 +5677,11 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
           <button class="btn-3d ${sub === 'logo' ? 'btn-primary-3d' : ''}" onclick="STG.presSubTab='logo'; renderStgPresentation();">🏷️ Logo (${pr.logo.enabled ? 'Bật' : 'Tắt'})</button>
           <button class="btn-3d ${sub === 'stickers' ? 'btn-primary-3d' : ''}" onclick="STG.presSubTab='stickers'; renderStgPresentation();">🌟 Sticker (${(pr.stickers || []).length})</button>
         </div>
+        <label class="toggle-pill-3d" style="margin:0 0 12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input type="checkbox" ${pr.product_title_case !== false ? 'checked' : ''} onchange="ensurePresentation().product_title_case=this.checked; markSettingsDirty();">
+          Viết hoa chữ đầu tên sản phẩm · Bạch Nguyệt Quang
+        </label>
+        <p class="atelier-field-hint">Chỉ áp dụng tên/biệt danh đã có trong danh mục cho tiêu đề và phụ đề. Giữ nguyên TXT gốc và audio, không viết HOA TOÀN BỘ.</p>
         ${bodyHtml}
       </div>
     `;

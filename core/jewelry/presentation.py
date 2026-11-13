@@ -11,6 +11,7 @@ from .animations import (
     inspect_animation_records,
     validate_text_animations,
 )
+from .caption_display import title_case_products
 from .caption_timing import POLICY as CAPTION_POLICY
 from .caption_timing import SUPPORTED_POLICIES as CAPTION_POLICIES
 from .caption_timing import layout_captions
@@ -59,9 +60,17 @@ def caption_rows(
     *,
     timing_source="recognized_words",
     policy=CAPTION_POLICY,
+    products=None,
+    title_case=True,
 ) -> list[dict]:
     return layout_captions(
-        audio, settings, canonical_script, timing_source=timing_source, policy=policy
+        audio,
+        settings,
+        canonical_script,
+        timing_source=timing_source,
+        policy=policy,
+        products=products,
+        title_case=title_case,
     ).rows
 
 
@@ -161,6 +170,8 @@ def validate_presentation(plan, configuration, library) -> None:
             presentation.captions,
             plan.caption_script,
             timing_source=plan.caption_timing_source,
+            products=plan.caption_products,
+            title_case=presentation.product_title_case is not False,
         )
     if presentation.logo.enabled:
         validate_logo(presentation.logo.path, presentation.logo.sha256)
@@ -194,7 +205,16 @@ def text_segment(library, text: str, start: int, duration: int, appearance):
         )
         if appearance.border_width
         else None,
-        shadow=library.TextShadow() if appearance.shadow else None,
+        shadow=library.TextShadow(
+            alpha=appearance.shadow_settings.opacity_percent / 100,
+            diffuse=appearance.shadow_settings.blur,
+            distance=appearance.shadow_settings.distance,
+            angle=appearance.shadow_settings.angle,
+        )
+        if appearance.shadow and appearance.shadow_settings
+        else library.TextShadow()
+        if appearance.shadow
+        else None,
         background=library.TextBackground(
             color=background.color,
             style=background.style,
@@ -246,7 +266,15 @@ def add_presentation(
         )
         script.add_track(library.TrackType.text, "Title", absolute_index=2)
         script.add_segment(
-            text_segment(library, title.text, start, duration, title.appearance),
+            text_segment(
+                library,
+                title_case_products(title.text, plan.caption_products)
+                if presentation.product_title_case is not False
+                else title.text,
+                start,
+                duration,
+                title.appearance,
+            ),
             "Title",
         )
     if presentation.captions.enabled:
@@ -256,6 +284,8 @@ def add_presentation(
             presentation.captions,
             plan.caption_script,
             timing_source=plan.caption_timing_source,
+            products=plan.caption_products,
+            title_case=presentation.product_title_case is not False,
         ):
             script.add_segment(
                 text_segment(
@@ -362,7 +392,12 @@ def inspect_presentation(
         expected["Title"] = (
             [
                 {
-                    "text": presentation.title.text,
+                    "text": title_case_products(
+                        presentation.title.text, plan.caption_products
+                    )
+                    if caption_policy == CAPTION_POLICY
+                    and presentation.product_title_case is not False
+                    else presentation.title.text,
                     "start_us": start,
                     "duration_us": duration,
                 }
@@ -378,6 +413,8 @@ def inspect_presentation(
                     plan.caption_script,
                     timing_source=plan.caption_timing_source,
                     policy=caption_policy,
+                    products=plan.caption_products,
+                    title_case=presentation.product_title_case is not False,
                 )
                 if caption_policy in CAPTION_POLICIES
                 else legacy_caption_rows(
@@ -440,6 +477,31 @@ def inspect_presentation(
                 issues.append(f"Font/cỡ chữ {name} sai cấu hình")
             if bool(material.get("has_shadow")) != appearance.shadow:
                 issues.append(f"Bóng chữ {name} sai cấu hình")
+            if appearance.shadow and appearance.shadow_settings:
+                shadow = appearance.shadow_settings
+                expected_shadow = {
+                    "shadow_alpha": shadow.opacity_percent / 100,
+                    "shadow_angle": shadow.angle,
+                    "shadow_distance": shadow.distance,
+                    "shadow_smoothing": shadow.blur / 100 * 3,
+                }
+                if any(
+                    not _near(material.get(key), value)
+                    for key, value in expected_shadow.items()
+                ):
+                    issues.append(f"Thông số bóng chữ {name} lệch cấu hình")
+                for style in styles:
+                    shadows = style.get("shadows", [])
+                    if len(shadows) != 1 or any(
+                        not _near(shadows[0].get(key), value)
+                        for key, value in {
+                            "alpha": shadow.opacity_percent / 100,
+                            "diffuse": shadow.blur / 600,
+                            "distance": shadow.distance,
+                            "angle": shadow.angle,
+                        }.items()
+                    ):
+                        issues.append(f"Lớp bóng rich-text {name} lệch cấu hình")
             background = appearance.background
             if background and background.enabled:
                 expected_background = {

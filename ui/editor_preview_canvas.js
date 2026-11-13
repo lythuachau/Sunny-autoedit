@@ -31,7 +31,14 @@
       const line = layout.lines[index], lineWidth = line.reduce((sum, glyph) => sum + glyph.width, 0);
       let x = center.x - lineWidth / 2;
       const y = box.y + index * layout.lineHeight + layout.size * .93;
-      if (app.shadow) { ctx.shadowColor = '#000000'; ctx.shadowBlur = layout.size * .15; ctx.shadowOffsetX = layout.size * .05; ctx.shadowOffsetY = layout.size * .05; }
+      if (app.shadow) {
+        const shadow = app.shadow_settings || {opacity_percent:100, blur:15, distance:5, angle:-45};
+        const angle = M.clamp(shadow.angle, -180, 180) * Math.PI / 180;
+        ctx.shadowColor = `rgba(0,0,0,${M.clamp(shadow.opacity_percent, 0, 100) / 100})`;
+        ctx.shadowBlur = layout.size * M.clamp(shadow.blur, 0, 100) / 100;
+        ctx.shadowOffsetX = Math.cos(angle) * M.clamp(shadow.distance, 0, 100);
+        ctx.shadowOffsetY = -Math.sin(angle) * M.clamp(shadow.distance, 0, 100);
+      }
       if (M.number(app.border_width) > 0) {
         for (const glyph of line) { ctx.font = glyph.font; ctx.strokeText(glyph.glyph, x, y); x += glyph.width; }
       }

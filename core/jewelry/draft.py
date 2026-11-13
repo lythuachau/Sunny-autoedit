@@ -297,6 +297,8 @@ class MateDraftBuilder:
                     presentation.captions,
                     plan.caption_script,
                     timing_source=plan.caption_timing_source,
+                    products=plan.caption_products,
+                    title_case=presentation.product_title_case is not False,
                 ).report()
                 caption_report["plan_fingerprint"] = fingerprint
                 add_review_markers(content, caption_report)

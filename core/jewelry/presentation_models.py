@@ -50,6 +50,13 @@ class TextAnimationSettings(PresentationModel):
         return self
 
 
+class TextShadowSettings(PresentationModel):
+    opacity_percent: float = Field(default=100, ge=0, le=100)
+    blur: float = Field(default=15, ge=0, le=100)
+    distance: float = Field(default=5, ge=0, le=100)
+    angle: float = Field(default=-45, ge=-180, le=180)
+
+
 class TextAppearance(PresentationModel):
     font_resource_id: str = Field(default="", pattern=r"^[0-9]*$")
     size: float = Field(default=8, ge=1, le=100)
@@ -61,6 +68,9 @@ class TextAppearance(PresentationModel):
     border_width: float = Field(default=0, ge=0, le=100)
     border_color: str = Field(default="#000000", pattern=r"^#[0-9a-fA-F]{6}$")
     shadow: bool = False
+    shadow_settings: TextShadowSettings | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     background: TextBackgroundSettings | None = None
     highlight: TextHighlightSettings | None = None
     animations: TextAnimationSettings | None = None
@@ -82,6 +92,9 @@ class CaptionSettings(PresentationModel):
     enabled: bool = False
     max_words: int = Field(default=6, ge=1, le=20)
     max_characters: int = Field(default=45, ge=10, le=150)
+    first_line_words: int | None = Field(
+        default=None, ge=1, le=8, exclude_if=lambda v: v is None
+    )
     appearance: TextAppearance = Field(default_factory=TextAppearance)
 
 
@@ -111,6 +124,9 @@ class StickerSettings(PresentationModel):
 
 
 class PresentationSettings(PresentationModel):
+    product_title_case: bool | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     title: TitleSettings = Field(default_factory=TitleSettings)
     captions: CaptionSettings = Field(default_factory=CaptionSettings)
     logo: LogoSettings = Field(default_factory=LogoSettings)
