@@ -1603,6 +1603,9 @@ class StudioWebServer:
                         _log(f"  Phụ đề theo kịch bản: {subtitles.get('status', 'chưa xác nhận')} · {subtitles.get('change_count', 0)} nhóm chỉnh chữ; giữ audio và mốc từ gốc.")
                         for warning in subtitles.get("warnings", []):
                             _log("  ⚠️ " + warning)
+                        timing = subtitles.get("timing", {})
+                        if timing.get("manual_count"):
+                            _log(f"  ⚠️ Phụ đề có {timing['manual_count']} cụm cần sửa tay; vẫn tiếp tục dựng và đánh dấu trên timeline, không đổi audio/mốc từ gốc.")
                     if planned_job.verification.get("audio_fallback"):
                         _log("  ⚠️ " + planned_job.verification["audio_fallback"])
                     alignment = summary.get("timing_alignment", {})
@@ -1698,6 +1701,9 @@ class StudioWebServer:
                 _log(
                     f"  ✓ Hoàn tất '{Path(built.project_path).name}' trên NAS; bản máy chủ: {ver.get('local_sync_status', 'chưa xác nhận')}."
                 )
+                caption_manual_count = ver.get("caption_timing", {}).get("manual_count", 0)
+                if caption_manual_count:
+                    _log(f"  ⚠️ Draft đã tạo thành công · {caption_manual_count} cụm phụ đề cần sửa tay tại marker SUNNY trên timeline.")
                 project_reports.append(
                     {
                         "job_id": jid,
@@ -1711,6 +1717,7 @@ class StudioWebServer:
                         "local_sync_status": ver.get("local_sync_status", "unknown"),
                         "local_sync_error": ver.get("local_sync_error", ""),
                         "job_state": built.state,
+                        "caption_manual_count": caption_manual_count,
                         "summary": summary,
                     }
                 )
@@ -1733,8 +1740,10 @@ class StudioWebServer:
                     progress({"content_id": cur.content_id, "state": "success", "report": interim})
 
             total_elapsed = round(time.perf_counter() - t0, 2)
+            caption_manual_total = sum(item.get("caption_manual_count", 0) for item in project_reports)
             _log(
                 f"HOÀN TẤT TOÀN LÔ: Dựng thành công {len(built_jobs)}/{len(batch_res['jobs'])} dự án CapCut trong {total_elapsed}s."
+                + (f" Cần sửa tay {caption_manual_total} cụm phụ đề (đã đánh dấu)." if caption_manual_total else "")
             )
             build_entry = {
                 "timestamp": now_iso,

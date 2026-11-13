@@ -8,6 +8,16 @@ from pathlib import Path
 
 from draft_ai_agent.draft_store import DraftStore
 
+from .caption_timing import (
+    POLICY as CAPTION_POLICY,
+)
+from .caption_timing import (
+    REPORT_NAME as CAPTION_REPORT_NAME,
+)
+from .caption_timing import (
+    inspect_review_report,
+    layout_captions,
+)
 from .creative import inspect_creative
 from .media import file_hash, input_path
 from .models import JewelryPlan, PCReview
@@ -488,7 +498,52 @@ def inspect_native_project(
         issues.append("CapCut đang thay đổi dự án; chờ lưu xong rồi kiểm tra lại")
     issues.extend(creative_issues)
     issues.extend(exposure_issues)
-    presentation_issues = inspect_presentation(plan, configuration, content)
+    caption_policy = manifest.get("caption_timing_policy", "legacy")
+    caption_timing = {}
+    caption_issues = []
+    if (
+        caption_policy == CAPTION_POLICY
+        and presentation
+        and presentation.captions.enabled
+    ):
+        expected_caption_report = layout_captions(
+            plan.audio,
+            presentation.captions,
+            plan.caption_script,
+            timing_source=plan.caption_timing_source,
+        ).report()
+        report_path = project_path / CAPTION_REPORT_NAME
+        try:
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            if not isinstance(report, dict):
+                raise TypeError("Báo cáo phụ đề sai định dạng")
+            if file_hash(report_path) != manifest.get(
+                "caption_review_sha256"
+            ) or report.get("plan_fingerprint") != plan_fingerprint(plan):
+                caption_issues.append("Báo cáo phụ đề không khớp bản dựng")
+            caption_issues.extend(
+                inspect_review_report(content, report, expected_caption_report)
+            )
+            caption_timing = {
+                key: report[key]
+                for key in (
+                    "policy",
+                    "caption_count",
+                    "manual_count",
+                    "merged_overlap_count",
+                    "review_items",
+                )
+            }
+        except (OSError, ValueError, KeyError, TypeError):
+            caption_issues.append("Thiếu hoặc lỗi báo cáo phụ đề cần sửa tay")
+    elif caption_policy not in {"legacy", CAPTION_POLICY}:
+        caption_issues.append("Chưa hỗ trợ phiên bản căn phụ đề của draft")
+    presentation_issues = (
+        inspect_presentation(
+            plan, configuration, content, caption_policy=caption_policy
+        )
+        + caption_issues
+    )
     issues.extend(presentation_issues)
     return {
         "structural_passed": not issues,
@@ -506,6 +561,7 @@ def inspect_native_project(
         if presentation
         else None,
         "presentation_readback_issues": presentation_issues,
+        "caption_timing": caption_timing,
         "issues": list(dict.fromkeys(issues)),
         "video_segments": len(videos),
         "voice_segments": len(voice_to_verify),

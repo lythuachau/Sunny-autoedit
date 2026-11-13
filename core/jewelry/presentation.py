@@ -11,6 +11,8 @@ from .animations import (
     inspect_animation_records,
     validate_text_animations,
 )
+from .caption_timing import POLICY as CAPTION_POLICY
+from .caption_timing import layout_captions
 from .media import file_hash
 from .stickers import add_stickers, inspect_stickers, validate_stickers
 from .subtitles import correct_subtitles
@@ -49,7 +51,15 @@ def clipped_range(
     return start, end - start
 
 
-def caption_rows(audio, settings, canonical_script: str = "") -> list[dict]:
+def caption_rows(
+    audio, settings, canonical_script: str = "", *, timing_source="recognized_words"
+) -> list[dict]:
+    return layout_captions(
+        audio, settings, canonical_script, timing_source=timing_source
+    ).rows
+
+
+def legacy_caption_rows(audio, settings, canonical_script: str = "") -> list[dict]:
     rows = []
     current = None
     words = (
@@ -140,11 +150,12 @@ def validate_presentation(plan, configuration, library) -> None:
             plan.audio.duration_us,
         )
     if presentation.captions.enabled:
-        if plan.caption_script and plan.caption_timing_source != "recognized_words":
-            raise ValueError(
-                "Phụ đề cần mốc từ nhận dạng thực tế; bật nhận dạng audio và thử dựng lại."
-            )
-        caption_rows(plan.audio, presentation.captions, plan.caption_script)
+        caption_rows(
+            plan.audio,
+            presentation.captions,
+            plan.caption_script,
+            timing_source=plan.caption_timing_source,
+        )
     if presentation.logo.enabled:
         validate_logo(presentation.logo.path, presentation.logo.sha256)
         clipped_range(
@@ -234,7 +245,12 @@ def add_presentation(
         )
     if presentation.captions.enabled:
         script.add_track(library.TrackType.text, "Captions", absolute_index=3)
-        for row in caption_rows(plan.audio, presentation.captions, plan.caption_script):
+        for row in caption_rows(
+            plan.audio,
+            presentation.captions,
+            plan.caption_script,
+            timing_source=plan.caption_timing_source,
+        ):
             script.add_segment(
                 text_segment(
                     library,
@@ -321,7 +337,9 @@ def inspect_text_styles(text, styles, appearance) -> list[str]:
     return list(dict.fromkeys(issues))
 
 
-def inspect_presentation(plan, configuration, content: dict) -> list[str]:
+def inspect_presentation(
+    plan, configuration, content: dict, *, caption_policy=CAPTION_POLICY
+) -> list[str]:
     presentation = presentation_for(configuration)
     tracks = content.get("tracks", [])
     materials = content.get("materials", {})
@@ -346,8 +364,24 @@ def inspect_presentation(plan, configuration, content: dict) -> list[str]:
             presentation.title.appearance,
         )
     if presentation and presentation.captions.enabled:
+        try:
+            rows = (
+                caption_rows(
+                    plan.audio,
+                    presentation.captions,
+                    plan.caption_script,
+                    timing_source=plan.caption_timing_source,
+                )
+                if caption_policy == CAPTION_POLICY
+                else legacy_caption_rows(
+                    plan.audio, presentation.captions, plan.caption_script
+                )
+            )
+        except ValueError as error:
+            rows = []
+            issues.append(f"Phụ đề bản cũ: {error}")
         expected["Captions"] = (
-            caption_rows(plan.audio, presentation.captions, plan.caption_script),
+            rows,
             presentation.captions.appearance,
         )
     for name in ("Title", "Captions"):

@@ -10,6 +10,16 @@ from pathlib import Path
 from draft_ai_agent.draft_store import DraftStore
 
 from .animations import apply_text_animations, apply_video_animations
+from .caption_timing import (
+    POLICY as CAPTION_POLICY,
+)
+from .caption_timing import (
+    REPORT_NAME as CAPTION_REPORT_NAME,
+)
+from .caption_timing import (
+    add_review_markers,
+    layout_captions,
+)
 from .creative import apply_creative, validate_creative, validate_framing_sources
 from .effect_parameters import apply_effect_parameters
 from .ledger import SourceLedger
@@ -19,6 +29,7 @@ from .models import JewelryPlan
 from .presentation import (
     add_presentation,
     clean_placeholder_font_paths,
+    presentation_for,
     validate_presentation,
 )
 from .request_editing import prepare_configuration
@@ -278,6 +289,20 @@ class MateDraftBuilder:
             voice_report = self._apply_native_voice_layers(
                 content, output, configuration, draft
             )
+            caption_report_hash = ""
+            presentation = presentation_for(configuration)
+            if presentation and presentation.captions.enabled:
+                caption_report = layout_captions(
+                    plan.audio,
+                    presentation.captions,
+                    plan.caption_script,
+                    timing_source=plan.caption_timing_source,
+                ).report()
+                caption_report["plan_fingerprint"] = fingerprint
+                add_review_markers(content, caption_report)
+                caption_report_path = output / CAPTION_REPORT_NAME
+                write_json(caption_report_path, caption_report)
+                caption_report_hash = file_hash(caption_report_path)
             self.store.synchronize_after_edit(output, content)
             if request_report is not None:
                 if voice_report is not None:
@@ -293,6 +318,8 @@ class MateDraftBuilder:
                     "staged_audio_hash": staged_audio_hash,
                     "staged_music_hash": staged_music_hash,
                     "source_broll_hashes": sorted(staged),
+                    "caption_timing_policy": CAPTION_POLICY,
+                    "caption_review_sha256": caption_report_hash,
                     "pc_preset_status": "draft_applied_pc_review_pending"
                     if request_report
                     else "pending_ui_multiselection",

@@ -9,6 +9,7 @@ from uuid import uuid4
 from draft_ai_agent.draft_store import DraftStore
 from draft_ai_agent.job_store import JobStore
 
+from .caption_timing import layout_captions
 from .draft import MateDraftBuilder
 from .ledger import SourceLedger
 from .media import file_hash, input_path, prepare_audio, quiet_waveform_guard
@@ -2209,6 +2210,13 @@ class JewelryJobs:
             caption_report["captions_enabled"] = bool(
                 presentation and presentation.captions.enabled
             )
+            caption_report["timing"] = (
+                layout_captions(
+                    plan.audio, presentation.captions, job.script_text,
+                    timing_source=timing_source,
+                ).report()
+                if caption_report["captions_enabled"] else {}
+            )
         if (
             request.configuration is not None
             and plan.configuration_fingerprint != request.configuration.fingerprint()
@@ -2260,6 +2268,7 @@ class JewelryJobs:
                             "warnings",
                             "captions_enabled",
                             "timing_source",
+                            "timing",
                         )
                     }
                     | {

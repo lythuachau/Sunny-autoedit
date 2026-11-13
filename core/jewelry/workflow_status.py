@@ -25,16 +25,28 @@ def subtitle_status(job) -> dict:
         ):
             raise ValueError("Chưa có bản phụ đề tự sửa gắn với kế hoạch hiện tại")
         enabled = record.get("captions_enabled") is True
+        timing = job.verification.get("caption_timing") or record.get("timing") or {}
+        manual_count = timing.get("manual_count", 0) if enabled else 0
         return {
-            "state": record["status"] if enabled else "disabled",
-            "ready": not enabled or record["status"] == "corrected",
-            "label": "Phụ đề đã sửa theo kịch bản"
+            "state": "manual_review"
+            if manual_count
+            else record["status"]
+            if enabled
+            else "disabled",
+            "ready": not enabled
+            or (record["status"] == "corrected" and not manual_count),
+            "label": f"Phụ đề: {manual_count} cụm cần sửa tay"
+            if manual_count
+            else "Phụ đề đã sửa theo kịch bản"
             if enabled and record["status"] == "corrected"
             else "Phụ đề có đoạn chưa căn được"
             if enabled
             else "Phụ đề đang tắt",
             "change_count": record.get("change_count", 0),
             "warning": " · ".join(record.get("warnings", [])) if enabled else "",
+            "manual_count": manual_count,
+            "merged_overlap_count": timing.get("merged_overlap_count", 0),
+            "review_items": timing.get("review_items", []) if enabled else [],
         }
     except (OSError, ValueError, KeyError, TypeError):
         return {
