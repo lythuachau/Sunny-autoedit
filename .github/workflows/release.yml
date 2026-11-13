@@ -42,6 +42,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --check ui/studio_cursor.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --check ui/editor_swarm_preview.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/package_release.py --output dist
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B -c "from pathlib import Path; import tempfile; from core.jewelry.draft import ensure_native_template; from sunny_workstation.common import extract_archive; from sunny_workstation.updater import validate_release; p=Path(tempfile.mkdtemp()); ensure_native_template(p/'template'); [(extract_archive(Path('dist')/('sunny-'+k+'.zip'),p/k,code=True),validate_release(p/k,kind=k)) for k in ('workstation','server')]"

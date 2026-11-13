@@ -415,7 +415,26 @@
     pollTasks();
   }
 
-  window.SunnyWorkflow = {reviewVisual, confirmAction, start, source, renderReadiness, scheduleCheck, stateChanged, projectActions, download, pickZip, serverHandoff, cleanup, isBusy: () => transferBusy || modalBusy};
+  function previewSnapshot() {
+    const selected = context();
+    return {
+      ready: $('atelierConnection').dataset.state === 'ready',
+      selected_root: selected.project_root,
+      selected_date: selected.production_date,
+      project_root: taskRoot,
+      connection_error: $('workflowConnectionStatus').textContent,
+      task: task ? {
+        task_id: task.task_id, status: task.status, production_date: task.production_date,
+        updated_at: task.updated_at, error: task.error,
+        items: (task.items || []).map(row => ({
+          state: row.state, title: row.title, message: row.message,
+          workflow: {draft_created: row.workflow?.draft_created === true, nas_synced: row.workflow?.nas_synced === true}
+        }))
+      } : null
+    };
+  }
+
+  window.SunnyWorkflow = {reviewVisual, confirmAction, start, source, renderReadiness, scheduleCheck, stateChanged, projectActions, download, pickZip, serverHandoff, cleanup, previewSnapshot, isBusy: () => transferBusy || modalBusy};
   document.addEventListener('change', event => {
     if (event.target.matches('#workflowZipInput')) receiveZip();
     if (event.target.matches('.real-content-chk, #atelierSelectAll, #strictSkuMatchChk, #smartAudioTrimChk, #shootDateInput, #editorProjectRoot')) scheduleCheck();

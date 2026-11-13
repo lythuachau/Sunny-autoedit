@@ -159,8 +159,14 @@ class StudioWebServer:
                 self.end_headers()
                 self.wfile.write(body)
 
-            def _send_html(self, html_path: Path):
+            def _send_html(self, html_path: Path, *, swarm_preview: bool = False):
                 body = html_path.read_bytes()
+                if swarm_preview:
+                    assets = (
+                        b'<link rel="stylesheet" href="/ui/editor_swarm_preview.css">'
+                        b'<script src="/ui/editor_swarm_preview.js" defer></script>'
+                    )
+                    body = body.replace(b"</head>", assets + b"</head>", 1)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
@@ -378,12 +384,18 @@ class StudioWebServer:
                         self._send_html(
                             studio.workspace / "ui" / "editor_3d_studio.html"
                         )
+                    elif path == "/editor/swarm-preview":
+                        self._send_html(
+                            studio.workspace / "ui" / "editor_3d_studio.html",
+                            swarm_preview=True,
+                        )
                     elif path in (
                         "/ui/editor_workflow.js", "/ui/editor_workflow.css",
                         "/ui/editor_workstation.js", "/ui/editor_workstation.css",
                         "/ui/studio_brand_shine.js", "/ui/studio_brand_shine.css",
                         "/ui/studio_cursor.js", "/ui/studio_cursor.css",
                         "/ui/content_cursor.json", "/ui/editor_cursor.json",
+                        "/ui/editor_swarm_preview.js", "/ui/editor_swarm_preview.css",
                     ):
                         self._send_file(studio.workspace / "ui" / Path(path).name)
                     elif path in ("/content_studio.js", "/ui/content_studio.js"):
