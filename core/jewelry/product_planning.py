@@ -241,7 +241,9 @@ def auto_plan(jobs, job, request, library):
             preferred = sum(
                 text_key(candidate["attributes"].get(k, ""))
                 in {text_key(v) for v in values}
-                for k, values in (intent.preferred_attributes if intent else {}).items()
+                for k, values in evaluation["scope"]
+                .get("preferred_attributes", {})
+                .items()
             )
             action = evaluation["scope"].get("action", "")
             return (

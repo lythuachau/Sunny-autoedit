@@ -31,6 +31,7 @@ class SceneRule(ScopeModel):
     kind: Literal["product", "comparison", "neutral", "metaphor", "negated"] = "product"
     sku_ids: list[str] = Field(default_factory=list, max_length=20)
     required_attributes: dict[str, list[str]] = Field(default_factory=dict)
+    preferred_attributes: dict[str, list[str]] = Field(default_factory=dict)
     action: str = Field(default="", max_length=150)
     require_action: bool = False
 
@@ -84,7 +85,9 @@ class ProductIntent(ScopeModel):
                     or not values
                     or len(values) > 30
                     or any(not v.strip() or len(v) > 200 for v in values)
-                    for k, values in rule.required_attributes.items()
+                    for k, values in (
+                        rule.required_attributes | rule.preferred_attributes
+                    ).items()
                 )
             ):
                 raise ValueError("Quy tắc cảnh cần câu và thuộc tính hợp lệ.")
@@ -425,6 +428,7 @@ def scene_scope(intent: ProductIntent, script: str, start: int, end: int) -> dic
         if start < right and end > left:
             rules.append(rule)
     requirements = dict(intent.required_attributes)
+    preferences = dict(intent.preferred_attributes)
     default = (
         [intent.primary_sku_id] if intent.primary_sku_id else intent.allowed_sku_ids
     )
@@ -432,6 +436,7 @@ def scene_scope(intent: ProductIntent, script: str, start: int, end: int) -> dic
         "sku_ids": default,
         "neutral": intent.mode == "brand",
         "required_attributes": requirements,
+        "preferred_attributes": preferences,
         "action": "",
         "require_action": False,
         "kind": "primary" if default else "neutral",
@@ -445,6 +450,7 @@ def scene_scope(intent: ProductIntent, script: str, start: int, end: int) -> dic
                 r.action,
                 r.require_action,
                 fingerprint(r.required_attributes),
+                fingerprint(r.preferred_attributes),
             )
             for r in rules
         }
@@ -464,6 +470,7 @@ def scene_scope(intent: ProductIntent, script: str, start: int, end: int) -> dic
             kind=rule.kind, action=rule.action, require_action=rule.require_action
         )
         requirements.update(rule.required_attributes)
+        preferences.update(rule.preferred_attributes)
     return result
 
 
