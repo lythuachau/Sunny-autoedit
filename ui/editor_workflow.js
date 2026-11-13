@@ -114,7 +114,7 @@
       checking = false;
     }
     renderReadiness();
-    if (currentLiveState && command().content_ids.length && !quote) debounce = setTimeout(() => checkSources().catch(() => {}), 650);
+    if ($('atelierConnection').dataset.state === 'ready' && currentLiveState?.production_date === context().production_date && command().content_ids.length && !quote) debounce = setTimeout(() => checkSources().catch(() => {}), 650);
   }
 
   async function checkSources() {
@@ -415,7 +415,7 @@
     pollTasks();
   }
 
-  window.SunnyWorkflow = {reviewVisual, confirmAction, start, source, renderReadiness, scheduleCheck, stateChanged, projectActions, download, pickZip, serverHandoff, cleanup};
+  window.SunnyWorkflow = {reviewVisual, confirmAction, start, source, renderReadiness, scheduleCheck, stateChanged, projectActions, download, pickZip, serverHandoff, cleanup, isBusy: () => transferBusy || modalBusy};
   document.addEventListener('change', event => {
     if (event.target.matches('#workflowZipInput')) receiveZip();
     if (event.target.matches('.real-content-chk, #atelierSelectAll, #strictSkuMatchChk, #smartAudioTrimChk, #shootDateInput, #editorProjectRoot')) scheduleCheck();

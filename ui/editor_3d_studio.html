@@ -843,6 +843,8 @@ body[data-theme="atelier"] .atelier-welcome h1 { font:36px/1.2 Georgia,serif; le
 .atelier-day { width:210px; padding:12px 16px; border:1px solid #b8c9da25; border-radius:14px; background:#10233870; flex-shrink:0; }
 .atelier-day label { display:block; color:#afc0d1; font-size:9px; letter-spacing:1.4px; text-transform:uppercase; margin-bottom:4px; text-align:right; }
 body[data-theme="atelier"] .atelier-day input { border:0; background:transparent; padding:3px 0; min-height:30px; font:600 13px "Segoe UI",sans-serif; }
+.atelier-date-mode { display:block; margin:4px 0 0 auto; padding:0; border:0; background:transparent; color:#e7ca96; font:10px "Segoe UI",sans-serif; cursor:pointer; }
+.atelier-date-mode:disabled { color:#afc0d1; cursor:default; }
 .atelier-connection { display:block; text-align:right; margin-top:4px; color:#afc0d1; font-size:10px; }
 .atelier-connection[data-state="ready"] { color:#abdbc3; }
 .atelier-connection[data-state="error"] { color:#f0b3bd; }
@@ -1457,7 +1459,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
           </details>
         </div></div>
       </div>
-      <div class="atelier-day"><label for="shootDateInput">Ngày làm việc</label><input class="input-3d mono" type="date" id="shootDateInput" value="2026-11-10" onchange="loadEditorLiveState(true)"><span class="atelier-connection" id="atelierConnection" role="status" data-state="loading">Đang tải dữ liệu NAS…</span></div>
+      <div class="atelier-day"><label for="shootDateInput">Ngày làm việc</label><input class="input-3d mono" type="date" id="shootDateInput" onchange="selectEditorWorkingDate()" aria-describedby="editorDateMode"><button type="button" class="atelier-date-mode" id="editorDateMode" onclick="useEditorToday()" disabled>Hôm nay · Tự động</button><span class="atelier-connection" id="atelierConnection" role="status" data-state="loading">Đang tải dữ liệu NAS…</span></div>
     </div>
   </section>
   <nav class="step-tabs" role="tablist" aria-label="Các bước sản xuất"><button class="btn-3d" role="tab" id="tabBtn1" aria-controls="editorTab1" aria-selected="false" onclick="switchEditorTab(1)"><span class="atelier-step-number">01</span><span class="atelier-step-copy">Hồ sơ<small>Kịch bản &amp; audio</small></span></button><button class="btn-3d" role="tab" id="tabBtn2" aria-controls="editorTab2" aria-selected="false" onclick="switchEditorTab(2)"><span class="atelier-step-number">02</span><span class="atelier-step-copy">Cảnh cần quay<small>Rà soát B-roll</small></span></button><button class="btn-3d" role="tab" id="tabBtn3" aria-controls="editorTab3" aria-selected="false" onclick="switchEditorTab(3)"><span class="atelier-step-number">03</span><span class="atelier-step-copy">Kho B-roll<small>Phân loại & tải lên</small></span></button><button class="btn-3d" role="tab" id="tabBtn4" aria-controls="editorTab4" aria-selected="false" onclick="switchEditorTab(4)"><span class="atelier-step-number">04</span><span class="atelier-step-copy">Dựng & bàn giao<small>CapCut & nhật ký</small></span></button></nav>
@@ -1482,7 +1484,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   <div class="card-3d atelier-checklist-panel">
     <div class="atelier-checklist-heading">
       <div>
-        <h2>Cảnh cần quay · <span id="scanDateTitle">2026-11-10</span></h2>
+        <h2>Cảnh cần quay · <span id="scanDateTitle">—</span></h2>
         <p>Mỗi kịch bản, một kế hoạch quay. Chọn cảnh để xem lời thoại và hướng dẫn chi tiết.</p>
       </div>
       <button class="btn-3d btn-primary-3d" id="btnEditorRunScan" onclick="triggerCodexScanFromEditor()" title="Phân tích lại kịch bản bằng Codex và cập nhật kế hoạch quay">✦ Rà soát kịch bản</button>
@@ -1774,6 +1776,59 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   let brollVariantTabs = [];
   let activeBrollTabId = '';
   let brollTabsHydratedDate = '';
+  let editorDateFollowsToday = true;
+  let editorDateTimer;
+  let editorStateSequence = 0;
+  let editorStateRequest;
+  const editorDateFormatter = new Intl.DateTimeFormat('en', {
+    timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'
+  });
+
+  function editorToday(now = new Date()) {
+    const parts = Object.fromEntries(editorDateFormatter.formatToParts(now).map(part => [part.type, part.value]));
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  }
+
+  function updateEditorDateMode() {
+    const button = document.getElementById('editorDateMode');
+    const waiting = document.getElementById('shootDateInput').value !== editorToday();
+    button.disabled = editorDateFollowsToday;
+    button.textContent = editorDateFollowsToday ? (waiting ? 'Tự động · chờ đổi ngày' : 'Hôm nay · Tự động') : 'Về hôm nay';
+    button.title = editorDateFollowsToday ? 'Tự chuyển ngày theo giờ Việt Nam khi không có thao tác đang dở.' : 'Đang xem ngày đã chọn. Bấm để trở lại ngày hiện tại và bật tự chuyển ngày.';
+  }
+
+  function selectEditorWorkingDate() {
+    const input = document.getElementById('shootDateInput');
+    if (!input.value) input.value = editorToday();
+    editorDateFollowsToday = input.value === editorToday();
+    updateEditorDateMode();
+    loadEditorLiveState(true);
+  }
+
+  function useEditorToday() {
+    document.getElementById('shootDateInput').value = editorToday();
+    selectEditorWorkingDate();
+  }
+
+  function syncEditorWorkingDate() {
+    if (document.hidden || !editorDateFollowsToday) return;
+    const input = document.getElementById('shootDateInput');
+    const today = editorToday();
+    updateEditorDateMode();
+    if (input.value === today) return;
+    if (document.activeElement === input || document.querySelector('dialog[open], #settingsModalOverlay.open')) return;
+    if (brollVariantTabs.some(tab => tab.status !== 'uploaded' || tab.noteDirtyOnNas)) return;
+    if (document.getElementById('btnEditorRunScan').disabled || window.SunnyWorkflow?.isBusy?.()) return;
+    input.value = today;
+    loadEditorLiveState();
+    showToast('Đã chuyển ngày làm việc sang ' + today + ' theo giờ Việt Nam.');
+  }
+
+  function startEditorDateClock() {
+    clearInterval(editorDateTimer);
+    syncEditorWorkingDate();
+    editorDateTimer = setInterval(syncEditorWorkingDate, 30000);
+  }
 
   function setTheme3D(themeKey) {
     document.body.setAttribute('data-theme', themeKey);
@@ -1931,7 +1986,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     const vari = document.getElementById('variantSelect').value || '';
     const oth = document.getElementById('otherSelect').value || '';
     const customVals = Array.from(document.querySelectorAll('.custom-group-select')).map(el => el.value || '').filter(Boolean);
-    const day = document.getElementById('shootDateInput').value || '2026-11-10';
+    const day = document.getElementById('shootDateInput').value || editorToday();
     const variantSeg = [vari, col, oth, ...customVals].filter(Boolean).join('_').replace(/\s+/g, '_') || 'Mac_Dinh';
     const skuSeg = skuText.replace(' · ', '_').replace(/\s+/g, '_');
     document.getElementById('nasPathPreview').textContent =
@@ -2230,7 +2285,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       }
     });
 
-    const shootDate = (document.getElementById('shootDateInput')?.value || '2026-11-10').trim();
+    const shootDate = (document.getElementById('shootDateInput')?.value || editorToday()).trim();
     const uploadMode = document.getElementById('uploadModeSelect')?.value || 'cluster';
     const cameraDesc = (document.getElementById('brollDescInput')?.value || '').trim();
     const variantSeg = [vari, col, oth, ...customValsForFolder].filter(Boolean).join('_').replace(/\s+/g, '_') || 'Mac_Dinh';
@@ -3677,7 +3732,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   }
 
   function renderLiveEditorState(data) {
-    if (!data) return;
+    if (!data || data.production_date !== document.getElementById('shootDateInput').value.trim()) return;
     const previousInputs = Array.from(document.querySelectorAll('.real-content-chk'));
     const preserveSelection = currentLiveState?.production_date === data.production_date && previousInputs.length > 0;
     const previousSelected = new Set(previousInputs.filter(input => input.checked).map(input => input.value));
@@ -4058,24 +4113,36 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     syncToggleAllAuditBtnLabel();
   }
 
-  async function loadEditorLiveState(notify = false, autoDate = false) {
+  async function loadEditorLiveState(notify = false) {
+    const input = document.getElementById('shootDateInput');
+    if (!input.value) input.value = editorToday();
+    const root = document.getElementById('editorProjectRoot').value.trim();
+    let expectedRoot = root;
+    const day = input.value.trim();
+    const sequence = ++editorStateSequence;
+    editorStateRequest?.abort();
+    editorStateRequest = new AbortController();
+    const isCurrent = () => sequence === editorStateSequence && input.value.trim() === day && document.getElementById('editorProjectRoot').value.trim() === expectedRoot;
     const connection = document.getElementById('atelierConnection');
     connection.textContent = 'Đang tải dữ liệu NAS…';
     connection.dataset.state = 'loading';
+    connection.removeAttribute('title');
+    updateEditorDateMode();
     updateAtelierSelectionSummary();
     try {
-      const root = document.getElementById('editorProjectRoot').value.trim();
-      const day = document.getElementById('shootDateInput').value.trim();
-      const resp = await fetch(`/api/state?project_root=${encodeURIComponent(root)}&date=${encodeURIComponent(day)}&auto_date=${autoDate ? '1' : '0'}`);
+      const resp = await fetch(`/api/state?project_root=${encodeURIComponent(root)}&date=${encodeURIComponent(day)}&auto_date=0`, {signal: editorStateRequest.signal});
       const data = await resp.json();
+      if (!isCurrent()) return;
       if (!resp.ok || !data.ok) throw new Error(data.error || 'Không kết nối được NAS');
-      if (!root && data.project_root) document.getElementById('editorProjectRoot').value = data.project_root;
-      if (autoDate && data.production_date && data.production_date !== day) {
-        document.getElementById('shootDateInput').value = data.production_date;
+      if (data.production_date !== day) throw new Error('Dữ liệu trả về không đúng ngày đang chọn. Hãy tải lại.');
+      if (!root && data.project_root) {
+        expectedRoot = data.project_root;
+        document.getElementById('editorProjectRoot').value = data.project_root;
       }
       renderLiveEditorState(data);
       if (notify) showToast('Đã đồng bộ 100% dữ liệu thật từ NAS (' + data.project_root + ')!');
     } catch (err) {
+      if (!isCurrent() || err.name === 'AbortError') return;
       connection.textContent = '● Lỗi tải dữ liệu · thử lại';
       connection.dataset.state = 'error';
       connection.title = err.message || String(err);
@@ -4303,7 +4370,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       window._forceRefreshTransitionChips = true;
       markSettingsDirty(false);
       renderActiveSettingsPane();
-      await loadEditorLiveState(false, false);
+      await loadEditorLiveState(false);
       showToast(data.message || 'Đã lưu cấu hình thành công!');
     } catch (err) {
       showToast(err.message || String(err));
@@ -6076,10 +6143,14 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       const el = document.getElementById(id);
       if (el) el.addEventListener('input', () => { window._userEditedBuildPacing = true; });
     });
-    const today = new Date().toISOString().slice(0, 10);
-    document.getElementById('shootDateInput').value = today;
-    loadEditorLiveState(false, true);
+    document.getElementById('shootDateInput').value = editorToday();
+    loadEditorLiveState();
+    startEditorDateClock();
   });
+  window.addEventListener('pageshow', startEditorDateClock);
+  window.addEventListener('focus', syncEditorWorkingDate);
+  window.addEventListener('pagehide', () => clearInterval(editorDateTimer));
+  document.addEventListener('visibilitychange', syncEditorWorkingDate);
 </script>
 <script id="atelier-motion-script">
 (() => {
