@@ -708,6 +708,7 @@ class JewelryJobs:
                         (bid, jid),
                     )
                     connection.execute("DELETE FROM jewelry_source_ranges WHERE batch_id=? AND job_id=?", (bid, jid))
+                    connection.execute("DELETE FROM jewelry_source_exclusivity WHERE batch_id=? AND job_id=?", (bid, jid))
                     superseded += 1
             for stale_jid in stale_job_ids:
                 connection.execute(
@@ -715,10 +716,12 @@ class JewelryJobs:
                     (stale_jid,),
                 )
                 connection.execute("DELETE FROM jewelry_source_ranges WHERE job_id=?", (stale_jid,))
+                connection.execute("DELETE FROM jewelry_source_exclusivity WHERE job_id=?", (stale_jid,))
             connection.execute(
                 "DELETE FROM jewelry_sources WHERE job_id NOT IN (SELECT id FROM jewelry_jobs)"
             )
             connection.execute("DELETE FROM jewelry_source_ranges WHERE job_id NOT IN (SELECT id FROM jewelry_jobs)")
+            connection.execute("DELETE FROM jewelry_source_exclusivity WHERE job_id NOT IN (SELECT id FROM jewelry_jobs)")
 
         if archive_unedited_drafts and drafts_to_archive:
             pc_archive_root = self.base.root / "archived_pc_drafts"
@@ -753,6 +756,7 @@ class JewelryJobs:
             for jid in stale:
                 connection.execute("DELETE FROM jewelry_sources WHERE job_id=?", (jid,))
                 connection.execute("DELETE FROM jewelry_source_ranges WHERE job_id=?", (jid,))
+                connection.execute("DELETE FROM jewelry_source_exclusivity WHERE job_id=?", (jid,))
             released = connection.total_changes - before
         return {"released_source_locks": released, "archived_pc_drafts": [], "active_kept_drafts": [], "confirmation_required": bool(archive_untracked_pc_drafts)}
 
@@ -1778,6 +1782,7 @@ class JewelryJobs:
         with self.base.connect() as connection, connection:
             connection.execute("DELETE FROM jewelry_sources WHERE batch_id=? AND job_id=?", (job.batch_id, job_id))
             connection.execute("DELETE FROM jewelry_source_ranges WHERE batch_id=? AND job_id=?", (job.batch_id, job_id))
+            connection.execute("DELETE FROM jewelry_source_exclusivity WHERE batch_id=? AND job_id=?", (job.batch_id, job_id))
         return changed
 
     def exclude(self, job_id: str, reason: str) -> JewelryJob:

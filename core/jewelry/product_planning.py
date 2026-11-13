@@ -179,7 +179,11 @@ def auto_plan(jobs, job, request, library):
     already_used = {
         r["sha256"] for r in jobs.ledger.list(job.batch_id) if r["job_id"] != job.job_id
     }
-    reserved = already_used if intent and not intent.reuse_sources else set()
+    reserved = (
+        already_used
+        if intent and not intent.reuse_sources
+        else jobs.ledger.exclusive_sources(job.batch_id, job.job_id)
+    )
     folder = jobs.base.folder(job.job_id) / ("product_scope_" + uuid4().hex)
     placeholder = None
     shots, details = [], []

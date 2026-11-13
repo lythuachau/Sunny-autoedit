@@ -23,6 +23,10 @@ class SourceLedger:
                     "duration_us INTEGER NOT NULL, target_start_us INTEGER NOT NULL, "
                     "PRIMARY KEY(batch_id,job_id,target_start_us))"
                 )
+                connection.execute(
+                    "CREATE TABLE IF NOT EXISTS jewelry_source_exclusivity (batch_id TEXT NOT NULL, "
+                    "source_hash TEXT NOT NULL, job_id TEXT NOT NULL, PRIMARY KEY(batch_id,source_hash))"
+                )
         finally:
             connection.close()
 
@@ -52,6 +56,13 @@ class SourceLedger:
                         raise ValueError(
                             "Nguồn đã thuộc tác vụ khác; kế hoạch cũ chưa cho phép dùng lại."
                         )
+                    if connection.execute(
+                        "SELECT 1 FROM jewelry_source_exclusivity WHERE batch_id=? AND source_hash=? AND job_id<>?",
+                        (plan.batch_id, shot.asset.sha256, plan.job_id),
+                    ).fetchone():
+                        raise ValueError(
+                            "Nguồn đang dành riêng cho một bài khác trong lô."
+                        )
                 if replace_job_reservations:
                     connection.execute(
                         "DELETE FROM jewelry_sources WHERE batch_id=? AND job_id=?",
@@ -76,6 +87,19 @@ class SourceLedger:
             with connection:
                 connection.execute("BEGIN IMMEDIATE")
                 for shot in plan.shots:
+                    if (
+                        connection.execute(
+                            "SELECT 1 FROM jewelry_source_exclusivity WHERE batch_id=? AND source_hash=? AND job_id<>?",
+                            (plan.batch_id, shot.asset.sha256, plan.job_id),
+                        ).fetchone()
+                        or connection.execute(
+                            "SELECT 1 FROM jewelry_sources WHERE batch_id=? AND source_hash=? AND job_id<>?",
+                            (plan.batch_id, shot.asset.sha256, plan.job_id),
+                        ).fetchone()
+                    ):
+                        raise ValueError(
+                            "Nguồn đang dành riêng cho bài khác; giữ chính sách không dùng lại của bài đó."
+                        )
                     if not plan.product_scope.get("reuse_sources", True) and (
                         connection.execute(
                             "SELECT 1 FROM jewelry_sources WHERE batch_id=? AND source_hash=? AND job_id<>?",
@@ -90,6 +114,10 @@ class SourceLedger:
                             "Giỏ bài đã chọn không dùng lại nguồn giữa các bài; cần phân bổ nguồn khác."
                         )
                 if replace:
+                    connection.execute(
+                        "DELETE FROM jewelry_source_exclusivity WHERE batch_id=? AND job_id=?",
+                        (plan.batch_id, plan.job_id),
+                    )
                     connection.execute(
                         "DELETE FROM jewelry_source_ranges WHERE batch_id=? AND job_id=?",
                         (plan.batch_id, plan.job_id),
@@ -113,6 +141,28 @@ class SourceLedger:
                         for s in plan.shots
                     ],
                 )
+                if not plan.product_scope.get("reuse_sources", True):
+                    connection.executemany(
+                        "INSERT OR IGNORE INTO jewelry_source_exclusivity VALUES (?,?,?)",
+                        [
+                            (plan.batch_id, s.asset.sha256, plan.job_id)
+                            for s in plan.shots
+                        ],
+                    )
+        finally:
+            connection.close()
+
+    def exclusive_sources(self, batch_id: str, job_id: str) -> set[str]:
+        connection = sqlite3.connect(self.path, timeout=15)
+        try:
+            return {
+                r[0]
+                for r in connection.execute(
+                    "SELECT source_hash FROM jewelry_source_exclusivity WHERE batch_id=? AND job_id<>? "
+                    "UNION SELECT source_hash FROM jewelry_sources WHERE batch_id=? AND job_id<>?",
+                    (batch_id, job_id, batch_id, job_id),
+                )
+            }
         finally:
             connection.close()
 
