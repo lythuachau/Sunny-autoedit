@@ -53,7 +53,7 @@
     return rows.length ? rows : ['Nhập nội dung xem thử'];
   }
 
-  function layoutText(ctx, text, appearance, family = 'Arial') {
+  function layoutText(ctx, text, appearance, family = 'Arial', autoWrap = true) {
     const size = clamp(appearance.size ?? 8, 1, 100) * WIDTH / 100;
     const ranges = highlights(text, appearance.highlight);
     const glyphs = [];
@@ -71,7 +71,7 @@
     for (const glyph of glyphs) {
       const line = lines.at(-1);
       if (glyph.glyph === '\n') { lines.push([]); width = 0; continue; }
-      if (width + glyph.width > WIDTH * .82 && line.length) {
+      if (autoWrap && width + glyph.width > WIDTH * .82 && line.length) {
         const space = line.findLastIndex(item => /\s/u.test(item.glyph));
         const carry = space > 0 ? line.splice(space + 1) : [];
         if (space > 0) line.pop();

@@ -129,11 +129,12 @@ def _tokens(text: str) -> list[str]:
     return TOKEN.findall(unicodedata.normalize("NFC", text).casefold())
 
 
-def _protected_cuts(components: list[dict], settings) -> set[int]:
+def _protected_cuts(components: list[dict], settings, extra_phrases=()) -> set[int]:
     text = unicodedata.normalize("NFC", " ".join(item["text"] for item in components))
     matches = list(TOKEN.finditer(text))
     tokens = [match.group().casefold() for match in matches]
     phrases = [_tokens(value) for value in PHRASES]
+    phrases.extend(_tokens(value) for value in extra_phrases)
     appearance = getattr(settings, "appearance", None)
     highlight = getattr(appearance, "highlight", None)
     phrases.extend(
@@ -229,12 +230,18 @@ def has_internal_sentence_end(text: str) -> bool:
 
 
 def pack_phrase_components(
-    components: list[dict], settings, canonical_script: str = ""
+    components: list[dict],
+    settings,
+    canonical_script: str = "",
+    *,
+    word_limit=None,
+    products=(),
+    display_cost=None,
 ) -> list[dict]:
     if not components:
         return []
     paragraphs = _paragraph_cuts(components, canonical_script)
-    protected = _protected_cuts(components, settings) - paragraphs
+    protected = _protected_cuts(components, settings, products) - paragraphs
     tokens = [_tokens(item["text"]) for item in components]
     count = len(components)
     best = [inf] * count + [0.0]
@@ -242,6 +249,7 @@ def pack_phrase_components(
     for start in range(count - 1, -1, -1):
         text = ""
         word_count = 0
+        display_words = 0
         for end in range(start + 1, count + 1):
             item = components[end - 1]
             if end > start + 1:
@@ -254,6 +262,9 @@ def pack_phrase_components(
                     break
             text = f"{text} {item['text']}".strip()
             word_count += len(tokens[end - 1])
+            display_words += len(item["text"].split())
+            if word_limit is not None and display_words > word_limit:
+                break
             duration = (item["end_us"] - components[start]["start_us"]) / 1_000_000
             if end > start + 1 and (
                 word_count > settings.max_words + 2
@@ -262,6 +273,8 @@ def pack_phrase_components(
             ):
                 break
             cost = 8 + 0.15 * (word_count - min(settings.max_words, 6)) ** 2
+            if display_cost is not None:
+                cost += display_cost(text)
             cost += max(0, word_count - settings.max_words) * 2
             cost += (40 if duration < 1 else 0) + max(0, 1.1 - duration) * 60
             cost += max(0, len(text) / max(0.001, duration) - 22) * 0.3
@@ -279,8 +292,16 @@ def pack_phrase_components(
                 last = tokens[end - 1][-1] if tokens[end - 1] else ""
                 following = tokens[end][0] if tokens[end] else ""
                 if not TERMINAL.search(item["text"]):
-                    cost += 12 if last in DANGLING else 0
-                    cost += 6 if following in PARTICLES else 0
+                    cost += (
+                        (80 if word_limit is not None else 12)
+                        if last in DANGLING
+                        else 0
+                    )
+                    cost += (
+                        (24 if word_limit is not None else 6)
+                        if following in PARTICLES
+                        else 0
+                    )
                 if components[end]["text"][:1].isupper() and item["text"][-1:] in {
                     "á",
                     "ạ",

@@ -9,7 +9,7 @@
   }
 
   function textLayer(ctx, kind, text, app, family) {
-    const layout = M.layoutText(ctx, text, app, family), center = M.point(app.x_percent, app.y_percent);
+    const layout = M.layoutText(ctx, text, app, family, kind !== 'captions'), center = M.point(app.x_percent, app.y_percent);
     const box = {kind, x: center.x - layout.width / 2, y: center.y - layout.height / 2, width: layout.width, height: layout.height};
     ctx.save();
     ctx.globalAlpha = M.clamp(app.opacity_percent ?? 100, 0, 100) / 100;

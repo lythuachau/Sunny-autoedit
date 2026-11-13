@@ -19,7 +19,7 @@
   function textLayout(pr) {
     const products = [...new Set((currentLiveState?.taxonomy?.products || []).flatMap(row => [row.name, ...(row.aliases || [])]).filter(name => typeof name === 'string' && name.trim()))];
     const input = {text:state.sample.captions, title:state.sample.title ?? (pr.title.text || 'Sunny Gems\nVẻ đẹp từ thiên nhiên'), products,
-      settings:{max_words:pr.captions.max_words, max_characters:pr.captions.max_characters, first_line_words:pr.captions.first_line_words ?? 4}, title_case:pr.product_title_case !== false};
+      settings:{max_words:pr.captions.max_words, max_characters:pr.captions.max_characters, first_line_words:Math.min(pr.captions.first_line_words ?? 4,4)}, title_case:pr.product_title_case !== false};
     const key = JSON.stringify(input);
     if (layoutState.pending && layoutState.pending !== key) {
       clearTimeout(layoutState.timer); layoutState.request?.abort(); layoutState.pending = '';
@@ -145,7 +145,7 @@
     if (state.selected !== 'logo' && !/^#[a-f\d]{6}$/i.test(position.color || '')) warnings.push('Mã màu chưa đủ 6 ký tự HEX; preview tạm dùng trắng.');
     if (STG.presSubTab === 'stickers') warnings.push('Sticker được hiển thị bằng tài nguyên native trong CapCut; khung này xem bố cục chữ và logo.');
     if (position?.animations?.enabled) warnings.push('Hoạt ảnh đã chọn sẽ áp dụng khi dựng; preview hiện là bố cục tĩnh.');
-    if (state.selected === 'captions') warnings.push('Xuống dòng và tên sản phẩm dùng chung bộ xử lý với draft. Thời gian mẫu là minh họa; nhóm phụ đề thật còn phụ thuộc mốc audio.');
+    if (state.selected === 'captions') warnings.push('Tối đa 2 hàng × 4 từ; điểm ngắt và tên sản phẩm dùng chung bộ xử lý với draft. Thời gian mẫu là minh họa; nhóm phụ đề thật còn phụ thuộc mốc audio.');
     setText('stgPreviewLayerStatus', selected?.enabled ? 'Lớp đang bật · chỉnh trên bản cấu hình chưa lưu' : 'Đang xem thử lớp TẮT · bật lớp trong cấu hình để đưa vào bản dựng');
     setText('stgPreviewFontStatus', state.selected === 'logo' ? 'Logo giữ tỷ lệ ảnh gốc; kích thước và vị trí theo bản nháp.' : (state.selected === 'title' ? titleFont.status : captionFont.status));
     setText('stgPreviewWarnings', warnings.join(' '));

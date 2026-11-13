@@ -5557,19 +5557,19 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
           </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
             <div>
-              <label class="field-label">Số từ tối đa mỗi câu phụ đề (1 – 20)</label>
-              <input type="number" min="1" max="20" step="1" class="input-3d mono" value="${cp.max_words}" oninput="ensurePresentation().captions.max_words=Math.round(numVal(this.value, 6)); markSettingsDirty();">
+              <label class="field-label">Số từ mục tiêu mỗi cụm (1 – 8)</label>
+              <input type="number" min="1" max="8" step="1" class="input-3d mono" value="${Math.min(cp.max_words,8)}" oninput="if(this.value !== '' && this.validity.valid) { ensurePresentation().captions.max_words=Number(this.value); markSettingsDirty(); }">
             </div>
             <div>
               <label class="field-label">Số ký tự tối đa mỗi cụm (10 – 150)</label>
               <input type="number" min="10" max="150" step="1" class="input-3d mono" value="${cp.max_characters}" oninput="ensurePresentation().captions.max_characters=Math.round(numVal(this.value, 45)); markSettingsDirty();">
             </div>
             <div>
-              <label class="field-label" for="stgCaptionFirstLine">Số từ tối đa dòng trên (mặc định 4)</label>
-              <input id="stgCaptionFirstLine" type="number" min="1" max="8" step="1" class="input-3d mono" value="${cp.first_line_words ?? 4}" oninput="if(this.value !== '' && this.validity.valid) { ensurePresentation().captions.first_line_words=Number(this.value); markSettingsDirty(); }">
+              <label class="field-label" for="stgCaptionFirstLine">Số từ tối đa mỗi hàng (1 – 4)</label>
+              <input id="stgCaptionFirstLine" type="number" min="1" max="4" step="1" class="input-3d mono" value="${Math.min(cp.first_line_words ?? 4,4)}" oninput="if(this.value !== '' && this.validity.valid) { ensurePresentation().captions.first_line_words=Number(this.value); markSettingsDirty(); }">
             </div>
           </div>
-          <p class="atelier-field-hint">Đếm theo từ cách nhau bằng khoảng trắng. Ưu tiên ngắt theo cụm nghĩa, phần còn lại xuống dòng dưới; không đổi thời gian/audio. Cụm quá dài vẫn dựng và đánh dấu để chỉnh tay.</p>
+          <p class="atelier-field-hint">Tối đa 2 hàng, mỗi hàng không quá 4 từ cách nhau bằng khoảng trắng. Ưu tiên ngắt tự nhiên ở 2–3 từ; nội dung dài chia thành cụm kế tiếp, không bỏ chữ hay thu nhỏ font. Audio/mốc từ gốc giữ nguyên; cụm thiếu mốc tách an toàn vẫn dựng và đánh dấu để căn tay.</p>
         </div>
         ${renderTextAppearanceControls('captions', cp.appearance)}
       `;

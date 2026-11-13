@@ -12,9 +12,9 @@ from .animations import (
     validate_text_animations,
 )
 from .caption_display import title_case_products
+from .caption_timing import DISPLAY_POLICIES, layout_captions
 from .caption_timing import POLICY as CAPTION_POLICY
 from .caption_timing import SUPPORTED_POLICIES as CAPTION_POLICIES
-from .caption_timing import layout_captions
 from .media import file_hash
 from .stickers import add_stickers, inspect_stickers, validate_stickers
 from .subtitles import correct_subtitles
@@ -182,7 +182,9 @@ def validate_presentation(plan, configuration, library) -> None:
         )
 
 
-def text_segment(library, text: str, start: int, duration: int, appearance):
+def text_segment(
+    library, text: str, start: int, duration: int, appearance, *, auto_wrapping=True
+):
     font = font_options(library).get(appearance.font_resource_id)
     background = appearance.background
     segment = library.TextSegment(
@@ -195,7 +197,7 @@ def text_segment(library, text: str, start: int, duration: int, appearance):
             color=rgb(appearance.color),
             alpha=appearance.opacity_percent / 100,
             align=1,
-            auto_wrapping=True,
+            auto_wrapping=auto_wrapping,
         ),
         clip_settings=library.ClipSettings(
             transform_x=appearance.x_percent / 50, transform_y=appearance.y_percent / 50
@@ -294,6 +296,7 @@ def add_presentation(
                     row["start_us"],
                     row["duration_us"],
                     presentation.captions.appearance,
+                    auto_wrapping=False,
                 ),
                 "Captions",
             )
@@ -395,7 +398,7 @@ def inspect_presentation(
                     "text": title_case_products(
                         presentation.title.text, plan.caption_products
                     )
-                    if caption_policy == CAPTION_POLICY
+                    if caption_policy in DISPLAY_POLICIES
                     and presentation.product_title_case is not False
                     else presentation.title.text,
                     "start_us": start,
@@ -469,6 +472,13 @@ def inspect_presentation(
                 segment, row["start_us"], row["duration_us"]
             ):
                 issues.append(f"Nội dung hoặc mốc chữ {name} lệch cấu hình")
+            if name == "Captions" and caption_policy == CAPTION_POLICY:
+                lines = body.get("text", "").splitlines()
+                limit = min(presentation.captions.first_line_words or 4, 4)
+                if len(lines) > 2 or any(len(line.split()) > limit for line in lines):
+                    issues.append("Phụ đề vượt giới hạn 2 hàng hoặc số từ mỗi hàng")
+                if material.get("force_apply_line_max_width") is not False:
+                    issues.append("Phụ đề còn tự xuống dòng ngoài bố cục đã chốt")
             if material.get(
                 "font_resource_id", ""
             ) != appearance.font_resource_id or not _near(

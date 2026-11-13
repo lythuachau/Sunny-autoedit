@@ -8,8 +8,11 @@ from .caption_display import format_caption, title_case_products
 from .caption_phrases import has_internal_sentence_end, pack_phrase_components
 from .subtitles import correct_subtitles, spoken_script
 
-POLICY = "display_aware_v3"
-SUPPORTED_POLICIES = frozenset({"overlap_safe_v1", "phrase_aware_v2", POLICY})
+POLICY = "two_line_four_words_v4"
+DISPLAY_POLICIES = frozenset({"display_aware_v3", POLICY})
+SUPPORTED_POLICIES = frozenset(
+    {"overlap_safe_v1", "phrase_aware_v2", *DISPLAY_POLICIES}
+)
 REPORT_NAME = "sunny_caption_review.json"
 
 
@@ -61,8 +64,27 @@ def layout_captions(
         )
     if not words:
         text = spoken_script(canonical_script)
+        if text and policy == POLICY:
+            components = [
+                {
+                    "text": text,
+                    "start_us": 0,
+                    "end_us": audio.duration_us,
+                    "reasons": [
+                        "Thiếu mốc từ; các cụm hiển thị tạm trong khoảng audio, cần căn tay."
+                    ],
+                }
+            ]
+            return _display_rows(
+                result,
+                _bounded_components(components, settings, products),
+                settings,
+                products,
+                title_case,
+                global_reasons,
+            )
         if text:
-            if policy == POLICY:
+            if policy in DISPLAY_POLICIES:
                 text = format_caption(
                     text, settings, products, title_case=title_case
                 ).text
@@ -127,20 +149,106 @@ def layout_captions(
             result.merged_overlap_count += len(group) - 1
             start_index = index + 1
 
+    if policy == POLICY:
+        components = _bounded_components(components, settings, products)
     packed = (
-        pack_phrase_components(components, settings, canonical_script)
+        pack_phrase_components(
+            components,
+            settings,
+            canonical_script,
+            word_limit=min(settings.first_line_words or 4, 4) * 2,
+            products=products or [],
+            display_cost=lambda text: _bounded_break_cost(text, settings, products),
+        )
+        if policy == POLICY
+        else pack_phrase_components(components, settings, canonical_script)
         if policy != "overlap_safe_v1"
         else _pack_overlap_components(components, settings)
     )
-    if policy == POLICY and title_case:
+    return _display_rows(result, packed, settings, products, title_case, global_reasons)
+
+
+def _bounded_components(components, settings, products):
+    limit = min(settings.first_line_words or 4, 4) * 2
+    bounded = []
+    for component in components:
+        units = component["text"].split()
+        if len(units) <= limit:
+            bounded.append(component)
+            continue
+        chunks = pack_phrase_components(
+            [
+                {
+                    "text": text,
+                    "start_us": index * 300_000,
+                    "end_us": (index + 1) * 300_000,
+                    "reasons": [],
+                }
+                for index, text in enumerate(units)
+            ],
+            settings,
+            word_limit=limit,
+            products=products or [],
+            display_cost=lambda text: _bounded_break_cost(text, settings, products),
+        )
+        duration = component["end_us"] - component["start_us"]
+        if duration < len(chunks):
+            raise ValueError(
+                "Khoảng audio quá ngắn để hiển thị đủ cụm phụ đề không chồng nhau."
+            )
+        offset = 0
+        previous_end = component["start_us"]
+        for index, chunk in enumerate(chunks):
+            offset += len(chunk["text"].split())
+            end = max(
+                previous_end + 1,
+                min(
+                    component["end_us"] - (len(chunks) - index - 1),
+                    component["start_us"] + duration * offset // len(units),
+                ),
+            )
+            bounded.append(
+                chunk
+                | {
+                    "start_us": previous_end,
+                    "end_us": end,
+                    "reasons": component["reasons"]
+                    + chunk["reasons"]
+                    + [
+                        "Nhóm chữ dài thiếu mốc tách an toàn; đã chia khoảng hiển thị tạm, cần căn tay."
+                    ],
+                }
+            )
+            previous_end = end
+    return bounded
+
+
+def _bounded_break_cost(text, settings, products):
+    return 4 * max(
+        0,
+        format_caption(
+            text, settings, products, title_case=False, bounded=True
+        ).break_cost,
+    )
+
+
+def _display_rows(result, packed, settings, products, title_case, global_reasons):
+    policy = result.policy
+    if policy in DISPLAY_POLICIES and title_case:
         texts = title_case_products(
             "\n".join(" ".join(row["text"].split()) for row in packed), products
         ).split("\n")
         for row, text in zip(packed, texts, strict=True):
             row["text"] = text
     for index, row in enumerate(packed):
-        if policy == POLICY:
-            display = format_caption(row["text"], settings, products, title_case=False)
+        if policy in DISPLAY_POLICIES:
+            display = format_caption(
+                row["text"],
+                settings,
+                products,
+                title_case=False,
+                bounded=policy == POLICY,
+            )
             row["text"] = display.text
             row["reasons"] += display.warnings
         duration = row["end_us"] - row["start_us"]

@@ -1610,6 +1610,8 @@ class StudioWebServer:
                             _log(f"  Chia phụ đề theo câu/cụm nghĩa: {timing.get('caption_count', 0)} đoạn; giữ chữ kịch bản và mốc nhận dạng, không chia đều thời gian.")
                         if timing.get("policy") == "display_aware_v3":
                             _log("  Bố cục chữ: xuống dòng theo cụm nghĩa và giới hạn dòng trên; tên sản phẩm theo danh mục đã chốt.")
+                        if timing.get("policy") == "two_line_four_words_v4":
+                            _log(f"  Phụ đề: {timing.get('caption_count', 0)} cụm · tối đa 2 hàng, mỗi hàng tối đa 4 từ; ưu tiên ngắt tự nhiên, giữ mốc từ/audio gốc và đánh dấu cụm cần căn tay.")
                         if timing.get("manual_count"):
                             _log(f"  ⚠️ Phụ đề có {timing['manual_count']} cụm cần sửa tay; vẫn tiếp tục dựng và đánh dấu trên timeline, không đổi audio/mốc từ gốc.")
                     if planned_job.verification.get("audio_fallback"):
