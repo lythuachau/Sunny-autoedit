@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .editor_operations import workflow_lock
 from .media import file_hash
 from .project import LOCAL_ZONE, atomic_json, fingerprint
+from .source_models import values
 
 POLICY = "confirmed_product_scope_v1"
 SKU = r"^(?:ID_\d+|[A-Z]+\d{3,})$"
@@ -118,10 +119,12 @@ class IntentCommand(ScopeModel):
 class SourceSegment(ScopeModel):
     start_us: int = Field(ge=0, strict=True)
     end_us: int = Field(gt=0, strict=True)
-    sku_ids: list[str] = Field(default_factory=list, max_length=20)
+    sku_ids: list[str] = Field(default_factory=list, max_length=1)
     neutral: bool = False
-    attributes: dict[str, str] = Field(default_factory=dict)
+    attributes: dict[str, str | list[str]] = Field(default_factory=dict)
     actions: list[str] = Field(default_factory=list, max_length=30)
+    variant_ids: list[str] = Field(default_factory=list, max_length=30)
+    ambiguous_labels: bool = False
 
     @model_validator(mode="after")
     def valid_segment(self):
@@ -135,12 +138,18 @@ class SourceSegment(ScopeModel):
         if (
             len(self.attributes) > 20
             or any(
-                not k.strip() or not v.strip() or len(k) > 100 or len(v) > 200
+                not k.strip()
+                or not values(v)
+                or len(k) > 100
+                or any(len(x) > 200 for x in values(v))
                 for k, v in self.attributes.items()
             )
             or any(not v.strip() or len(v) > 150 for v in self.actions)
         ):
             raise ValueError("Nhãn nguồn cần nội dung ngắn, rõ ràng.")
+        self.ambiguous_labels = len(self.variant_ids) > 1 or any(
+            len(values(v)) > 1 for v in self.attributes.values()
+        )
         return self
 
 
@@ -174,6 +183,11 @@ class ProductScopeStore:
         self.folder = project.catalog / "PRODUCT_SCOPE"
 
     def _read(self, kind: str, key: str) -> dict | None:
+        from .source_catalog import SourceCatalog
+
+        current = SourceCatalog(self.project).record(kind, key)
+        if current:
+            return current
         path = self.folder / kind / f"{key}.json"
         if not path.is_file():
             return None
@@ -204,6 +218,29 @@ class ProductScopeStore:
         return self._read("identities", source_hash)
 
     def _save(self, kind: str, key: str, expected: int, payload: dict) -> dict:
+        from .source_catalog import SourceCatalog
+
+        catalog = SourceCatalog(self.project)
+        if catalog.path.is_file():
+            with catalog.transaction() as connection:
+                record = catalog.save_record(kind, key, expected, payload, connection)
+                if kind == "intents":
+                    links = catalog.record("links", key, connection) or {}
+                    hashes = payload["intent"].get("source_hashes", [])
+                    catalog.save_record(
+                        "links",
+                        key,
+                        links.get("revision", 0),
+                        {
+                            "content_id": key,
+                            "script_hash": payload["script_hash"],
+                            "source_hashes": hashes or links.get("source_hashes", []),
+                            "allow_library": not bool(hashes),
+                        },
+                        connection,
+                    )
+            catalog.mirror()
+            return record
         current = self._read(kind, key)
         digest = fingerprint(payload)
         if current and current.get("payload_fingerprint") == digest:
@@ -259,7 +296,7 @@ class ProductScopeStore:
         with workflow_lock(self.project.root):
             rows = [
                 i
-                for i in self.project.broll_metadata_index().get("items", [])
+                for i in inventory(self.project).get("items", [])
                 if i.get("sha256") == command.source_hash
             ]
             path = next(
@@ -281,6 +318,10 @@ class ProductScopeStore:
             media = probe_media(path)
             valid_skus = {p["sku_id"] for p in self.project.skus()}
             segments = sorted(command.segments, key=lambda s: s.start_us)
+            if len({sku for segment in segments for sku in segment.sku_ids}) > 1:
+                raise ValueError(
+                    "Mỗi video chỉ thuộc một sản phẩm; các đoạn chỉ phân biệt biến thể, thuộc tính và hành động."
+                )
             if any(
                 set(s.sku_ids) - valid_skus or s.end_us > media.duration_us
                 for s in segments
@@ -301,7 +342,7 @@ class ProductScopeStore:
             )
 
 
-def inventory(project, index: dict | None = None) -> dict:
+def legacy_inventory(project, index: dict | None = None) -> dict:
     index = index if index is not None else project.broll_metadata_index()
     groups = defaultdict(list)
     for item in index.get("items", []):
@@ -355,12 +396,16 @@ def inventory(project, index: dict | None = None) -> dict:
                 source.get("raw_attributes") or source.get("attributes") or {}
             ).items():
                 if value:
-                    attrs[key].add(text_key(str(value)))
+                    attrs[key].update(text_key(v) for v in values(value))
         skus = sorted({r["sku_id"] for r in rows if r.get("sku_id")})
         identity = store.identity(digest)
         conflict = len(skus) != 1 or any(len(v) > 1 for v in attrs.values())
         state = (
-            "confirmed" if identity else "conflict" if conflict else "catalog_confirmed"
+            identity.get("state", "confirmed")
+            if identity
+            else "conflict"
+            if conflict
+            else "catalog_confirmed"
         )
         path = Path(row.get("path", "")).resolve()
         stat = path.stat() if live else None
@@ -419,6 +464,12 @@ def inventory(project, index: dict | None = None) -> dict:
         "conflict_count": sum(i["identity_state"] == "conflict" for i in result),
         "revision": fingerprint(result),
     }
+
+
+def inventory(project, index: dict | None = None) -> dict:
+    from .source_catalog import SourceCatalog
+
+    return SourceCatalog(project).overlay(legacy_inventory(project, index))
 
 
 def scene_scope(intent: ProductIntent, script: str, start: int, end: int) -> dict:
@@ -538,10 +589,16 @@ def evaluate_sources(
                     continue
             elif not visible or not visible.issubset(set(scope["sku_ids"])):
                 continue
+            if segment.get("ambiguous_labels") and (
+                scope["required_attributes"] or scope["require_action"]
+            ):
+                continue
             if any(
-                text_key(segment["attributes"].get(k, ""))
-                not in {text_key(v) for v in values}
-                for k, values in scope["required_attributes"].items()
+                not (
+                    {text_key(v) for v in values(segment["attributes"].get(k, []))}
+                    & {text_key(v) for v in allowed}
+                )
+                for k, allowed in scope["required_attributes"].items()
             ):
                 continue
             if scope["require_action"] and text_key(scope["action"]) not in {
@@ -605,6 +662,17 @@ def content_readiness(project, content: dict, stock: dict | None = None) -> dict
         if script[a:b].strip()
     ]
     available = {i["sha256"]: i for ev in evaluations for i in ev["candidates"]}
+    intervals = defaultdict(set)
+    for evaluation in evaluations:
+        for candidate in evaluation["candidates"]:
+            segment = candidate["segment"]
+            intervals[candidate["sha256"]].add((segment["start_us"], segment["end_us"]))
+    usable_us = 0
+    for ranges in intervals.values():
+        end = 0
+        for start, stop in sorted(ranges):
+            usable_us += max(0, stop - max(start, end))
+            end = max(end, stop)
     missing = sum(not ev["candidates"] for ev in evaluations)
     state = (
         "needs_confirmation"
@@ -621,9 +689,7 @@ def content_readiness(project, content: dict, stock: dict | None = None) -> dict
         "intent_revision": status["revision"],
         "sku_id": intent.primary_sku_id if intent else "",
         "required_attributes": intent.required_attributes if intent else {},
-        "pool_seconds": round(
-            sum(i["duration_us"] for i in available.values()) / 1e6, 1
-        ),
+        "pool_seconds": round(usable_us / 1e6, 1),
         "detail": "Chờ xác nhận sản phẩm. Dựng bản nháp dùng khung chờ, không mượn SKU khác."
         if state == "needs_confirmation"
         else f"{missing} đoạn chưa có nguồn đúng. Dựng khung chờ có marker để bổ sung."
@@ -660,7 +726,7 @@ def library_index(project, original: dict, scope_data: dict) -> dict:
             k: v
             for k, v in (segments[0]["attributes"] if segments else {}).items()
             if all(
-                text_key(segment["attributes"].get(k, "")) == text_key(v)
+                set(values(segment["attributes"].get(k, []))) == set(values(v))
                 for segment in segments
             )
         }
@@ -671,11 +737,11 @@ def library_index(project, original: dict, scope_data: dict) -> dict:
                 "sku_id": codes[0] if len(codes) == 1 else "",
                 "product_name": " / ".join(names.get(s, s) for s in codes)
                 or ("Cảnh trung tính" if segments else "Chờ xác nhận nhãn nguồn"),
-                "raw_attributes": common,
-                "attributes": common,
-                "color": common.get("color", ""),
-                "variant": common.get("quality", ""),
-                "other": common.get("condition", ""),
+                "raw_attributes": {k: " | ".join(values(v)) for k, v in common.items()},
+                "attributes": {k: " | ".join(values(v)) for k, v in common.items()},
+                "color": " | ".join(values(common.get("color", []))),
+                "variant": " | ".join(values(common.get("quality", []))),
+                "other": " | ".join(values(common.get("condition", []))),
             }
         )
     return original | {"items": rows, "total_videos": len(rows)}
@@ -745,7 +811,7 @@ def stream_source(handler, project, source_hash: str) -> None:
     row = next(
         (
             i
-            for i in project.broll_metadata_index().get("items", [])
+            for i in inventory(project).get("items", [])
             if i.get("sha256") == source_hash and Path(i.get("path", "")).is_file()
         ),
         None,

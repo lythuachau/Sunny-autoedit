@@ -133,6 +133,9 @@ class StudioWebServer:
         from .workflow_reviews import WorkflowReviews
 
         self.workflow_reviews = WorkflowReviews(self)
+        from .source_workspace import SourceWorkspace
+
+        self.sources = SourceWorkspace(self)
 
         studio = self
 
@@ -287,6 +290,8 @@ class StudioWebServer:
                     from .workstation_http import handle_browser
                     if handle_browser(studio, self):
                         return
+                    if studio.sources.handle(self):
+                        return
                     if path.startswith("/api/content/tts/"):
                         self._check_speech_origin()
                         first = lambda name, default="": query.get(name, [default])[0]
@@ -396,6 +401,7 @@ class StudioWebServer:
                         "/ui/editor_preview_model.js", "/ui/editor_preview_canvas.js",
                         "/ui/editor_presentation_preview.js", "/ui/editor_presentation_preview.css",
                         "/ui/studio_product_scope.js", "/ui/studio_product_scope.css",
+                        "/ui/source_workspace.js", "/ui/source_workspace.css", "/ui/source_hash_worker.js",
                     ):
                         self._send_file(studio.workspace / "ui" / Path(path).name)
                     elif path in ("/content_studio.js", "/ui/content_studio.js"):
@@ -508,6 +514,8 @@ class StudioWebServer:
                 try:
                     from .workstation_http import handle_browser
                     if handle_browser(studio, self, post=True):
+                        return
+                    if studio.sources.handle(self, post=True):
                         return
                     length = int(self.headers.get("Content-Length", "0"))
                     sku_scope = ""
@@ -870,7 +878,9 @@ class StudioWebServer:
                 if p.get("production_date") == production_date
             ]
         scan_data = proj.load_daily_scan(production_date)
-        meta_idx = self.presentation_preview.broll_index(proj.broll_metadata_index(), proj.broll)
+        raw_index = proj.broll_metadata_index()
+        self.sources.ensure(proj, raw_index)
+        meta_idx = self.presentation_preview.broll_index(raw_index, proj.broll)
         broll_batches_today = proj.list_broll_batches(production_date)
         cfg = self.settings.load()
         prefs = self._load_form_preferences()
@@ -896,6 +906,7 @@ class StudioWebServer:
             "tiktok_policy_reference": list(TIKTOK_POLICY_CATEGORIES),
             "metadata_index": meta_idx,
             "product_scope": product_scope,
+            "source_workspace": self.sources.state(proj, product_scope["inventory"]),
             "broll_batches_today": broll_batches_today,
             "capcut_env": check_capcut_environment(proj.root),
             "transitions": self._curated_transitions(cfg),

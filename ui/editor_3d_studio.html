@@ -3369,6 +3369,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
 
   function uploadEditorChecklistBroll(sIdx) {
     const item = window._editorScanItems[sIdx];
+    if (item && window.SunnySources) { window.SunnySources.openContent(item.content_id); return; }
     if (item) jumpToUpload(item.sku_id || '', item.product_name || '', item.color || '', item.variant || '');
   }
 
@@ -3514,6 +3515,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   }
 
   function openAtelierBrollLibrary(skuId = '') {
+    if (window.SunnySources) { window.SunnySources.openLibrary(skuId); return; }
     switchEditorTab(3);
     setAtelierBrollPane('library');
     if (skuId) {
@@ -3760,6 +3762,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     const previousSelected = new Set(previousInputs.filter(input => input.checked).map(input => input.value));
     currentLiveState = data;
     window.SunnyProductScope?.render(data);
+    window.SunnySources?.render(data);
     const contents = data.contents || [];
     const skus = data.skus || [];
     const metaIdx = data.metadata_index || {};
@@ -3794,7 +3797,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
             <div class="atelier-pixel-card-head"><span class="atelier-pixel-index">HỒ SƠ ${String(idx+1).padStart(2,'0')}</span><span class="badge-3d ${hasAudio ? 'badge-stock' : 'badge-need'}">${hasAudio ? 'Có audio' : 'Chờ audio'}</span></div>
             <h3>${escHtml(titleLabel)}</h3>
             <p>${escHtml(c.script_preview || '')}${(c.script_preview || '').length ? '…' : ''}</p>
-            <div class="atelier-pixel-card-footer">${hasAudio ? durSec+' giây audio' : 'Gắn audio trong Content để bắt đầu dựng'}</div>
+            <div class="atelier-pixel-card-footer" style="justify-content:space-between;flex-wrap:wrap"><span>${hasAudio ? durSec+' giây audio' : 'Gắn audio trong Content để bắt đầu dựng'}</span><button type="button" class="atelier-text-action" data-sw="content-sources" data-cid="${escHtml(c.content_id)}">Nguồn cho bài →</button></div>
           </article>
         `;
       }).join('');
@@ -6967,5 +6970,7 @@ const link = gl => {
 <script src="/ui/editor_presentation_preview.js"></script>
 <link rel="stylesheet" href="/ui/studio_product_scope.css">
 <script src="/ui/studio_product_scope.js"></script>
+<link rel="stylesheet" href="/ui/source_workspace.css">
+<script src="/ui/source_workspace.js"></script>
 </body>
 </html>

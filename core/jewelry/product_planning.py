@@ -19,6 +19,7 @@ from .product_scope import (
     text_key,
 )
 from .project import atomic_json, fingerprint
+from .source_models import values as source_values
 from .subtitles import DIRECTION, TOKEN, correct_subtitles
 
 
@@ -243,9 +244,9 @@ def auto_plan(jobs, job, request, library):
                 candidate.get("actions", []) + [candidate.get("description", "")]
             )
             preferred = sum(
-                text_key(candidate["attributes"].get(k, ""))
-                in {text_key(v) for v in values}
-                for k, values in evaluation["scope"]
+                bool({text_key(v) for v in source_values(candidate["attributes"].get(k, []))}
+                & {text_key(v) for v in allowed})
+                for k, allowed in evaluation["scope"]
                 .get("preferred_attributes", {})
                 .items()
             )
