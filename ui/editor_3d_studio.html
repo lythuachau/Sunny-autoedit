@@ -1402,6 +1402,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
 <script src="/ui/studio_cursor.js" defer></script>
 <link rel="stylesheet" href="/ui/editor_workflow.css">
 <link rel="stylesheet" href="/ui/editor_workstation.css">
+<link rel="stylesheet" href="/ui/editor_presentation_preview.css">
 </head>
 <body data-theme="atelier" data-studio-cursor="editor">
 <div id="atelierLetterGlitch" aria-hidden="true"><canvas></canvas></div>
@@ -1737,6 +1738,24 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
         <!-- TAB 9: KẾT NỐI & HỆ THỐNG -->
         <div class="stg-pane" id="stgPane_system"></div>
       </main>
+      <aside class="settings-preview-3d" id="stgPresentationPreview" aria-labelledby="stgPreviewHeading" hidden>
+        <div class="settings-preview-head"><h3 id="stgPreviewHeading">Xem trước trực tiếp</h3><button type="button" class="btn-3d" id="stgPreviewExpand" aria-expanded="false">Phóng lớn</button></div>
+        <p class="preview-disclaimer">Bố cục mô phỏng · 1080 × 1920. Vị trí theo tọa độ draft; cỡ chữ, viền và bóng cần đối chiếu khi mở CapCut.</p>
+        <div class="settings-preview-controls"><select class="select-3d" id="stgPreviewLayer" aria-label="Lớp đang chỉnh"><option value="title">Tiêu đề</option><option value="captions">Phụ đề</option><option value="logo">Logo</option></select></div>
+        <div class="settings-preview-controls"><label><input type="checkbox" id="stgPreviewAll" checked> Xem tổng thể</label><label><input type="checkbox" id="stgPreviewGuides" checked> Đường căn</label></div>
+        <p id="stgPreviewLayerStatus" class="preview-status" role="status"></p>
+        <div class="settings-preview-stage"><canvas id="stgPreviewCanvas" width="1080" height="1920" tabindex="0" aria-label="Xem trước video dọc. Kéo lớp đã chọn để đổi vị trí; dùng phím mũi tên để căn chỉnh."></canvas></div>
+        <p class="preview-hint">Kéo chữ/logo để đặt vị trí. Phím mũi tên: 1%; giữ Shift: 5%. Khung nét đứt là vùng tham chiếu, không xuất vào video.</p>
+        <div class="settings-preview-fields"><label>X (%)<input class="input-3d mono" type="number" min="-100" max="100" step="0.1" id="stgPreviewX"></label><label>Y (%)<input class="input-3d mono" type="number" min="-100" max="100" step="0.1" id="stgPreviewY"></label></div>
+        <div class="settings-preview-align"><button type="button" class="btn-3d" data-preview-align="top">Đặt trên</button><button type="button" class="btn-3d" data-preview-align="middle">Giữa khung</button><button type="button" class="btn-3d" data-preview-align="bottom">Đặt dưới</button><button type="button" class="btn-3d" data-preview-align="horizontal">Giữa ngang</button><button type="button" class="btn-3d" data-preview-align="vertical">Giữa dọc</button><button type="button" class="btn-3d" data-preview-align="reset">Vị trí ban đầu</button></div>
+        <label class="preview-label" for="stgPreviewSample">Nội dung xem thử · không sửa kịch bản</label><textarea class="input-3d" id="stgPreviewSample" rows="3" maxlength="1000"></textarea>
+        <div class="settings-preview-controls" id="stgPreviewCaptionControls" hidden><button type="button" class="btn-3d" id="stgPreviewPrevious">← Câu</button><span id="stgPreviewCaptionIndex"></span><button type="button" class="btn-3d" id="stgPreviewNext">Câu →</button></div>
+        <p id="stgPreviewFontStatus" class="preview-hint"></p><p id="stgPreviewWarnings" class="preview-warning" role="status"></p>
+        <label class="preview-label" for="stgPreviewBackground">Nền kiểm tra độ dễ đọc</label><select class="select-3d" id="stgPreviewBackground"><option value="dark">Nền tối</option><option value="light">Nền sáng</option></select>
+        <div class="preview-source-actions"><button type="button" class="btn-3d" id="stgPreviewPickImage">Chọn ảnh từ máy</button><button type="button" class="btn-3d" id="stgPreviewClearImage">Bỏ ảnh nền</button><input type="file" accept="image/png,image/jpeg,image/webp" id="stgPreviewImageFile" hidden></div>
+        <p id="stgPreviewAssetStatus" role="status"></p>
+        <details><summary>Độ chính xác &amp; phạm vi xem trước</summary><p>Font có tài nguyên sẽ được tải từ cache CapCut hoặc font cài trên PC này. Khi thiếu font, khung dùng Arial và hiện thông báo.</p><p>Phụ đề là câu mẫu, chưa phải timestamp lời đọc. Hoạt ảnh và sticker riêng của CapCut được kiểm tra trong CapCut, không giả lập thành hiệu ứng khác.</p><p>Ảnh B-roll là khung hình gốc, chưa áp bộ lọc/phơi sáng. Chỉnh ở đây chỉ thay bản nháp cấu hình; bấm Lưu cấu hình mới áp dụng cho lượt dựng mới.</p></details>
+      </aside>
     </div>
   </div>
 </div>
@@ -4266,6 +4285,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
 
   function markSettingsDirty(isDirty = true) {
     STG.dirty = isDirty;
+    window.SunnyPresentationPreview?.refresh();
     const b = document.getElementById('stgDirtyBadge');
     if (!b || !STG.draft) return;
     if (isDirty) {
@@ -4293,6 +4313,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   }
 
   function closeSettingsModal() {
+    window.SunnyPresentationPreview?.pause();
     document.getElementById('settingsModalOverlay').classList.remove('open');
     document.querySelector('.atelier-shell').inert = false;
     document.body.classList.remove('atelier-settings-open');
@@ -4341,6 +4362,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     else if (t === 'import') renderStgImport();
     else if (t === 'audio') renderStgAudio();
     else if (t === 'system') renderStgSystem();
+    window.SunnyPresentationPreview?.sync();
   }
 
   async function saveFullSettings() {
@@ -5350,7 +5372,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
         <div style="display:grid; grid-template-columns:1.5fr 1fr 1fr 1fr; gap:10px; margin-bottom:10px;">
           <div>
             <label class="field-label">Tìm &amp; Chọn Font CapCut</label>
-            <input class="input-3d" style="margin-bottom:4px; padding:5px 9px; font-size:11.5px;" placeholder="🔎 Gõ tên font để lọc nhanh..." value="${escHtml(STG.fontSearch[kind] || '')}" oninput="STG.fontSearch['${kind}']=this.value; renderStgPresentation();">
+            <input class="input-3d" style="margin-bottom:4px; padding:5px 9px; font-size:11.5px;" data-preview-font-search="${kind}" placeholder="🔎 Gõ tên font để lọc nhanh..." value="${escHtml(STG.fontSearch[kind] || '')}" oninput="if(window.SunnyPresentationPreview) SunnyPresentationPreview.searchFonts(this, '${kind}'); else { STG.fontSearch['${kind}']=this.value; renderStgPresentation(); }">
             <select class="select-3d" onchange="${pathExpr}.font_resource_id=this.value; markSettingsDirty();">
               <option value="">(Font mặc định hệ thống)</option>
               ${matchedFonts.map(f => `<option value="${escHtml(f.resource_id)}" ${app.font_resource_id === f.resource_id ? 'selected' : ''}>${escHtml(f.name)}</option>`).join('')}
@@ -5358,7 +5380,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
           </div>
           <div>
             <label class="field-label">Cỡ chữ (1–100) &amp; In đậm</label>
-            <input type="number" min="1" max="100" step="0.5" class="input-3d mono" value="${app.size}" onchange="${pathExpr}.size=numVal(this.value, 8); markSettingsDirty();">
+            <input type="number" min="1" max="100" step="0.5" class="input-3d mono" value="${app.size}" oninput="${pathExpr}.size=numVal(this.value, 8); markSettingsDirty();">
             <label style="display:flex; align-items:center; gap:6px; margin-top:6px; font-size:12px; font-weight:700; cursor:pointer;">
               <input type="checkbox" ${app.bold ? 'checked' : ''} onchange="${pathExpr}.bold=this.checked; markSettingsDirty();"> Chữ In Đậm (Bold)
             </label>
@@ -5366,8 +5388,8 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
           <div>
             <label class="field-label">Màu chữ (#HEX) &amp; Bóng chữ</label>
             <div style="display:flex; gap:5px;">
-              <input type="color" value="${app.color}" style="width:42px; height:38px; border-radius:8px; border:1px solid var(--border-3d); cursor:pointer;" onchange="${pathExpr}.color=this.value.toUpperCase(); markSettingsDirty(); renderStgPresentation();">
-              <input class="input-3d mono" value="${escHtml(app.color)}" onchange="${pathExpr}.color=this.value.trim(); markSettingsDirty();">
+              <input type="color" data-preview-color="color" value="${app.color}" style="width:42px; height:38px; border-radius:8px; border:1px solid var(--border-3d); cursor:pointer;" oninput="${pathExpr}.color=this.value.toUpperCase(); markSettingsDirty();">
+              <input class="input-3d mono" data-preview-color="color" value="${escHtml(app.color)}" oninput="${pathExpr}.color=this.value.trim(); markSettingsDirty();">
             </div>
             <label style="display:flex; align-items:center; gap:6px; margin-top:6px; font-size:12px; font-weight:700; cursor:pointer;">
               <input type="checkbox" ${app.shadow ? 'checked' : ''} onchange="${pathExpr}.shadow=this.checked; markSettingsDirty();"> Đổ bóng chữ (Shadow)
@@ -5376,9 +5398,9 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
           <div>
             <label class="field-label">Vị trí X / Y % &amp; Độ rõ %</label>
             <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px;">
-              <input type="number" min="-100" max="100" class="input-3d mono" style="padding:6px;" title="X %" value="${app.x_percent}" onchange="${pathExpr}.x_percent=numVal(this.value, 0); markSettingsDirty();">
-              <input type="number" min="-100" max="100" class="input-3d mono" style="padding:6px;" title="Y %" value="${app.y_percent}" onchange="${pathExpr}.y_percent=numVal(this.value, 0); markSettingsDirty();">
-              <input type="number" min="0" max="100" class="input-3d mono" style="padding:6px;" title="Opacity %" value="${app.opacity_percent}" onchange="${pathExpr}.opacity_percent=numVal(this.value, 100); markSettingsDirty();">
+              <input type="number" min="-100" max="100" class="input-3d mono" style="padding:6px;" step="0.1" data-preview-position="x_percent" title="X %" value="${app.x_percent}" oninput="${pathExpr}.x_percent=numVal(this.value, 0); markSettingsDirty();">
+              <input type="number" min="-100" max="100" class="input-3d mono" style="padding:6px;" step="0.1" data-preview-position="y_percent" title="Y %" value="${app.y_percent}" oninput="${pathExpr}.y_percent=numVal(this.value, 0); markSettingsDirty();">
+              <input type="number" min="0" max="100" class="input-3d mono" style="padding:6px;" title="Opacity %" value="${app.opacity_percent}" oninput="${pathExpr}.opacity_percent=numVal(this.value, 100); markSettingsDirty();">
             </div>
             <div class="mono" style="font-size:10px; color:var(--text-muted); margin-top:3px;">X% · Y% · Opacity%</div>
           </div>
@@ -5391,11 +5413,11 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;">
               <div>
                 <label class="field-label" style="font-size:10px;">Độ dày viền (0–100)</label>
-                <input type="number" min="0" max="100" class="input-3d mono" style="padding:5px 8px;" value="${app.border_width}" onchange="${pathExpr}.border_width=numVal(this.value, 0); markSettingsDirty();">
+                <input type="number" min="0" max="100" class="input-3d mono" style="padding:5px 8px;" value="${app.border_width}" oninput="${pathExpr}.border_width=numVal(this.value, 0); markSettingsDirty();">
               </div>
               <div>
                 <label class="field-label" style="font-size:10px;">Màu viền</label>
-                <input type="color" value="${app.border_color}" style="width:100%; height:32px; border-radius:8px;" onchange="${pathExpr}.border_color=this.value.toUpperCase(); markSettingsDirty();">
+                <input type="color" data-preview-color="border_color" value="${app.border_color}" style="width:100%; height:32px; border-radius:8px;" oninput="${pathExpr}.border_color=this.value.toUpperCase(); markSettingsDirty();">
               </div>
             </div>
             <label style="display:flex; align-items:center; gap:6px; margin-top:8px; font-size:12px; font-weight:700; cursor:pointer;">
@@ -5404,9 +5426,9 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
             </label>
             ${app.background.enabled ? `
               <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px; margin-top:6px;">
-                <input type="color" value="${app.background.color}" title="Màu nền" style="width:100%; height:32px;" onchange="${pathExpr}.background.color=this.value.toUpperCase(); markSettingsDirty();">
-                <input type="number" min="0" max="100" class="input-3d mono" style="padding:4px 6px;" title="Độ mờ nền %" value="${app.background.opacity_percent}" onchange="${pathExpr}.background.opacity_percent=numVal(this.value, 70); markSettingsDirty();">
-                <input type="number" min="0" max="100" class="input-3d mono" style="padding:4px 6px;" title="Bo góc %" value="${app.background.corner_percent}" onchange="${pathExpr}.background.corner_percent=numVal(this.value, 10); markSettingsDirty();">
+                <input type="color" data-preview-color="background.color" value="${app.background.color}" title="Màu nền" style="width:100%; height:32px;" oninput="${pathExpr}.background.color=this.value.toUpperCase(); markSettingsDirty();">
+                <input type="number" min="0" max="100" class="input-3d mono" style="padding:4px 6px;" title="Độ mờ nền %" value="${app.background.opacity_percent}" oninput="${pathExpr}.background.opacity_percent=numVal(this.value, 70); markSettingsDirty();">
+                <input type="number" min="0" max="100" class="input-3d mono" style="padding:4px 6px;" title="Bo góc %" value="${app.background.corner_percent}" oninput="${pathExpr}.background.corner_percent=numVal(this.value, 10); markSettingsDirty();">
               </div>
             ` : ''}
           </div>
@@ -5417,9 +5439,9 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
               <input type="checkbox" ${app.highlight.enabled ? 'checked' : ''} onchange="${pathExpr}.highlight.enabled=this.checked; markSettingsDirty(); renderStgPresentation();">
               🌟 Nhấn Màu Từ Khóa (Highlight)
             </label>
-            <textarea class="input-3d" rows="2" style="margin-top:6px; font-size:11.5px; padding:6px;" placeholder="Mỗi dòng 1 từ/cụm từ cần tô nổi..." onchange="${pathExpr}.highlight.terms=this.value; markSettingsDirty();">${escHtml(app.highlight.terms)}</textarea>
+            <textarea class="input-3d" rows="2" style="margin-top:6px; font-size:11.5px; padding:6px;" placeholder="Mỗi dòng 1 từ/cụm từ cần tô nổi..." oninput="${pathExpr}.highlight.terms=this.value; markSettingsDirty();">${escHtml(app.highlight.terms)}</textarea>
             <div style="display:flex; gap:8px; align-items:center; margin-top:5px;">
-              <input type="color" value="${app.highlight.color}" style="width:38px; height:30px;" onchange="${pathExpr}.highlight.color=this.value.toUpperCase(); markSettingsDirty();">
+              <input type="color" data-preview-color="highlight.color" value="${app.highlight.color}" style="width:38px; height:30px;" oninput="${pathExpr}.highlight.color=this.value.toUpperCase(); markSettingsDirty();">
               <label style="font-size:11.5px; font-weight:700; display:flex; align-items:center; gap:4px;">
                 <input type="checkbox" ${app.highlight.bold ? 'checked' : ''} onchange="${pathExpr}.highlight.bold=this.checked; markSettingsDirty();"> In đậm từ nhấn
               </label>
@@ -5471,15 +5493,15 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
           <div style="display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px;">
             <div>
               <label class="field-label">Nội dung chữ tiêu đề</label>
-              <input class="input-3d" placeholder="Nhập tiêu đề hiển thị trên video..." value="${escHtml(ti.text)}" onchange="ensurePresentation().title.text=this.value; markSettingsDirty();">
+              <input class="input-3d" placeholder="Nhập tiêu đề hiển thị trên video..." value="${escHtml(ti.text)}" oninput="ensurePresentation().title.text=this.value; markSettingsDirty();">
             </div>
             <div>
               <label class="field-label">Bắt đầu (giây)</label>
-              <input type="number" min="0" step="0.1" class="input-3d mono" value="${ti.start_seconds}" onchange="ensurePresentation().title.start_seconds=numVal(this.value, 0); markSettingsDirty();">
+              <input type="number" min="0" step="0.1" class="input-3d mono" value="${ti.start_seconds}" oninput="ensurePresentation().title.start_seconds=numVal(this.value, 0); markSettingsDirty();">
             </div>
             <div>
               <label class="field-label">Thời lượng (giây)</label>
-              <input type="number" min="0.2" step="0.1" class="input-3d mono" value="${ti.duration_seconds}" onchange="ensurePresentation().title.duration_seconds=numVal(this.value, 3); markSettingsDirty();">
+              <input type="number" min="0.2" step="0.1" class="input-3d mono" value="${ti.duration_seconds}" oninput="ensurePresentation().title.duration_seconds=numVal(this.value, 3); markSettingsDirty();">
             </div>
           </div>
         </div>
@@ -5502,11 +5524,11 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
             <div>
               <label class="field-label">Số từ tối đa mỗi câu phụ đề (1 – 20)</label>
-              <input type="number" min="1" max="20" step="1" class="input-3d mono" value="${cp.max_words}" onchange="ensurePresentation().captions.max_words=Math.round(numVal(this.value, 6)); markSettingsDirty();">
+              <input type="number" min="1" max="20" step="1" class="input-3d mono" value="${cp.max_words}" oninput="ensurePresentation().captions.max_words=Math.round(numVal(this.value, 6)); markSettingsDirty();">
             </div>
             <div>
               <label class="field-label">Số ký tự tối đa mỗi dòng (10 – 150)</label>
-              <input type="number" min="10" max="150" step="1" class="input-3d mono" value="${cp.max_characters}" onchange="ensurePresentation().captions.max_characters=Math.round(numVal(this.value, 45)); markSettingsDirty();">
+              <input type="number" min="10" max="150" step="1" class="input-3d mono" value="${cp.max_characters}" oninput="ensurePresentation().captions.max_characters=Math.round(numVal(this.value, 45)); markSettingsDirty();">
             </div>
           </div>
         </div>
@@ -5543,23 +5565,23 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
           <div style="display:grid; grid-template-columns:repeat(5, 1fr); gap:10px;">
             <div>
               <label class="field-label">Scale % (1–200)</label>
-              <input type="number" min="1" max="200" class="input-3d mono" value="${lg.scale_percent}" onchange="ensurePresentation().logo.scale_percent=numVal(this.value, 15); markSettingsDirty();">
+              <input type="number" min="1" max="200" class="input-3d mono" value="${lg.scale_percent}" oninput="ensurePresentation().logo.scale_percent=numVal(this.value, 15); markSettingsDirty();">
             </div>
             <div>
               <label class="field-label">Vị trí X %</label>
-              <input type="number" min="-100" max="100" class="input-3d mono" value="${lg.x_percent}" onchange="ensurePresentation().logo.x_percent=numVal(this.value, 35); markSettingsDirty();">
+              <input type="number" min="-100" max="100" class="input-3d mono" step="0.1" data-preview-position="x_percent" value="${lg.x_percent}" oninput="ensurePresentation().logo.x_percent=numVal(this.value, 35); markSettingsDirty();">
             </div>
             <div>
               <label class="field-label">Vị trí Y %</label>
-              <input type="number" min="-100" max="100" class="input-3d mono" value="${lg.y_percent}" onchange="ensurePresentation().logo.y_percent=numVal(this.value, 35); markSettingsDirty();">
+              <input type="number" min="-100" max="100" class="input-3d mono" step="0.1" data-preview-position="y_percent" value="${lg.y_percent}" oninput="ensurePresentation().logo.y_percent=numVal(this.value, 35); markSettingsDirty();">
             </div>
             <div>
               <label class="field-label">Opacity %</label>
-              <input type="number" min="0" max="100" class="input-3d mono" value="${lg.opacity_percent}" onchange="ensurePresentation().logo.opacity_percent=numVal(this.value, 100); markSettingsDirty();">
+              <input type="number" min="0" max="100" class="input-3d mono" value="${lg.opacity_percent}" oninput="ensurePresentation().logo.opacity_percent=numVal(this.value, 100); markSettingsDirty();">
             </div>
             <div>
               <label class="field-label">Thời lượng (s, trống=hết bài)</label>
-              <input type="number" min="0.2" step="0.5" class="input-3d mono" value="${lg.duration_seconds ?? ''}" placeholder="Toàn bài" onchange="ensurePresentation().logo.duration_seconds=(this.value.trim()===''?null:numVal(this.value, 5)); markSettingsDirty();">
+              <input type="number" min="0.2" step="0.5" class="input-3d mono" value="${lg.duration_seconds ?? ''}" placeholder="Toàn bài" oninput="ensurePresentation().logo.duration_seconds=(this.value.trim()===''?null:numVal(this.value, 5)); markSettingsDirty();">
             </div>
           </div>
         </div>
@@ -5619,6 +5641,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
         ${bodyHtml}
       </div>
     `;
+    window.SunnyPresentationPreview?.sync();
   }
 
   function randomHex32() {
@@ -5668,6 +5691,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       const lg = ensurePresentation().logo;
       lg.path = verData.path;
       lg.sha256 = verData.sha256;
+      window.SunnyPresentationPreview?.setLogo(verData.preview_url, verData.sha256);
       lg.enabled = true;
       markSettingsDirty();
       renderStgPresentation();
@@ -5688,6 +5712,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       const lg = ensurePresentation().logo;
       lg.path = verData.path;
       lg.sha256 = verData.sha256;
+      window.SunnyPresentationPreview?.setLogo(verData.preview_url, verData.sha256);
       markSettingsDirty();
       renderStgPresentation();
       showToast(verData.message);
@@ -6891,5 +6916,8 @@ const link = gl => {
 <dialog class="workflow-dialog" id="workflowDialog" aria-labelledby="workflowDialogTitle" aria-describedby="workflowDialogStatus"><h2 id="workflowDialogTitle"></h2><div id="workflowDialogBody"></div><p id="workflowDialogStatus" class="workflow-dialog-status" role="status"></p><div class="workflow-dialog-actions"><button type="button" id="workflowDialogCancel" class="btn-3d">Quay lại</button><button type="button" id="workflowDialogConfirm" class="btn-3d btn-primary-3d"></button></div></dialog>
 <script src="/ui/editor_workflow.js"></script>
 <script src="/ui/editor_workstation.js"></script>
+<script src="/ui/editor_preview_model.js"></script>
+<script src="/ui/editor_preview_canvas.js"></script>
+<script src="/ui/editor_presentation_preview.js"></script>
 </body>
 </html>

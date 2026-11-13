@@ -49,6 +49,7 @@ from .material_catalog import with_selected_items
 from .media import file_hash
 from .models import JewelryRequest
 from .presentation import font_options, validate_logo
+from .presentation_preview import PresentationPreview, cached_font
 from .preset_imports import PresetImports, PresetRecognition, PresetSelection
 from .project import (
     DEFAULT_PROJECT_ROOT,
@@ -125,6 +126,7 @@ class StudioWebServer:
         self.lock = threading.RLock()
         self.sku_confirmations: dict[str, dict] = {}
         self.speech = VibiSpeech(self.store_root / "vibi_speech")
+        self.presentation_preview = PresentationPreview()
         self.workflow_confirmations = ConfirmationStore()
         self.build_tasks = BuildTasks(self)
         self.handoffs = HandoffService(self)
@@ -384,6 +386,8 @@ class StudioWebServer:
                         "/ui/studio_brand_shine.js", "/ui/studio_brand_shine.css",
                         "/ui/studio_cursor.js", "/ui/studio_cursor.css",
                         "/ui/content_cursor.json", "/ui/editor_cursor.json",
+                        "/ui/editor_preview_model.js", "/ui/editor_preview_canvas.js",
+                        "/ui/editor_presentation_preview.js", "/ui/editor_presentation_preview.css",
                     ):
                         self._send_file(studio.workspace / "ui" / Path(path).name)
                     elif path in ("/content_studio.js", "/ui/content_studio.js"):
@@ -400,6 +404,25 @@ class StudioWebServer:
                             self._send_file(logo_file)
                         else:
                             self._send_json(404, {"error": "Không tìm thấy file logo"})
+                    elif path == "/api/editor/presentation/image":
+                        self._check_editor_origin(navigation=True)
+                        body = studio.presentation_preview.image(query.get("token", [""])[0])
+                        self.send_response(200)
+                        self.send_header("Content-Type", "image/png")
+                        self.send_header("Content-Length", str(len(body)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.end_headers()
+                        self.wfile.write(body)
+                    elif path == "/api/editor/presentation/font":
+                        self._check_editor_origin(navigation=True)
+                        rid = query.get("resource_id", [""])[0]
+                        option = font_options(mate_library()).get(rid)
+                        if option is None:
+                            raise ValueError("Font không nằm trong danh sách CapCut.")
+                        prefs = studio._load_form_preferences()
+                        cache = prefs.get("effect_cache_dir") or default_effect_cache()
+                        self._send_file(cached_font(Path(cache) if cache else None, option.value))
                     elif path == "/api/state":
                         root_str = (
                             query.get("project_root", [studio.default_project_root])[0]
@@ -821,7 +844,7 @@ class StudioWebServer:
                 if p.get("production_date") == production_date
             ]
         scan_data = proj.load_daily_scan(production_date)
-        meta_idx = proj.broll_metadata_index()
+        meta_idx = self.presentation_preview.broll_index(proj.broll_metadata_index(), proj.broll)
         broll_batches_today = proj.list_broll_batches(production_date)
         cfg = self.settings.load()
         prefs = self._load_form_preferences()
@@ -2077,6 +2100,9 @@ class StudioWebServer:
                 "available_parameters": [p.model_dump() for p in color_parameters()],
             },
             "fonts": self._fonts_catalog_payload(),
+            "logo_preview_url": self.presentation_preview.register(
+                Path(cfg.automation.presentation.logo.path), "image", digest=cfg.automation.presentation.logo.sha256
+            ) if cfg.automation and cfg.automation.presentation and cfg.automation.presentation.logo.path else "",
             "animations": self._animation_catalog_payload(),
             "stickers_catalog": stickers_cat,
             "effect_parameter_specs": eff_specs,
@@ -2348,6 +2374,7 @@ class StudioWebServer:
             "path": str(src),
             "sha256": sha,
             "file_name": src.name,
+            "preview_url": self.presentation_preview.register(src, "image", digest=sha),
             "message": f"Đã xác minh ảnh Logo '{src.name}' (SHA256: {sha[:12]}...)",
         }
 
