@@ -6,7 +6,8 @@
   if (!panel || !canvas || !M || !renderer) return;
   const shell = panel.closest('.settings-shell-3d');
   const state = {selected: 'title', background: 'dark', sample: {title: null, captions: 'Mỗi viên đá là một câu chuyện. Sunny Gems gửi trao vẻ đẹp dịu dàng.'}, captionIndex: 0, images: new Map(), fonts: new Map(), bounds: [], logoUrl: '', logoHash: '', frame: 0, drag: null, draft: null, initial: {}, localImage: null, localRequest: 0, lastTitle: ''};
-  const presentation = () => STG.draft?.automation?.presentation;
+  const fallbackPresentation = defaultPresentationObj();
+  const presentation = () => STG.draft?.automation?.presentation || fallbackPresentation;
   const layoutState = {key:'', value:null, pending:'', timer:0, request:null, error:''};
   const active = () => !panel.hidden && !document.hidden && $('settingsModalOverlay').classList.contains('open');
   const target = () => state.selected === 'logo' ? presentation()?.logo : presentation()?.[state.selected]?.appearance;
@@ -111,6 +112,7 @@
   function draw() {
     if (!active() || !presentation()) return;
     const pr = presentation(), selected = pr[state.selected], position = target();
+    for (const control of panel.querySelectorAll('#stgPreviewX, #stgPreviewY, [data-preview-align]')) control.disabled = !STG.draft?.automation?.presentation;
     if (state.lastTitle !== pr.title.text) { state.lastTitle = pr.title.text; state.sample.title = null; }
     const sharedLayout = textLayout(pr), captions = sharedLayout.rows;
     state.captionIndex = Math.min(state.captionIndex, captions.length - 1);
@@ -146,7 +148,7 @@
     if (STG.presSubTab === 'stickers') warnings.push('Sticker được hiển thị bằng tài nguyên native trong CapCut; khung này xem bố cục chữ và logo.');
     if (position?.animations?.enabled) warnings.push('Hoạt ảnh đã chọn sẽ áp dụng khi dựng; preview hiện là bố cục tĩnh.');
     if (state.selected === 'captions') warnings.push('Tối đa 2 hàng × 4 từ; điểm ngắt và tên sản phẩm dùng chung bộ xử lý với draft. Thời gian mẫu là minh họa; nhóm phụ đề thật còn phụ thuộc mốc audio.');
-    setText('stgPreviewLayerStatus', selected?.enabled ? 'Lớp đang bật · chỉnh trên bản cấu hình chưa lưu' : 'Đang xem thử lớp TẮT · bật lớp trong cấu hình để đưa vào bản dựng');
+    setText('stgPreviewLayerStatus', selected?.enabled ? (STG.dirty ? 'Lớp đang bật · có thay đổi chưa lưu' : 'Lớp đang bật · cấu hình đã lưu') : 'Đang xem thử lớp TẮT · bật lớp trong cấu hình để đưa vào bản dựng');
     setText('stgPreviewFontStatus', state.selected === 'logo' ? 'Logo giữ tỷ lệ ảnh gốc; kích thước và vị trí theo bản nháp.' : (state.selected === 'title' ? titleFont.status : captionFont.status));
     setText('stgPreviewWarnings', warnings.join(' '));
     setText('stgPreviewAssetStatus', background?.status === 'loading' ? 'Đang lấy một khung hình B-roll gốc…' : background?.status === 'error' ? 'Chưa đọc được ảnh B-roll. Chọn nền khác hoặc tải lại dữ liệu Editor.' : state.background === 'local' ? 'Ảnh chỉ nằm trong trình duyệt, không tải lên hoặc thay nguồn dựng.' : row ? 'Ảnh B-roll gốc · chưa áp bộ lọc/phơi sáng.' : '');
@@ -154,7 +156,7 @@
 
   function updatePosition(x, y) {
     const layer = target();
-    if (!layer) return;
+    if (!layer || !STG.draft?.automation?.presentation) return;
     layer.x_percent = Math.round(M.clamp(x, -100, 100) * 10) / 10;
     layer.y_percent = Math.round(M.clamp(y, -100, 100) * 10) / 10;
     if (STG.presSubTab === state.selected) for (const control of $('stgPane_presentation').querySelectorAll('[data-preview-position]')) control.value = layer[control.dataset.previewPosition];
@@ -163,11 +165,13 @@
 
   function selectLayer(kind) {
     if (!['title', 'captions', 'logo'].includes(kind)) return;
-    state.selected = kind; STG.presSubTab = kind; renderStgPresentation();
+    state.selected = kind; STG.presSubTab = kind;
+    if (STG.activeTab === 'presentation') renderStgPresentation();
+    else switchSettingsTab('presentation');
   }
 
   function sync() {
-    const visible = STG.activeTab === 'presentation' && $('settingsModalOverlay').classList.contains('open') && Boolean(presentation());
+    const visible = $('settingsModalOverlay').classList.contains('open') && Boolean(STG.draft);
     panel.hidden = !visible; shell.classList.toggle('has-presentation-preview', visible);
     if (!visible) { pause(); return; }
     if (state.draft !== STG.draft) {

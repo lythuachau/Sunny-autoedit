@@ -400,6 +400,7 @@ class StudioWebServer:
                         "/ui/content_cursor.json", "/ui/editor_cursor.json",
                         "/ui/editor_preview_model.js", "/ui/editor_preview_canvas.js",
                         "/ui/editor_presentation_preview.js", "/ui/editor_presentation_preview.css",
+                        "/ui/editor_settings_workspace.js", "/ui/editor_settings_workspace.css",
                         "/ui/studio_product_scope.js", "/ui/studio_product_scope.css",
                         "/ui/source_workspace.js", "/ui/source_workspace.css", "/ui/source_hash_worker.js",
                     ):

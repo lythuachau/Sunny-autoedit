@@ -4365,6 +4365,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     else if (t === 'audio') renderStgAudio();
     else if (t === 'system') renderStgSystem();
     window.SunnyPresentationPreview?.sync();
+    window.SunnySettingsWorkspace?.sync();
   }
 
   async function saveFullSettings() {
@@ -4926,7 +4927,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       <div class="card-3d">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
           <div>
-            <h3 style="font-size:16px;">✨ Thông Số Hình Ảnh, Làn Da &amp; Bảng Màu HSL (${targets.length} mục đang bật)</h3>
+            <h3 style="font-size:16px;">${STG.imageSubTab === 'skin' ? 'Làm mịn · Làn da' : STG.imageSubTab === 'hsl' ? 'HSL · 8 kênh màu' : 'Điều chỉnh · Cơ bản'}</h3>
             <p style="font-size:12px; color:var(--text-muted);">Ghi trực tiếp vào tài nguyên màu/làm đẹp của từng đoạn B-roll trên CapCut PC.</p>
           </div>
           <div class="stg-subtabs" style="margin:0;">
@@ -4938,6 +4939,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
         ${bodyHtml}
       </div>
     `;
+    window.SunnySettingsWorkspace?.sync();
   }
 
   function renderTargetSliderRow(t, minV, maxV, isDefaultKey, autoInsertOnEdit = false) {
@@ -5001,6 +5003,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   // ---------------- TAB 5: SÁNG TẠO THÊM (6 SUB-TABS) ----------------
   async function renderStgCreative(reloadCat = true) {
     const pane = document.getElementById('stgPane_creative');
+    const renderDraft = STG.draft;
     const c = ensureCreative();
     const sub = STG.creativeSubTab || 'color_filter';
     const animOpts = (STG.serverData && STG.serverData.animations) || { video_in: [], video_out: [] };
@@ -5316,6 +5319,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       `;
     }
 
+    if (STG.draft !== renderDraft || STG.creativeSubTab !== sub) return;
     pane.innerHTML = `
       <div class="card-3d">
         <div class="stg-subtabs">
@@ -5329,6 +5333,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
         ${bodyHtml}
       </div>
     `;
+    window.SunnySettingsWorkspace?.sync();
   }
 
   function toggleEffectItem(rid) {
@@ -5688,6 +5693,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       </div>
     `;
     window.SunnyPresentationPreview?.sync();
+    window.SunnySettingsWorkspace?.sync();
   }
 
   function randomHex32() {
@@ -6969,5 +6975,7 @@ const link = gl => {
 <script src="/ui/studio_product_scope.js"></script>
 <link rel="stylesheet" href="/ui/source_workspace.css">
 <script src="/ui/source_workspace.js"></script>
+<link rel="stylesheet" href="/ui/editor_settings_workspace.css">
+<script src="/ui/editor_settings_workspace.js"></script>
 </body>
 </html>
