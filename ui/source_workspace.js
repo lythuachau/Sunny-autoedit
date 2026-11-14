@@ -5,14 +5,14 @@
   const clone = value => JSON.parse(JSON.stringify(value));
   const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
   const unique = values => [...new Set(values.filter(Boolean))];
-  const paths = {plus:'M12 5v14M5 12h14',upload:'M12 16V3m-5 5 5-5 5 5M4 16v4h16v-4',film:'M4 3h16v18H4zM8 3v18M16 3v18M4 8h4m-4 8h4M16 8h4m-4 8h4',play:'m9 5 11 7-11 7Z',check:'m5 12 4 4L19 6',sound:'m11 5-6 4H2v6h3l6 4ZM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',mute:'m11 5-6 4H2v6h3l6 4ZM16 9l6 6m0-6-6 6',refresh:'M20 7v5h-5M4 17v-5h5M6 6a8 8 0 0 1 14 4M4 14a8 8 0 0 0 14 4',library:'M3 4h18v16H3zM3 9h18M9 9v11',close:'m6 6 12 12M18 6 6 18',link:'m10 14 4-4M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m2 1 2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0',undo:'M4 10h10a6 6 0 0 1 0 12M4 10l6-6M4 10l6 6'};
+  const paths = {plus:'M12 5v14M5 12h14',upload:'M12 16V3m-5 5 5-5 5 5M4 16v4h16v-4',film:'M4 3h16v18H4zM8 3v18M16 3v18M4 8h4m-4 8h4M16 8h4m-4 8h4',play:'m9 5 11 7-11 7Z',check:'m5 12 4 4L19 6',refresh:'M20 7v5h-5M4 17v-5h5M6 6a8 8 0 0 1 14 4M4 14a8 8 0 0 0 14 4',library:'M3 4h18v16H3zM3 9h18M9 9v11',close:'m6 6 12 12M18 6 6 18',link:'m10 14 4-4M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m2 1 2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0',undo:'M4 10h10a6 6 0 0 1 0 12M4 10l6-6M4 10l6 6'};
   const icon = name => `<svg class="sw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name] || paths.film}"/></svg>`;
   const btn = (label,action,kind='',extra='') => `<button type="button" class="sw-button ${kind}" data-sw="${action}" ${extra}>${label}</button>`;
   const labels = {color:'Màu sắc',quality:'Hạng',condition:'Tình trạng',size:'Bản vòng',clarity:'Độ trong'};
   const states = {confirmed:'Đã phân loại',catalog_confirmed:'Nhãn từ kho cũ',conflict:'Cần đối soát',missing_file:'Thiếu tệp NAS',inactive_product:'Sản phẩm ngừng dùng'};
   const files = new Map(), urls = new Map();
   let live=null, source=null, draft=null, selected=new Set(), libSelected=new Set(), busy=false, adding=false, status='', statusKind='', progress=0;
-  let sound=localStorage.getItem('sunny.source.sound')==='on', context=null, workspaceFilter='all', search='', libFilter={}, libLimit=24, lastUndo=[];
+  let workspaceFilter='all', search='', libFilter={}, libLimit=24, lastUndo=[];
   let dialogResolve=null, editingRows=[], dialogSegments=[], editingSegment=-1, appliedLabels=null;
   let profileSearch='', profileDetailKey='';
   const dialog=document.createElement('dialog');dialog.className='sw-dialog source-app';dialog.setAttribute('aria-labelledby','swDialogTitle');document.body.append(dialog);
@@ -21,10 +21,6 @@
     const params=new URLSearchParams({project_root:live.project_root,...query});
     const response=await fetch('/api/editor/sources/'+action+(body?'':'?'+params),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project_root:live.project_root,...body})}:{});
     const data=await response.json();if(!response.ok || data.ok===false)throw new Error(data.error || 'Chưa hoàn tất yêu cầu.');return data;
-  }
-  function tone(ok=true) {
-    if(!sound || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    try { context ||= new (window.AudioContext || window.webkitAudioContext)();context.resume();const o=context.createOscillator(),g=context.createGain();o.connect(g);g.connect(context.destination);o.type='sine';o.frequency.setValueAtTime(ok?660:330,context.currentTime);o.frequency.exponentialRampToValueAtTime(ok?880:270,context.currentTime+.09);g.gain.setValueAtTime(.015,context.currentTime);g.gain.exponentialRampToValueAtTime(.0001,context.currentTime+.14);o.start();o.stop(context.currentTime+.15); } catch {}
   }
   function announce(text,kind='',amount=null){status=text;statusKind=kind;if(amount!==null)progress=amount;document.querySelectorAll('[data-sw-status]').forEach(e=>{e.textContent=text;e.className='sw-status '+kind;});document.querySelectorAll('[data-sw-progress]').forEach(e=>{e.style.width=progress+'%';});}
   function packet(){return live?.contents?.find(p=>p.content_id===draft?.content_id);}
@@ -69,12 +65,19 @@
     const p=packet(),root=$('sourceProfileDetail');if(!root)return;
     if(!p){pauseProfileAudio();root.innerHTML='';root.hidden=true;profileDetailKey='';return;}
     root.hidden=false;const intent=live.product_scope?.intents?.[p.content_id],confirmed=intent?.state==='confirmed'&&(intent.record?.intent?.primary_sku_id || '')===draft.primary_sku_id;
-    const signature=JSON.stringify([live.project_root,p.content_id,p.script_hash,p.updated_at,p.has_audio,p.audio_file_name,intent?.state,intent?.revision,draft.primary_sku_id]);
+    const signature=JSON.stringify([live.project_root,p.content_id,p.script_hash,p.updated_at,p.has_audio,p.audio_file_name,intent?.state,intent?.revision,(live.skus || []).map(sku=>[sku.sku_id,sku.name])]);
     if(signature!==profileDetailKey){
       pauseProfileAudio();profileDetailKey=signature;
       const audioUrl='/api/editor/sources/content-audio?'+new URLSearchParams({project_root:live.project_root,content_id:p.content_id,version:p.updated_at || p.created_at || ''});
-      root.innerHTML=`<div class="sw-between"><div><p class="sw-eyebrow">Hồ sơ đang làm</p><h2>${esc(p.title || p.audio_name || 'Kịch bản')}</h2></div><span class="sw-profile-status">${p.has_audio!==false?'Có audio':'Chờ audio'}</span></div><div class="sw-profile-meta"><span>${esc(skuName(draft.primary_sku_id))}</span><span>${confirmed?'Đã xác nhận sản phẩm':'Chưa xác nhận sản phẩm'}</span><button type="button" class="sw-subtle" data-product-intent="${esc(p.content_id)}">Phạm vi sản phẩm</button></div><div class="sw-profile-media"><div><h3>Kịch bản</h3><div class="sw-profile-script" tabindex="0" aria-label="Kịch bản đầy đủ">${esc(p.script || p.script_preview || 'Chưa có kịch bản.')}</div></div><div class="sw-profile-voice"><h3>Audio lời đọc</h3>${p.has_audio!==false?`<audio id="swProfileAudio" controls preload="none" src="${esc(audioUrl)}" aria-label="Nghe lời đọc của ${esc(p.title || p.audio_name)}"></audio><p class="sw-small">${esc(p.audio_name || '')} · ${(Number(p.duration_us || 0)/1e6).toFixed(1)} giây</p>`:'<p class="sw-small">Bổ sung audio từ Content để dựng bài này.</p>'}<span id="swProfileSourceCount" class="sw-profile-status"></span><p class="sw-small">Không cần quay đủ các cảnh gợi ý. Nguồn thiếu sẽ dùng khung chờ trong draft, không lấy nhầm sản phẩm.</p></div></div>`;
+      root.innerHTML=`<div class="sw-between"><div><p class="sw-eyebrow">Hồ sơ đang làm</p><h2>${esc(p.title || p.audio_name || 'Kịch bản')}</h2></div><span class="sw-profile-status">${p.has_audio!==false?'Có audio':'Chờ audio'}</span></div>
+        <div class="sw-profile-product"><label class="sw-field"><span>Sản phẩm trong kịch bản · một lựa chọn</span><select id="swPrimary">${skuOptions(draft.primary_sku_id)}</select></label><div class="sw-profile-product-state"><span id="swProductStatus" role="status"></span><button type="button" class="sw-subtle" data-product-intent="${esc(p.content_id)}">Phạm vi sản phẩm</button></div></div>
+        <p id="swProfileScriptNotice" class="sw-notice" hidden>Kịch bản đã thay đổi. Bấm “Đối chiếu nguồn” để xác nhận theo bản mới.</p>
+        <div class="sw-profile-media"><div><h3>Kịch bản</h3><div class="sw-profile-script" tabindex="0" aria-label="Kịch bản đầy đủ">${esc(p.script || p.script_preview || 'Chưa có kịch bản.')}</div></div><div class="sw-profile-voice"><h3>Audio lời đọc</h3>${p.has_audio!==false?`<audio id="swProfileAudio" controls preload="none" src="${esc(audioUrl)}" aria-label="Nghe lời đọc của ${esc(p.title || p.audio_name)}"></audio><p class="sw-small">${esc(p.audio_name || '')} · ${(Number(p.duration_us || 0)/1e6).toFixed(1)} giây</p>`:'<p class="sw-small">Bổ sung audio từ Content để dựng bài này.</p>'}<span id="swProfileSourceCount" class="sw-profile-status"></span><p class="sw-small">Nguồn thiếu sẽ dùng khung chờ trong draft, không lấy nhầm sản phẩm.</p></div></div>`;
     }
+    $('swPrimary').value=draft.primary_sku_id;$('swPrimary').disabled=busy||adding;
+    $('swProductStatus').textContent=confirmed?'Đã xác nhận sản phẩm':'Chưa xác nhận sản phẩm';
+    root.querySelector('[data-product-intent]').disabled=busy||adding;
+    $('swProfileScriptNotice').hidden=p.script_hash===draft.script_hash;
     $('swProfileSourceCount').textContent=draft.rows.length?draft.rows.length+' video trong giỏ bài':'Chưa gắn video · có thể dựng nháp';
   }
   function showWorkspace(){switchEditorTab(1);$('sourceWorkspaceRoot')?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});}
@@ -84,9 +87,6 @@
     if(draft?.content_id!==id){persist();pauseProfileAudio();loadDraft(id);status='';statusKind='';progress=0;}
     try{sessionStorage.setItem(activeProfileKey(),id);}catch{}
     renderWorkspace();switchEditorTab(1);
-  }
-  function showSuggestions(){
-    switchEditorTab(2);const picker=$('editorSuggestionContent');if(picker){picker.value=draft?.content_id || '';filterChecklist('all');}
   }
   function skuOptions(value='',blank=true){return (blank?'<option value="">Chọn một sản phẩm</option>':'')+(live.skus || []).map(s=>`<option value="${esc(s.sku_id)}" ${s.sku_id===value?'selected':''}>${esc(s.name)} · ${esc(s.sku_id)}</option>`).join('');}
   function picker(title,options,chosen,type,group=''){
@@ -121,7 +121,7 @@
     if(!draft || !$('sourceWorkspaceRoot'))return;const p=packet(),rows=visibleRows();
     window.SunnyQuickPreview?.stop();
     renderProfiles();renderProfileDetail();
-    $('sourceWorkspaceRoot').innerHTML=`<section class="sw-panel sw-source-summary"><div class="sw-between"><div><p class="sw-eyebrow">Nguồn của hồ sơ đang chọn</p><h3>Nguồn hình cho bài</h3><p class="sw-small">Phân loại trên máy trước, xác nhận gửi NAS sau. Video đã có được tận dụng lại.</p></div><div class="sw-actions">${btn('Gợi ý cảnh quay','suggestions')}${btn(icon(sound?'sound':'mute'),'sound','sw-icon-only',`aria-label="${sound?'Tắt':'Bật'} âm thanh thao tác" aria-pressed="${sound}"`)}${btn(icon('refresh'),'reload','sw-icon-only','aria-label="Đối chiếu nguồn mới nhất"')}</div></div><div class="sw-source-context"><label class="sw-field"><span>Sản phẩm chính của bài · một lựa chọn</span><select id="swPrimary" ${busy||adding?'disabled':''}>${skuOptions(draft.primary_sku_id)}</select></label><div class="sw-source-totals"><span><b>${draft.rows.filter(r=>!r.existing).length}</b> video mới</span><span><b>${draft.rows.filter(r=>r.existing).length}</b> dùng lại từ kho</span></div></div>${!p?'<p class="sw-notice">Bài này không thuộc ngày đang xem. Chọn lại ngày hoặc kịch bản.</p>':p.script_hash!==draft.script_hash?'<p class="sw-notice">Kịch bản đã thay đổi. Bấm tải lại nháp để xác nhận theo bản mới.</p>':''}</section><section class="sw-panel sw-canvas"><div class="sw-classifier"><div class="sw-classifier-head"><h3>Canvas phân loại <span class="sw-count" data-sw-selected>· ${selected.size} đang chọn</span></h3><div class="sw-actions">${btn(icon('plus')+' Thêm nhãn','term')}${btn(icon('upload')+' Chọn video','files','',busy||adding?'disabled':'')}${btn(icon('library')+' Lấy từ thư viện','library')}</div></div>${labelFields(emptyMeta(draft.primary_sku_id),'swBulkLabels')}<div class="sw-between"><div class="sw-inline"><select id="swApplyMode" aria-label="Cách áp dụng nhãn" style="width:auto"><option value="add">Thêm nhãn đã chọn</option><option value="replace">Thay toàn bộ bộ nhãn</option></select>${btn(icon('check')+' Áp dụng cho video đã chọn','apply','',busy?'disabled':'')}</div><small class="sw-small">Mỗi video chỉ một sản phẩm. Nhiều biến thể / thuộc tính được phép.</small></div></div><div class="sw-canvas-body"><div class="sw-selection"><div class="sw-inline">${btn('Chọn tất cả đang lọc','select-all')}${btn('Bỏ chọn','select-none')}<small class="sw-small">Rê chuột để xem · Bấm card để chọn · Kéo vùng trống để chọn nhiều</small></div><div class="sw-filterbar"><input id="swSearch" type="search" value="${esc(search)}" placeholder="Tìm tên hoặc nhãn…" aria-label="Tìm video trong giỏ bài"><select id="swFilter" aria-label="Lọc trạng thái">${[['all','Tất cả'],['new','Video mới'],['existing','Đã có trong kho'],['pending','Chưa phân loại']].map(([v,n])=>`<option value="${v}" ${workspaceFilter===v?'selected':''}>${n}</option>`).join('')}</select></div></div><div class="sw-grid" id="swGrid" tabindex="0" aria-label="Video trong giỏ kịch bản">${rows.length?cards(rows):`<div class="sw-empty">${icon('upload')}<div><strong>${draft.rows.length?'Chưa có video khớp bộ lọc':'Đưa hình ảnh vào câu chuyện'}</strong><p>Chọn video trên máy hoặc lấy từ thư viện. Tệp chưa gửi lên NAS cho đến khi anh xác nhận.</p></div></div>`}</div><div class="sw-progress" aria-hidden="true"><span data-sw-progress style="width:${progress}%"></span></div><p class="sw-status ${statusKind}" data-sw-status role="status">${esc(status)}</p><div class="sw-footer"><div><label class="sw-checkline"><input id="swAllowLibrary" type="checkbox" ${draft.allow_library?'checked':''} ${busy||adding?'disabled':''}>Cho bổ sung nguồn đúng sản phẩm từ toàn kho</label><small class="sw-small">Gỡ khỏi bài không xóa video trong kho. Draft đã dựng giữ nguyên.</small></div><div class="sw-actions">${btn('Lưu nháp','save-draft')}${btn(icon('undo')+' Hoàn tác nhãn kho','undo','',lastUndo.length?'':'hidden')}${btn(icon(busy?'refresh':'check')+(busy?' Đang xử lý…':draft.import_id?' Tiếp tục / kiểm tra lô':' Xác nhận & gửi lên NAS'),'submit','primary '+(busy?'busy':''),busy||adding||!draft.rows.length?'disabled':'')}</div></div></div></section><input id="swFileInput" type="file" accept="video/*,.mov,.mkv,.avi,.m4v" multiple hidden>`;
+    $('sourceWorkspaceRoot').innerHTML=`${!p?'<p class="sw-notice">Bài này không thuộc ngày đang xem. Chọn lại ngày hoặc kịch bản.</p>':''}<section class="sw-panel sw-canvas"><div class="sw-classifier"><div class="sw-classifier-head"><h3>Canvas phân loại <span class="sw-count" data-sw-selected>· ${selected.size} đang chọn</span></h3><div class="sw-actions">${btn(icon('plus')+' Thêm nhãn','term')}${btn(icon('upload')+' Chọn video','files','',busy||adding?'disabled':'')}${btn(icon('library')+' Lấy từ thư viện','library')}</div></div>${labelFields(emptyMeta(draft.primary_sku_id),'swBulkLabels')}<div class="sw-between"><div class="sw-inline"><select id="swApplyMode" aria-label="Cách áp dụng nhãn" style="width:auto"><option value="add">Thêm nhãn đã chọn</option><option value="replace">Thay toàn bộ bộ nhãn</option></select>${btn(icon('check')+' Áp dụng cho video đã chọn','apply','',busy?'disabled':'')}</div><small class="sw-small">Mỗi video chỉ một sản phẩm. Nhiều biến thể / thuộc tính được phép.</small></div></div><div class="sw-canvas-body"><div class="sw-selection"><div class="sw-inline">${btn('Chọn tất cả đang lọc','select-all')}${btn('Bỏ chọn','select-none')}<small class="sw-small">Rê chuột để xem · Bấm card để chọn · Kéo vùng trống để chọn nhiều</small></div><div class="sw-filterbar"><input id="swSearch" type="search" value="${esc(search)}" placeholder="Tìm tên hoặc nhãn…" aria-label="Tìm video trong giỏ bài"><select id="swFilter" aria-label="Lọc trạng thái">${[['all','Tất cả'],['new','Video mới'],['existing','Đã có trong kho'],['pending','Chưa phân loại']].map(([v,n])=>`<option value="${v}" ${workspaceFilter===v?'selected':''}>${n}</option>`).join('')}</select></div></div><div class="sw-grid" id="swGrid" tabindex="0" aria-label="Video trong giỏ kịch bản">${rows.length?cards(rows):`<div class="sw-empty">${icon('upload')}<div><strong>${draft.rows.length?'Chưa có video khớp bộ lọc':'Đưa hình ảnh vào câu chuyện'}</strong><p>Chọn video trên máy hoặc lấy từ thư viện. Tệp chưa gửi lên NAS cho đến khi anh xác nhận.</p></div></div>`}</div><div class="sw-progress" aria-hidden="true"><span data-sw-progress style="width:${progress}%"></span></div><p class="sw-status ${statusKind}" data-sw-status role="status">${esc(status)}</p><div class="sw-footer"><div><label class="sw-checkline"><input id="swAllowLibrary" type="checkbox" ${draft.allow_library?'checked':''} ${busy||adding?'disabled':''}>Cho bổ sung nguồn đúng sản phẩm từ toàn kho</label><small class="sw-small">Gỡ khỏi bài không xóa video trong kho. Draft đã dựng giữ nguyên.</small></div><div class="sw-actions">${btn(icon('refresh')+' Đối chiếu nguồn','reload')}${btn('Lưu nháp','save-draft')}${btn(icon('undo')+' Hoàn tác nhãn kho','undo','',lastUndo.length?'':'hidden')}${btn(icon(busy?'refresh':'check')+(busy?' Đang xử lý…':draft.import_id?' Tiếp tục / kiểm tra lô':' Xác nhận & gửi lên NAS'),'submit','primary '+(busy?'busy':''),busy||adding||!draft.rows.length?'disabled':'')}</div></div></div></section><input id="swFileInput" type="file" accept="video/*,.mov,.mkv,.avi,.m4v" multiple hidden>`;
     installMarquee();localThumbnails();animateNumbers($('sourceWorkspaceRoot'));
   }
   function updateSelection(library=false){
@@ -198,7 +198,7 @@
     const meta=readLabels($('swBulkLabels')),mode=$('swApplyMode').value;
     const switching=rows.filter(r=>r.metadata.sku_id && r.metadata.sku_id!==meta.sku_id);
     if(switching.length && !await ask('Đổi sản phẩm của '+switching.length+' video?',`<p>Các biến thể và nhãn cũ của những video đổi sản phẩm sẽ được thay bằng bộ nhãn đang chọn.</p><p class="sw-notice">Đây mới là sửa bản nháp. Nhãn trong kho chỉ đổi sau khi anh xác nhận gửi.</p>`,'Đổi trong bản nháp'))return;
-    rows.forEach(row=>{row.metadata=mergeMeta(row.metadata,meta,mode);row.classified=true;});changed();renderWorkspace();announce('Đã phân loại '+rows.length+' video trong bản nháp. Chưa gửi NAS.','success');tone();
+    rows.forEach(row=>{row.metadata=mergeMeta(row.metadata,meta,mode);row.classified=true;});changed();renderWorkspace();announce('Đã phân loại '+rows.length+' video trong bản nháp. Chưa gửi NAS.','success');
   }
   function segmentCard(segment,index){return `<div class="sw-interval" data-segment-index="${index}"><div class="sw-between"><strong>${(segment.start_us/1e6).toFixed(2)}s → ${(segment.end_us/1e6).toFixed(2)}s</strong><div class="sw-actions">${btn('Sửa đoạn','edit-segment','',`data-index="${index}"`)}${btn('Bỏ đoạn','remove-segment','',`data-index="${index}"`)}</div></div><p class="sw-small">${esc([...(segment.variant_ids || []).map(termName),...Object.values(segment.attributes || {}).flat(),...(segment.actions || [])].join(' · ') || 'Theo sản phẩm chính của video')}</p></div>`;}
   function edit(sha,library=false,many=false){
@@ -222,7 +222,7 @@
     try{for(const {row,metadata} of actual){const result=await request('metadata',{source_hash:row.sha256,expected_revision:row.revision,metadata,confirmed:true});lastUndo.push({sha256:row.sha256,revision:result.revision});count++;announce('Đã lưu nhãn '+count+'/'+actual.length);}}
     catch(error){throw new Error('Đã lưu '+count+'/'+actual.length+' video. '+error.message+' Có thể hoàn tác phần đã lưu.');}
     finally{busy=false;await refresh();renderWorkspace();renderLibrary();}
-    announce('Đã cập nhật '+count+' video. Có thể hoàn tác nhãn vừa sửa.','success');tone();
+    announce('Đã cập nhật '+count+' video. Có thể hoàn tác nhãn vừa sửa.','success');
   }
   function diffHTML(changes){return '<div class="sw-diff">'+changes.map(c=>`<article><strong>${esc(c.row.file_name)}</strong><del>Cũ: ${esc(tagged(c.row.original || c.row.metadata).join(' · '))}</del><ins>Mới: ${esc(tagged(c.metadata).join(' · '))}${c.metadata.segments.length?' · '+c.metadata.segments.length+' đoạn':''}</ins><small class="sw-small">${c.row.affected_contents?.length || 0} bài đang liên kết</small></article>`).join('')+'</div>';}
   async function hashFile(file,onProgress){
@@ -244,7 +244,7 @@
         additions.push({sha256:sha,file_name:file.name,size_bytes:file.size,duration_us:0,existing:false,revision:0,state:'new',metadata:emptyMeta(),original:null,classified:false});
       }
       if(additions.length){const lookup=await request('lookup',{hashes:additions.map(r=>r.sha256)}),found=new Map(lookup.items.map(i=>[i.sha256,i]));additions.forEach(row=>{const known=found.get(row.sha256);draft.rows.push(known?serverRow(known):row);selected.add(row.sha256);});}
-      if(additions.length)changed();else persist();announce((attached?'Đã nhận lại '+attached+' tệp trên máy; giữ nguyên tiến độ tải. ':'')+'Đã nhận '+additions.length+' video vào nháp. '+additions.filter(r=>draft.rows.find(i=>i.sha256===r.sha256)?.existing).length+' video đã có được điền nhãn từ kho. Chưa gửi tệp mới lên NAS.','success',0);tone();
+      if(additions.length)changed();else persist();announce((attached?'Đã nhận lại '+attached+' tệp trên máy; giữ nguyên tiến độ tải. ':'')+'Đã nhận '+additions.length+' video vào nháp. '+additions.filter(r=>draft.rows.find(i=>i.sha256===r.sha256)?.existing).length+' video đã có được điền nhãn từ kho. Chưa gửi tệp mới lên NAS.','success',0);
     }finally{adding=false;renderWorkspace();}
   }
   async function refresh(){
@@ -262,7 +262,7 @@
   async function submit(){
     if(busy || !draft.rows.length)return;const p=packet();if(!p)throw new Error('Chọn kịch bản đang có trong ngày làm việc.');
     if(!draft.primary_sku_id)throw new Error('Chọn sản phẩm chính của bài trước khi gửi.');
-    if(p.script_hash!==draft.script_hash)throw new Error('Kịch bản đã đổi. Bấm tải lại trước khi xác nhận.');
+    if(p.script_hash!==draft.script_hash)throw new Error('Kịch bản đã đổi. Bấm “Đối chiếu nguồn” trước khi xác nhận.');
     if(draft.rows.some(r=>!r.classified || !r.metadata.sku_id))throw new Error('Còn video chưa phân loại. Lọc “Chưa phân loại” để xử lý hoặc gỡ khỏi giỏ gửi.');
     const updates=draft.rows.filter(r=>r.existing&&!same(r.metadata,r.original)),newRows=draft.rows.filter(r=>!r.existing),other=draft.rows.filter(r=>r.metadata.sku_id!==draft.primary_sku_id);
     if(!draft.import_id){
@@ -284,11 +284,11 @@
       }
       while(imported.status==='committing'){announce(imported.phase,'',90);await new Promise(r=>setTimeout(r,1100));imported=await request('import',null,{import_id:imported.id});}
       if(imported.status!=='committed')throw new Error(imported.error || 'Lô chưa hoàn tất; có thể tiếp tục, không cần tải lại phần đã nhận.');
-      lastUndo=(imported.result?.changed || []).filter(c=>updates.some(r=>r.sha256===c.sha256));localStorage.removeItem(key());const id=draft.content_id;draft=null;await refresh();loadDraft(id);persist();announce('Đã lưu '+(imported.result?.new_count || 0)+' video mới, tận dụng '+(imported.result?.reused_count || 0)+' video có sẵn. Sản phẩm và giỏ nguồn của bài đã được xác nhận.','success',100);tone();
+      lastUndo=(imported.result?.changed || []).filter(c=>updates.some(r=>r.sha256===c.sha256));localStorage.removeItem(key());const id=draft.content_id;draft=null;await refresh();loadDraft(id);persist();announce('Đã lưu '+(imported.result?.new_count || 0)+' video mới, tận dụng '+(imported.result?.reused_count || 0)+' video có sẵn. Sản phẩm và giỏ nguồn của bài đã được xác nhận.','success',100);
     }finally{busy=false;renderWorkspace();renderLibrary();}
   }
   function addLibrary(hashes){
-    if(!draft)throw new Error('Chọn một bài trước khi lấy nguồn.');let n=0;hashes.forEach(h=>{if(draft.rows.some(r=>r.sha256===h))return;const item=source.items.find(i=>i.sha256===h);if(item){draft.rows.push(serverRow(item));selected.add(h);n++;}});changed();renderWorkspace();showWorkspace();announce('Đã đưa '+n+' video vào giỏ bài. Nhãn kho giữ nguyên.','success');tone();
+    if(!draft)throw new Error('Chọn một bài trước khi lấy nguồn.');let n=0;hashes.forEach(h=>{if(draft.rows.some(r=>r.sha256===h))return;const item=source.items.find(i=>i.sha256===h);if(item){draft.rows.push(serverRow(item));selected.add(h);n++;}});changed();renderWorkspace();showWorkspace();announce('Đã đưa '+n+' video vào giỏ bài. Nhãn kho giữ nguyên.','success');
   }
   function termDialog(){
     showDialog('Thêm lựa chọn phân loại',`<p class="sw-caption">Biến thể thuộc một sản phẩm. Màu, kích thước và hành động không cần tạo thành SKU mới.</p><div class="sw-term-form"><label class="sw-field"><span>Loại lựa chọn</span><select id="swTermKind"><option value="variant">Biến thể</option><option value="attribute">Thuộc tính</option><option value="action">Hành động</option><option value="product">Sản phẩm / SKU</option></select></label><label class="sw-field"><span>Tên</span><input id="swTermName" type="text" maxlength="150" placeholder="Ví dụ: Bản To Trắng"></label><label class="sw-field"><span>Sản phẩm của biến thể</span><select id="swTermSku">${skuOptions(draft?.primary_sku_id)}</select></label><label class="sw-field"><span>Nhóm thuộc tính (khi thêm thuộc tính)</span><input id="swTermGroup" list="swGroupNames" type="text" placeholder="color, size, clarity hoặc nhóm mới"><datalist id="swGroupNames">${unique(source.terms.filter(t=>t.kind==='attribute').map(t=>t.group)).map(g=>`<option value="${esc(g)}">${esc(labels[g] || g)}</option>`).join('')}</datalist></label></div>`,async()=>{
@@ -326,7 +326,6 @@
     const action=button.dataset.sw,sha=button.dataset.sha,library=button.dataset.library==='true';
     if(action==='dialog-close'){closeDialog();return;}
     if(action==='dialog-confirm'){if(!dialogAction)return;button.disabled=true;try{const result=await dialogAction();if(result!==false)closeDialog();}catch(error){if($('swDialogStatus'))$('swDialogStatus').textContent=error.message;}finally{button.disabled=false;}return;}
-    if(action==='sound'){sound=!sound;localStorage.setItem('sunny.source.sound',sound?'on':'off');tone();renderWorkspace();return;}
     if(action==='select-library'){if(!source?.items.some(i=>i.sha256===sha))return;libSelected.has(sha)?libSelected.delete(sha):libSelected.add(sha);updateSelection(true);return;}
     if(busy||adding)return;
     if(action==='select-source'){if(!draft?.rows.some(row=>row.sha256===sha))return;selected.has(sha)?selected.delete(sha):selected.add(sha);updateSelection();return;}
@@ -342,7 +341,6 @@
     if(action==='reload')await reloadDraft();
     if(action==='library')switchEditorTab(3);
     if(action==='workspace')showWorkspace();
-    if(action==='suggestions')showSuggestions();
     if(action==='choose-profile'){openContent(button.dataset.cid);$('sw-profile-'+button.dataset.cid)?.focus({preventScroll:true});}
     if(action==='content-sources')window.SunnySources.openContent(button.dataset.cid);
     if(action==='add-library-one')addLibrary([sha]);
