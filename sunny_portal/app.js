@@ -5,13 +5,15 @@
   let prompts;
   let checking = false;
   let lastFailure = '';
+  let launchSequence = 0;
+  let launchTimer;
   function state(kind, title, detail) {
     $('statusDot').dataset.state = kind;
     $('editorStatus').textContent = title;
     $('editorDetail').textContent = detail;
     $('openEditor').hidden = kind !== 'running';
   }
-  async function check() {
+  async function check(expectedLaunch = null) {
     if (checking) return;
     if (!window.isSecureContext) {
       state('unknown', 'Dùng Launcher để mở Editor', 'Bản web HTTP không kiểm tra localhost từ trình duyệt. Bấm Chạy tool; dùng HTTPS khi đã hoàn tất chứng chỉ. Chưa phản hồi không có nghĩa là chưa cài.');
@@ -27,13 +29,36 @@
       if (!response.ok) throw new Error('HTTP_' + response.status);
       const result = await response.json();
       if (result.application !== 'SunnyTool' || result.launcher !== true || result.runtime_schema !== 1 || result.mode !== 'editor-local' || result.editor_url !== editorUrl || !['running', 'stopped'].includes(result.state) || typeof result.device_name !== 'string') throw new Error('UNEXPECTED_SERVICE');
+      if (expectedLaunch !== null && expectedLaunch !== launchSequence) return;
       lastFailure = '';
       $('updateEditor').href = result.supported_uris?.includes('sunny-editor://update') ? 'sunny-editor://update' : 'sunny-editor://open';
       state(result.state, result.state === 'running' ? 'Editor đang chạy trên PC này' : 'Đã cài · Editor chưa khởi động', result.device_name + ' · Phiên bản ' + result.version + (result.state === 'running' ? ' · Mở phòng dựng để tiếp tục.' : ' · Bấm Khởi động Editor.'));
+      return result;
     } catch (error) {
+      if (expectedLaunch !== null && expectedLaunch !== launchSequence) return;
       lastFailure = error.name === 'AbortError' ? 'TIMEOUT' : error.message;
       state('unknown', 'Chưa xác minh được kết nối', 'Có thể Launcher chưa chạy, trình duyệt chưa cấp quyền hoặc cổng đang bận. Bấm Khởi động nếu đã cài; dùng prompt cài đặt chỉ khi đây là PC mới/chưa có tool.');
     } finally {clearTimeout(timer); checking = false; $('checkEditor').disabled = false;}
+  }
+  function cancelLaunchVerification() {
+    launchSequence += 1;
+    clearTimeout(launchTimer);
+  }
+  function verifyLaunch(sequence, deadline) {
+    launchTimer = setTimeout(async () => {
+      if (sequence !== launchSequence || !window.isSecureContext) return;
+      const result = await check(sequence);
+      if (sequence !== launchSequence) return;
+      if (result?.state === 'running') {
+        window.location.assign(editorUrl);
+        return;
+      }
+      if (Date.now() >= deadline) {
+        state('unknown', 'Chưa xác nhận Editor đã mở', 'Chưa nhận được phản hồi khởi động. Nếu có hộp thoại mở ứng dụng, hãy xác nhận; hoặc mở SunnyTool Editor từ Desktop/Start Menu rồi bấm Kiểm tra PC này. Trạng thái này không xác định tool đã được cài hay chưa.');
+        return;
+      }
+      verifyLaunch(sequence, deadline);
+    }, 1500);
   }
   async function prompt(kind) {
     try {
@@ -45,11 +70,14 @@
       $('promptDialog').showModal();
     } catch (_) {state('unknown', 'Chưa tải được prompt', 'Kiểm tra kết nối tới cổng SunnyTool rồi thử lại. Không có thay đổi nào trên PC.');}
   }
-  $('checkEditor').addEventListener('click', check);
+  $('checkEditor').addEventListener('click', () => check());
   $('startEditor').addEventListener('click', () => {
+    cancelLaunchVerification();
     state('unknown', 'Đã gửi yêu cầu mở Sunny Editor', 'Xác nhận mở ứng dụng nếu trình duyệt hỏi. Launcher sẽ khởi động rồi mở Editor trên PC này; chưa có phản hồi chưa phải là chưa cài.');
+    if (window.isSecureContext) verifyLaunch(launchSequence, Date.now() + 90000);
   });
   $('updateEditor').addEventListener('click', () => {
+    cancelLaunchVerification();
     state('unknown', 'Đã gửi yêu cầu mở phần cập nhật', 'Trong Editor, mở Máy trạm của tôi nếu phần cập nhật chưa hiện. Kiểm tra bản GitHub rồi xác nhận áp dụng khi máy rảnh; không tự cập nhật chỉ vì bấm liên kết này.');
   });
   document.querySelectorAll('[data-prompt]').forEach(button => button.addEventListener('click', () => prompt(button.dataset.prompt)));
