@@ -1849,7 +1849,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     if (input.value === today) return;
     if (document.activeElement === input || document.querySelector('dialog[open], #settingsModalOverlay.open')) return;
     if (brollVariantTabs.some(tab => tab.status !== 'uploaded' || tab.noteDirtyOnNas)) return;
-    if (document.getElementById('btnEditorRunScan').disabled || window.SunnyWorkflow?.isBusy?.()) return;
+    if (document.getElementById('btnEditorRunScan').disabled || window.SunnyWorkflow?.isBusy?.() || window.SunnySources?.isBusy?.()) return;
     input.value = today;
     loadEditorLiveState();
     showToast('Đã chuyển ngày làm việc sang ' + today + ' theo giờ Việt Nam.');
