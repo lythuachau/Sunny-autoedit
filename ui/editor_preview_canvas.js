@@ -15,22 +15,24 @@
     ctx.globalAlpha = M.clamp(app.opacity_percent ?? 100, 0, 100) / 100;
     const bg = app.background;
     if (bg?.enabled) {
-      const px = layout.size * M.number(bg.width_percent, 14) / 100, py = layout.size * M.number(bg.height_percent, 14) / 100;
+      const paddingScale = bg.style === 2 ? 1.25 : 2.5;
+      const px = layout.size * M.number(bg.width_percent, 14) / 100 * paddingScale, py = layout.size * M.number(bg.height_percent, 14) / 100 * paddingScale;
+      const height = Math.max(layout.height, layout.size * 1.125);
       ctx.save();
       ctx.globalAlpha *= M.clamp(bg.opacity_percent ?? 70, 0, 100) / 100;
       ctx.fillStyle = M.color(bg.color, '#000000');
       ctx.beginPath();
-      ctx.roundRect(box.x - px + layout.size * M.number(bg.x_percent) / 100, box.y - py - layout.size * M.number(bg.y_percent) / 100,
-        box.width + 2 * px, box.height + 2 * py, Math.min(layout.size * M.clamp(bg.corner_percent, 0, 100) / 100, (box.height + 2 * py) / 2));
+      ctx.roundRect(box.x - px + layout.size * M.number(bg.x_percent) / 100, center.y - height / 2 - py - layout.size * M.number(bg.y_percent) / 100,
+        box.width + 2 * px, height + 2 * py, Math.min(layout.size * M.clamp(bg.corner_percent, 0, 100) / 100, (height + 2 * py) / 2));
       ctx.fill(); ctx.restore();
     }
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
     ctx.lineWidth = layout.size * M.clamp(app.border_width, 0, 100) / 100 * .4;
     ctx.strokeStyle = M.color(app.border_color, '#000000');
-    for (let index = 0; index < layout.lines.length; index++) {
-      const line = layout.lines[index], lineWidth = line.reduce((sum, glyph) => sum + glyph.width, 0);
-      let x = center.x - lineWidth / 2;
-      const y = box.y + index * layout.lineHeight + layout.size * .93;
+    for (let index = 0; index < layout.rows.length; index++) {
+      const line = layout.rows[index];
+      let x = center.x - line.width / 2;
+      const y = box.y + index * layout.lineHeight + layout.ascent;
       if (app.shadow) {
         const shadow = app.shadow_settings || {opacity_percent:100, blur:15, distance:5, angle:-45};
         const angle = M.clamp(shadow.angle, -180, 180) * Math.PI / 180;
@@ -40,13 +42,14 @@
         ctx.shadowOffsetY = -Math.sin(angle) * M.clamp(shadow.distance, 0, 100);
       }
       if (M.number(app.border_width) > 0) {
-        for (const glyph of line) { ctx.font = glyph.font; ctx.strokeText(glyph.glyph, x, y); x += glyph.width; }
+        for (const run of line.runs) { ctx.font = run.font; ctx.strokeText(run.text, x, y); x += run.width; }
+        ctx.shadowColor = 'transparent';
       }
-      x = center.x - lineWidth / 2;
-      for (const glyph of line) {
-        ctx.font = glyph.font;
-        ctx.fillStyle = M.color(glyph.highlighted ? app.highlight.color : app.color);
-        ctx.fillText(glyph.glyph, x, y); x += glyph.width;
+      x = center.x - line.width / 2;
+      for (const run of line.runs) {
+        ctx.font = run.font;
+        ctx.fillStyle = M.color(run.highlighted ? app.highlight.color : app.color);
+        ctx.fillText(run.text, x, y); x += run.width;
       }
       ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
     }

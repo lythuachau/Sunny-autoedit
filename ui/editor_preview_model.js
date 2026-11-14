@@ -53,8 +53,36 @@
     return rows.length ? rows : ['Nhập nội dung xem thử'];
   }
 
+  // Measured against the five Arial frames exported by CapCut at 1080 × 1920.
+  const FONT_UNIT_PX = 20 / 3, TEXT_LAYOUT_WIDTH = 1024, LINE_ADVANCE = .96;
+
+  function measureLine(ctx, glyphs, fallbackFont) {
+    const runs = [];
+    for (const glyph of glyphs) {
+      const last = runs.at(-1);
+      if (last && last.font === glyph.font && last.highlighted === glyph.highlighted) last.text += glyph.glyph;
+      else runs.push({text: glyph.glyph, font: glyph.font, highlighted: glyph.highlighted});
+    }
+    let width = 0, ascent = 0, descent = 0;
+    for (const run of runs) {
+      ctx.font = run.font;
+      const metrics = ctx.measureText(run.text);
+      run.width = metrics.width;
+      width += run.width;
+      ascent = Math.max(ascent, metrics.actualBoundingBoxAscent);
+      descent = Math.max(descent, metrics.actualBoundingBoxDescent, metrics.fontBoundingBoxDescent || 0);
+    }
+    if (!runs.length) {
+      ctx.font = fallbackFont;
+      const metrics = ctx.measureText('Ag');
+      ascent = metrics.actualBoundingBoxAscent;
+      descent = metrics.fontBoundingBoxDescent || metrics.actualBoundingBoxDescent;
+    }
+    return {runs, width, ascent, descent};
+  }
+
   function layoutText(ctx, text, appearance, family = 'Arial', autoWrap = true) {
-    const size = clamp(appearance.size ?? 8, 1, 100) * WIDTH / 100;
+    const size = clamp(appearance.size ?? 8, 1, 100) * FONT_UNIT_PX;
     const ranges = highlights(text, appearance.highlight);
     const glyphs = [];
     let offset = 0;
@@ -62,27 +90,22 @@
       const highlighted = ranges.some(([a, b]) => a <= offset && offset < b);
       const bold = highlighted ? appearance.highlight.bold : appearance.bold;
       const font = `${bold ? 700 : 400} ${size}px "${family}", Arial, sans-serif`;
-      ctx.font = font;
-      glyphs.push({glyph, font, highlighted, width: glyph === '\n' ? 0 : ctx.measureText(glyph).width});
+      glyphs.push({glyph, font, highlighted});
       offset += glyph.length;
     }
     const lines = [[]];
-    let width = 0;
     for (const glyph of glyphs) {
       const line = lines.at(-1);
-      if (glyph.glyph === '\n') { lines.push([]); width = 0; continue; }
-      if (autoWrap && width + glyph.width > WIDTH * .82 && line.length) {
-        const space = line.findLastIndex(item => /\s/u.test(item.glyph));
-        const carry = space > 0 ? line.splice(space + 1) : [];
-        if (space > 0) line.pop();
-        lines.push(carry);
-        width = carry.reduce((sum, item) => sum + item.width, 0);
-      }
+      if (glyph.glyph === '\n') { lines.push([]); continue; }
+      if (autoWrap && line.length && measureLine(ctx, [...line, glyph]).width > TEXT_LAYOUT_WIDTH * .82) lines.push([]);
       if (!lines.at(-1).length && /\s/u.test(glyph.glyph)) continue;
-      lines.at(-1).push(glyph); width += glyph.width;
+      lines.at(-1).push(glyph);
     }
-    const lineHeight = size * 1.2;
-    return {size, lineHeight, lines, width: Math.max(1, ...lines.map(line => line.reduce((sum, item) => sum + item.width, 0))), height: lines.length * lineHeight};
+    const fallbackFont = `${appearance.bold ? 700 : 400} ${size}px "${family}", Arial, sans-serif`;
+    const rows = lines.map(line => measureLine(ctx, line, fallbackFont));
+    const lineHeight = size * LINE_ADVANCE;
+    const ascent = rows[0].ascent, descent = rows.at(-1).descent;
+    return {size, lineHeight, lines, rows, ascent, width: Math.max(1, ...rows.map(row => row.width)), height: ascent + descent + (rows.length - 1) * lineHeight};
   }
 
   window.SunnyPreviewModel = Object.freeze({WIDTH, HEIGHT, number, clamp, point, position, color, highlights, captionSample, layoutText});

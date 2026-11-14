@@ -64,7 +64,7 @@
 
   function readFont(kind) {
     const rid = presentation()?.[kind]?.appearance?.font_resource_id || '';
-    if (!rid) return {family: 'Arial', status: 'Font hệ thống Arial · tham khảo'};
+    if (!rid) return {family: 'Arial', status: 'Arial mô phỏng · font mặc định của CapCut có thể khác'};
     if (state.fonts.has(rid)) return state.fonts.get(rid);
     const option = (STG.serverData?.fonts || []).find(row => row.resource_id === rid);
     const entry = {family: 'Arial', status: `Chưa có font ${option?.name || rid} · đang dùng Arial`};
