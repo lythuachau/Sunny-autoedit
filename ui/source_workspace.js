@@ -39,6 +39,50 @@
   function persist(){if(!draft)return true;try{const saved={...draft,rows:draft.rows.map(row=>({...row,thumbnail_url:row.thumbnail_url?.startsWith('data:')?'':row.thumbnail_url}))};localStorage.setItem(key(),JSON.stringify(saved));return true;}catch{announce('Bộ nhớ nháp đã đầy. Giữ trang mở cho đến khi gửi xong.','error');return false;}}
   function changed(){draft.import_id=null;persist();}
   function serverRow(item){return {sha256:item.sha256,file_name:item.file_name,size_bytes:item.size_bytes,duration_us:item.duration_us,existing:true,revision:item.revision,state:item.state,metadata:normalizeMeta(item.metadata),original:normalizeMeta(item.metadata),classified:['confirmed','catalog_confirmed'].includes(item.state),thumbnail_url:item.thumbnail_url,media_url:item.media_url,affected_contents:item.affected_contents || []};}
+  function sourceSnapshot(state,id){
+    const intent=state.product_scope?.intents?.[id],link=state.source_workspace.links?.[id];
+    return {primary_sku_id:intent?.record?.intent?.primary_sku_id || '',allow_library:link?.allow_library || false,source_hashes:link?.source_hashes || intent?.record?.intent?.source_hashes || [],intent_revision:intent?.revision || 0,links_revision:link?.revision || 0};
+  }
+  function sourcePayload(value){return {script_hash:value.script_hash,primary_sku_id:value.primary_sku_id,allow_library:value.allow_library,expected_intent_revision:value.expected_intent_revision,expected_links_revision:value.expected_links_revision,rows:value.rows.map(row=>({sha256:row.sha256,revision:row.revision,existing:row.existing,metadata:row.metadata}))};}
+  function planSourceSync(local,state,decisions={}){
+    const next=clone(local),remote=sourceSnapshot(state,local.content_id),base=local.sync_base,conflicts=[],stock=new Map(state.source_workspace.items.map(item=>[item.sha256,item])),localRows=new Map(local.rows.map(row=>[row.sha256,row]));
+    function choose(key,title,left,right,describe){
+      if(same(left,right))return left;
+      if(decisions[key])return decisions[key]==='local'?left:right;
+      conflicts.push({key,title,local:describe(left),remote:describe(right)});return left;
+    }
+    for(const field of ['primary_sku_id','allow_library']){
+      const original=base[field],left=local[field],right=remote[field];
+      const describe=field==='primary_sku_id'?skuName:value=>value?'Cho phép dùng toàn kho':'Chỉ dùng video trong giỏ';
+      next[field]=original===null||(!same(left,original)&&!same(right,original))?choose(field,field==='primary_sku_id'?'Sản phẩm chính của bài':'Phạm vi dùng video',left,right,describe):same(left,original)?right:left;
+    }
+    let hashes=local.rows.map(row=>row.sha256);
+    if(base.source_hashes===null){
+      const incoming=unique([...remote.source_hashes,...local.rows.filter(row=>!row.existing).map(row=>row.sha256)]);
+      hashes=choose('basket','Giỏ nguồn đã đổi; bản nháp cũ chưa có mốc đối chiếu',hashes,incoming,items=>items.length+' video · '+items.map(sha=>localRows.get(sha)?.file_name || stock.get(sha)?.file_name || sha.slice(0,8)).join(', '));
+    }else{
+      const original=new Set(base.source_hashes),current=new Set(remote.source_hashes),removed=new Set(local.removed_hashes || []);
+      hashes=hashes.filter(sha=>{
+        if(!original.has(sha)||current.has(sha))return true;
+        const row=localRows.get(sha);return !same(row.metadata,row.original)?choose('membership:'+sha,'Video đã được gỡ khỏi bài ở máy khác: '+row.file_name,true,false,value=>value?'Giữ video trong giỏ':'Gỡ khỏi giỏ, giữ tệp trong kho'):false;
+      });
+      remote.source_hashes.filter(sha=>!original.has(sha)&&!removed.has(sha)&&!hashes.includes(sha)).forEach(sha=>hashes.push(sha));
+    }
+    next.rows=hashes.map(sha=>{
+      const row=localRows.get(sha),item=stock.get(sha);if(!item)return row;
+      const fresh=serverRow(item);if(!row)return fresh;
+      const dirty=row.existing?!same(row.metadata,row.original):row.classified;
+      const remoteChanged=!row.existing||!same(fresh.metadata,row.original);
+      if(!dirty)return fresh;
+      const metadata=remoteChanged?choose('metadata:'+sha,'Nhãn video: '+row.file_name,row.metadata,fresh.metadata,meta=>tagged(meta).join(' · ')+(meta.note?' · '+meta.note:'')+(meta.segments?.length?' · '+meta.segments.length+' đoạn':'')):row.metadata;
+      return {...fresh,metadata:clone(metadata),classified:same(metadata,fresh.metadata)?fresh.classified:row.classified};
+    }).filter(Boolean);
+    next.removed_hashes=unique([...(local.removed_hashes || []),...local.rows.filter(row=>!hashes.includes(row.sha256)).map(row=>row.sha256)]).filter(sha=>!hashes.includes(sha));
+    next.expected_intent_revision=remote.intent_revision;next.expected_links_revision=remote.links_revision;next.sync_base=remote;
+    next.script_hash=state.contents.find(p=>p.content_id===local.content_id)?.script_hash || local.script_hash;
+    const changed=!same(sourcePayload(local),sourcePayload(next));if(changed)next.import_id=null;
+    return {draft:next,conflicts,changed};
+  }
   function loadDraft(id){
     selected.clear();workspaceFilter='all';search='';
     const saved=storedDraft(id);
@@ -46,6 +90,7 @@
     draft=saved && saved.content_id===id?saved:{content_id:id,script_hash:p?.script_hash || '',primary_sku_id:intent?.record?.intent?.primary_sku_id || '',allow_library:link?.allow_library || false,rows:(link?.source_hashes || intent?.record?.intent?.source_hashes || []).map(h=>source.items.find(i=>i.sha256===h)).filter(Boolean).map(serverRow),import_id:null};
     draft.rows.forEach(row=>{row.metadata=normalizeMeta(row.metadata);row.original=normalizeMeta(row.original);});
     draft.expected_intent_revision ??= intent?.revision || 0;draft.expected_links_revision ??= link?.revision || 0;
+    if(!draft.sync_base){const remote=sourceSnapshot(live,id);draft.sync_base={...remote,primary_sku_id:draft.expected_intent_revision===remote.intent_revision?remote.primary_sku_id:null,allow_library:draft.expected_links_revision===remote.links_revision?remote.allow_library:null,source_hashes:draft.expected_links_revision===remote.links_revision?remote.source_hashes:null};}
   }
   function mount(){
     if(!$('sourceWorkspaceRoot'))return;
