@@ -90,19 +90,21 @@
   }
   function skuOptions(value='',blank=true){return (blank?'<option value="">Chọn một sản phẩm</option>':'')+(live.skus || []).map(s=>`<option value="${esc(s.sku_id)}" ${s.sku_id===value?'selected':''}>${esc(s.name)} · ${esc(s.sku_id)}</option>`).join('');}
   function picker(title,options,chosen,type,group=''){
-    return `<details class="sw-picker"><summary>${esc(title)}${chosen.length?' · '+chosen.length:''}</summary><div class="sw-picker-body">${options.length?options.map(o=>{const value=type==='variant'?o.id:o.name;return `<label><input type="checkbox" data-label-type="${type}" data-label-group="${esc(group)}" value="${esc(value)}" ${chosen.includes(value)?'checked':''}>${esc(o.name)}</label>`;}).join(''):'<p>Chưa có lựa chọn. Thêm nhãn phía trên.</p>'}</div></details>`;
+    return `<details class="sw-picker" name="sw-label-picker"><summary>${esc(title)}${chosen.length?' · '+chosen.length:''}</summary><div class="sw-picker-body">${options.length?options.map(o=>{const value=type==='variant'?o.id:o.name;return `<label><input type="checkbox" data-label-type="${type}" data-label-group="${esc(group)}" value="${esc(value)}" ${chosen.includes(value)?'checked':''}>${esc(o.name)}</label>`;}).join(''):'<p>Chưa có lựa chọn. Thêm nhãn phía trên.</p>'}</div></details>`;
   }
   function labelFields(meta,id){
-    const active=source.terms.filter(t=>t.active),groups={};active.filter(t=>t.kind==='attribute').forEach(t=>{(groups[t.group] ||= []).push(t);});
-    Object.entries(meta.attributes || {}).forEach(([group,choices])=>{(groups[group] ||= []);choices.forEach(name=>{if(!groups[group].some(t=>t.name===name))groups[group].push({name});});});
+    const active=source.terms.filter(t=>t.active),groups={};active.filter(t=>t.kind==='attribute'&&t.group!=='quality').forEach(t=>{(groups[t.group] ||= []).push(t);});
+    Object.entries(meta.attributes || {}).filter(([group])=>group!=='quality').forEach(([group,choices])=>{(groups[group] ||= []);choices.forEach(name=>{if(!groups[group].some(t=>t.name===name))groups[group].push({name});});});
     const variants=active.filter(t=>t.kind==='variant' && t.sku_id===meta.sku_id);(meta.variant_ids || []).forEach(id=>{if(!variants.some(t=>t.id===id))variants.push({id,name:termName(id)});});
     const actions=active.filter(t=>t.kind==='action');(meta.actions || []).forEach(name=>{if(!actions.some(t=>t.name===name))actions.push({name});});
-    return `<div class="sw-labels" id="${id}"><label class="sw-field"><select data-label-sku aria-label="Sản phẩm duy nhất của video">${skuOptions(meta.sku_id)}</select></label>${picker('Biến thể',variants,meta.variant_ids || [],'variant')}${Object.entries(groups).map(([k,v])=>picker(labels[k] || k,v,meta.attributes?.[k] || [],'attribute',k)).join('')}${picker('Hành động',actions,meta.actions || [],'action')}</div>`;
+    return `<div class="sw-labels" id="${id}" data-legacy-quality="${esc(JSON.stringify(meta.attributes?.quality || []))}"><label class="sw-field"><select data-label-sku aria-label="Sản phẩm duy nhất của video">${skuOptions(meta.sku_id)}</select></label>${picker('Biến thể',variants,meta.variant_ids || [],'variant')}${Object.entries(groups).map(([k,v])=>picker(labels[k] || k,v,meta.attributes?.[k] || [],'attribute',k)).join('')}${picker('Hành động',actions,meta.actions || [],'action')}</div>`;
   }
   function readLabels(container){
     const meta=emptyMeta(container.querySelector('[data-label-sku]').value);
+    const quality=JSON.parse(container.dataset.legacyQuality || '[]');if(quality.length)meta.attributes.quality=quality;
     container.querySelectorAll('[data-label-type]:checked').forEach(e=>{if(e.dataset.labelType==='variant')meta.variant_ids.push(e.value);else if(e.dataset.labelType==='action')meta.actions.push(e.value);else(meta.attributes[e.dataset.labelGroup] ||= []).push(e.value);});return meta;
   }
+  function preserveLegacyQuality(attributes,previous){const next=clone(attributes || {});delete next.quality;if(previous?.quality?.length)next.quality=clone(previous.quality);return next;}
   function tagged(meta){return [meta.sku_id?skuName(meta.sku_id):'Chưa phân loại',...(meta.variant_ids || []).map(termName),...Object.values(meta.attributes || {}).flat(),...(meta.actions || [])].filter(Boolean);}
   function rowState(row){return !row.classified?'Chưa phân loại':row.existing?(same(row.metadata,row.original)?'Đã có · dùng lại':'Đã sửa nhãn · chờ xác nhận'):'Mới · đã phân loại';}
   function cards(rows,library=false){
@@ -184,7 +186,7 @@
     if(!incoming.sku_id)throw new Error('Chọn đúng một sản phẩm trước khi áp dụng nhãn.');
     const replace=mode==='replace' || original.sku_id && original.sku_id!==incoming.sku_id;
     const merge=labels=>{
-      if(replace)return {variant_ids:clone(incoming.variant_ids),attributes:clone(incoming.attributes),actions:clone(incoming.actions)};
+      if(replace)return {variant_ids:clone(incoming.variant_ids),attributes:original.sku_id===incoming.sku_id?preserveLegacyQuality(incoming.attributes,labels.attributes):clone(incoming.attributes),actions:clone(incoming.actions)};
       const next=clone(labels);next.variant_ids=unique([...(next.variant_ids || []),...incoming.variant_ids]);next.actions=unique([...(next.actions || []),...incoming.actions]);next.attributes ||= {};
       Object.entries(incoming.attributes).forEach(([k,v])=>{next.attributes[k]=unique([...(next.attributes[k] || []),...v]);});return next;
     };
@@ -363,7 +365,7 @@
     if(action==='all-segments'){
       const meta=readLabels($('swEditLabels'));if(!dialogSegments.length)throw new Error('Chưa có đoạn riêng để áp dụng.');
       if(!confirm('Thay bộ nhãn của tất cả '+dialogSegments.length+' đoạn bằng lựa chọn phía trên? Khoảng thời gian giữ nguyên.'))return;
-      dialogSegments=dialogSegments.map(segment=>({...segment,variant_ids:clone(meta.variant_ids),attributes:clone(meta.attributes),actions:clone(meta.actions)}));appliedLabels=meta;editingSegment=-1;$('swSaveSegment').textContent='+ Đoạn với nhãn này';$('swSegments').innerHTML=dialogSegments.map(segmentCard).join('');$('swDialogStatus').textContent='Đã áp nhãn vào mọi đoạn; chưa lưu vào kho.';
+      dialogSegments=dialogSegments.map(segment=>({...segment,variant_ids:clone(meta.variant_ids),attributes:preserveLegacyQuality(meta.attributes,segment.attributes),actions:clone(meta.actions)}));appliedLabels=meta;editingSegment=-1;$('swSaveSegment').textContent='+ Đoạn với nhãn này';$('swSegments').innerHTML=dialogSegments.map(segmentCard).join('');$('swDialogStatus').textContent='Đã áp nhãn vào mọi đoạn; chưa lưu vào kho.';
     }
     if(action==='add-segment'){
       const start=Math.round(Number($('swSegStart').value)*1e6),end=Math.round(Number($('swSegEnd').value)*1e6),duration=editingRows[0].duration_us;
@@ -376,8 +378,11 @@
     if(action==='remove-segment'){dialogSegments.splice(Number(button.dataset.index),1);editingSegment=-1;$('swSaveSegment').textContent='+ Đoạn với nhãn này';$('swSegments').innerHTML=dialogSegments.map(segmentCard).join('');}
 
   }
+  function closeLabelPickers(except=null){document.querySelectorAll('.sw-picker[open]').forEach(picker=>{if(picker!==except)picker.open=false;});}
+  document.addEventListener('click',event=>closeLabelPickers(event.target.closest('.sw-picker')),true);
+  document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;const picker=document.querySelector('.sw-picker[open]');if(!picker||picker.closest('dialog'))return;event.preventDefault();closeLabelPickers();if(picker.contains(event.target))picker.querySelector('summary').focus();},true);
   document.addEventListener('click',event=>{const button=event.target.closest('[data-sw]');if(!button)return;dispatch(button).catch(error=>{if(dialog.open&&$('swDialogStatus'))$('swDialogStatus').textContent=error.message;else announce(error.message,'error');});});
-  dialog.addEventListener('cancel',event=>{event.preventDefault();closeDialog();});
+  dialog.addEventListener('cancel',event=>{event.preventDefault();const picker=dialog.querySelector('.sw-picker[open]');if(picker){closeLabelPickers();picker.querySelector('summary').focus();return;}closeDialog();});
   window.addEventListener('beforeunload',event=>{if(busy||adding){event.preventDefault();event.returnValue='';}});
   window.SunnySources={render,renderProfiles,openContent,activeContentId(){return draft?.content_id || '';},previewContext(sha,library=false){const row=library?source?.items.find(item=>item.sha256===sha):draft?.rows.find(item=>item.sha256===sha);return {project_root:live?.project_root,local_url:!library?urls.get(sha)||'':'',existing:!!row&&(library||!!row.existing)};},openLibrary(sku=''){libFilter=sku?{sku}:{};libLimit=24;renderLibrary();switchEditorTab(3);}};
   mount();if(typeof currentLiveState!=='undefined' && currentLiveState)render(currentLiveState);
