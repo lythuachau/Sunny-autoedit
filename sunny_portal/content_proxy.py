@@ -324,6 +324,7 @@ def proxy_content(handler) -> None:
                     transformed.decode("utf-8")
                     .replace("\r\n", "\n")
                     .replace("\r", "\n")
+                    .replace('<script src="/ui/studio_runtime.js"></script>', "")
                 )
                 transformed = html.encode()
                 policy = content_policy(html)
