@@ -11,12 +11,12 @@
     $('statusDot').dataset.state = kind;
     $('editorStatus').textContent = title;
     $('editorDetail').textContent = detail;
-    $('openEditor').hidden = kind !== 'running';
+    $('startEditor').href = kind === 'running' ? editorUrl : 'sunny-editor://open';
   }
   async function check(expectedLaunch = null) {
     if (checking) return;
     if (!window.isSecureContext) {
-      state('unknown', 'Dùng Launcher để mở Editor', 'Bản web HTTP không kiểm tra localhost từ trình duyệt. Bấm Chạy tool; dùng HTTPS khi đã hoàn tất chứng chỉ. Chưa phản hồi không có nghĩa là chưa cài.');
+      state('unknown', 'Dùng Launcher để mở Editor', 'Bản web HTTP không kiểm tra localhost từ trình duyệt. Bấm Mở Editor; dùng HTTPS khi đã hoàn tất chứng chỉ. Chưa phản hồi không có nghĩa là chưa cài.');
       return;
     }
     checking = true;
@@ -32,12 +32,12 @@
       if (expectedLaunch !== null && expectedLaunch !== launchSequence) return;
       lastFailure = '';
       $('updateEditor').href = result.supported_uris?.includes('sunny-editor://update') ? 'sunny-editor://update' : 'sunny-editor://open';
-      state(result.state, result.state === 'running' ? 'Editor đang chạy trên PC này' : 'Đã cài · Editor chưa khởi động', result.device_name + ' · Phiên bản ' + result.version + (result.state === 'running' ? ' · Mở phòng dựng để tiếp tục.' : ' · Bấm Khởi động Editor.'));
+      state(result.state, result.state === 'running' ? 'Editor đang chạy trên PC này' : 'Đã cài · Editor chưa khởi động', result.device_name + ' · Phiên bản ' + result.version + (result.state === 'running' ? ' · Bấm Mở Editor để tiếp tục.' : ' · Bấm Mở Editor để khởi động.'));
       return result;
     } catch (error) {
       if (expectedLaunch !== null && expectedLaunch !== launchSequence) return;
       lastFailure = error.name === 'AbortError' ? 'TIMEOUT' : error.message;
-      state('unknown', 'Chưa xác minh được kết nối', 'Có thể Launcher chưa chạy, trình duyệt chưa cấp quyền hoặc cổng đang bận. Bấm Khởi động nếu đã cài; dùng prompt cài đặt chỉ khi đây là PC mới/chưa có tool.');
+      state('unknown', 'Chưa xác minh được kết nối', 'Có thể Launcher chưa chạy, trình duyệt chưa cấp quyền hoặc cổng đang bận. Bấm Mở Editor nếu đã cài; dùng prompt cài đặt chỉ khi đây là PC mới/chưa có tool.');
     } finally {clearTimeout(timer); checking = false; $('checkEditor').disabled = false;}
   }
   function cancelLaunchVerification() {
@@ -73,6 +73,7 @@
   $('checkEditor').addEventListener('click', () => check());
   $('startEditor').addEventListener('click', () => {
     cancelLaunchVerification();
+    if ($('startEditor').href === editorUrl) return;
     state('unknown', 'Đã gửi yêu cầu mở Sunny Editor', 'Xác nhận mở ứng dụng nếu trình duyệt hỏi. Launcher sẽ khởi động rồi mở Editor trên PC này; chưa có phản hồi chưa phải là chưa cài.');
     if (window.isSecureContext) verifyLaunch(launchSequence, Date.now() + 90000);
   });
