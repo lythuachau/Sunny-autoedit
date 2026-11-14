@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark">
+<meta name="description" content="Sunny Gems — Content trên web, Editor trên chính PC của bạn."><title>Sunny Gems · Editor Studio</title>
+<link rel="icon" href="/sunnytool/logo.png"><link rel="stylesheet" href="/sunnytool/styles.css">
+<link rel="stylesheet" href="/ui/studio_brand_shine.css"><link rel="stylesheet" href="/ui/studio_cursor.css">
+<script src="/sunnytool/app.js" defer></script><script src="/ui/studio_brand_shine.js" defer></script><script src="/ui/studio_cursor.js" defer></script>
+</head>
+<body data-studio-cursor="editor">
+<a class="skip-link" href="#mainContent">Đến nội dung chính</a>
+<div class="shell">
+<header class="glass topbar">
+<a class="brand" href="/content" aria-label="Sunny Gems Content Studio"><img src="/sunnytool/logo.png" width="44" height="48" alt=""><span class="studio-brand-shine">Sunny Gems</span></a>
+<nav class="workspace-switch" aria-label="Không gian làm việc"><a href="/content">Content</a><a href="/editor" aria-current="page">Editor Studio</a></nav>
+<div class="topbar-actions"><span class="version" id="portalVersion">Sunny Editor</span><span class="avatar" aria-hidden="true">SG</span></div>
+</header>
+<main id="mainContent">
+<section class="welcome"><p class="eyebrow">SUNNY GEMS / PRODUCTION WORKSPACE</p><h1>Phòng <em>dựng.</em></h1><p>Chuẩn bị một lần. Dựng trên chính PC anh đang dùng.</p></section>
+<section class="glass setup-panel" aria-labelledby="setupTitle">
+<div class="panel-heading"><span class="section-icon" aria-hidden="true">⌘</span><div><p class="eyebrow">MÁY TRẠM CỦA BẠN</p><h2 id="setupTitle">Thiết lập Sunny Editor</h2></div><span class="chip">Editor chạy cục bộ</span></div>
+<div class="status-panel" aria-live="polite" aria-atomic="true"><span class="status-dot" id="statusDot"></span><div><strong id="editorStatus">Kiểm tra hoặc khởi động PC này</strong><p id="editorDetail">Nếu đã cài, bấm Khởi động Editor. Nếu đây là PC mới, dùng hướng dẫn cài tool và thư viện bên dưới. Chưa kết nối không đồng nghĩa chưa cài.</p></div></div>
+<div class="actions primary-actions"><button class="button" type="button" id="checkEditor">Kiểm tra PC này</button><a class="button primary" id="startEditor" href="sunny-editor://open">Khởi động Editor ↗</a><a class="button primary" id="openEditor" href="http://127.0.0.1:8782/editor" hidden>Mở Editor trên PC này ↗</a></div>
+<div class="setup-steps">
+<section class="setup-row" id="install"><span class="step-number" aria-hidden="true">01</span><div><h3>Cài tool &amp; thư viện cần thiết</h3><p>Dành cho PC mới. Dán hướng dẫn vào AI trên PC đó để kiểm tra môi trường và cài bản chính thức từ GitHub.</p><p class="hint" id="releaseNotice">Đang kiểm tra thông tin bản cài…</p></div><button class="button" type="button" data-prompt="install">Lấy hướng dẫn cài đặt</button></section>
+<section class="setup-row"><span class="step-number" aria-hidden="true">02</span><div><h3>Mở giao diện Editor quen thuộc</h3><p>Sunny Launcher khởi động tool và mở localhost của PC này. Kịch bản dùng chung từ NAS; lượt dựng chạy tại đây, không chuyển về máy Content.</p></div><span class="local-address">127.0.0.1:8782</span></section>
+<section class="setup-row"><span class="step-number" aria-hidden="true">03</span><div><h3>Cập nhật khi anh sẵn sàng</h3><p>Mở phần cập nhật trên PC để kiểm tra GitHub và xác nhận áp dụng. Giữ nguyên lượt dựng đang chạy.</p></div><a class="button" id="updateEditor" href="sunny-editor://update">Cập nhật tool</a></section>
+</div>
+<details class="connection" id="permissionHelp"><summary>Hướng dẫn cấp quyền / Sửa kết nối</summary><p>Khi trình duyệt hỏi, cho phép đúng trang SunnyTool truy cập máy cục bộ. Launcher chưa chạy, cổng bận hoặc quyền bị chặn đều có thể làm bước kiểm tra chưa phản hồi.</p><div class="actions"><button class="button" type="button" data-prompt="repair">Lấy prompt cho AI sửa</button><button class="button" type="button" data-prompt="update">Prompt cập nhật dự phòng</button></div></details>
+<p class="local-note">Draft đã lưu trên PC vẫn là file cục bộ.</p>
+</section>
+<p class="privacy">Content dùng trực tiếp trên web, không cần cài tool. Chỉ Editor cần môi trường trên từng PC. <a href="/content">Quay lại Content →</a></p>
+</main>
+<footer><span>Sunny Gems · Content → B-roll → CapCut</span><span>Atelier</span></footer>
+</div>
+<dialog id="promptDialog" aria-labelledby="promptTitle"><div class="dialog-head"><h2 id="promptTitle">Hướng dẫn cho AI trên PC này</h2><button class="icon-button" type="button" id="closePrompt" aria-label="Đóng">×</button></div><p>AI cần quyền terminal/tệp trên PC. Tài khoản GitHub của người dùng cần có quyền đọc repo private; không dán mật khẩu hoặc token vào chat.</p><textarea id="promptText" rows="14" readonly aria-label="Nội dung prompt"></textarea><div class="actions"><button class="button primary" type="button" id="copyPrompt">Sao chép hướng dẫn</button><span class="hint" id="copyStatus" role="status"></span></div></dialog>
+</body>
+</html>

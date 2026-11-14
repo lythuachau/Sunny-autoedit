@@ -34,7 +34,7 @@ jobs:
           python -m pip check
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B -m sunny_workstation.agent --self-check
-          python -m compileall -q core draft_ai_agent sunny_workstation scripts
+          python -m compileall -q core draft_ai_agent sunny_workstation sunny_portal scripts
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --check ui/editor_workstation.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -48,9 +48,17 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --check ui/editor_presentation_preview.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --check ui/editor_local.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --check ui/studio_runtime.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --check ui/source_workspace.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --check sunny_portal/app.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/package_release.py --output dist
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -B -c "from pathlib import Path; import tempfile; from core.jewelry.draft import ensure_native_template; from sunny_workstation.common import extract_archive; from sunny_workstation.updater import validate_release; p=Path(tempfile.mkdtemp()); ensure_native_template(p/'template'); [(extract_archive(Path('dist')/('sunny-'+k+'.zip'),p/k,code=True),validate_release(p/k,kind=k)) for k in ('workstation','server')]"
+          python -B -c "from pathlib import Path; import tempfile; from core.jewelry.draft import ensure_native_template; from sunny_workstation.common import extract_archive; from sunny_workstation.updater import validate_release; p=Path(tempfile.mkdtemp()); ensure_native_template(p/'template'); [(extract_archive(Path('dist')/('sunny-'+k+'.zip'),p/k,code=True),validate_release(p/k,kind=k)) for k in ('workstation','server','editor')]"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Publish immutable version
         shell: pwsh
@@ -62,5 +70,5 @@ jobs:
           $version = python -B -c "from sunny_workstation import VERSION; print(VERSION)"
           $tag = "v$version"
           if ($env:RELEASE_REF -notin @("refs/tags/$tag", 'refs/heads/main')) { throw 'Tag must match the package version.' }
-          gh release create $tag dist/sunny-workstation.zip dist/sunny-server.zip --verify-tag --title "Sunny Gems $tag" --notes 'Editor Studio and Windows workstation runtime. Download the paired installer from Editor Studio. Existing NAS media, drafts and machine credentials stay outside the release.'
+          gh release create $tag dist/sunny-workstation.zip dist/sunny-server.zip dist/sunny-editor.zip dist/sunny-portal.zip --verify-tag --title "SunnyTool $tag" --notes 'Content Host and independent local Editor. Install from the verified sunny-editor.zip with your own GitHub read access. sunny-portal.zip contains only public LAN setup UI. Upgrade Content first, then all Editors for revisioned NAS metadata; legacy metadata changes are preserved and require reconciliation. NAS media, drafts, settings and machine credentials stay outside the release.'
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

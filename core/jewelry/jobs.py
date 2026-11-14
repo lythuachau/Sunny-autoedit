@@ -1844,6 +1844,11 @@ class JewelryJobs:
             Path(request.output_dir.strip().strip('"')).resolve()
             / f"JEWELRY_{Path(job.source_path).stem}_{job.job_id[:8]}"
         )
+        nas_delivery_dir = destination.parent
+        local_execution = os.environ.get("SUNNY_STUDIO_MODE") == "editor-local"
+        if local_execution:
+            destination = self.base.folder(job_id) / "local-build" / destination.name
+            destination.parent.mkdir(parents=True, exist_ok=True)
         job = self._update(
             job,
             "building",
@@ -1857,15 +1862,20 @@ class JewelryJobs:
             )
             extra_sync = {}
             if sync_to_capcut_drafts and request.script_mode == "package":
-                sync_info = sync_draft_between_local_and_nas(destination, nas_delivery_dir=destination.parent)
+                sync_info = sync_draft_between_local_and_nas(destination, nas_delivery_dir=nas_delivery_dir, local_first=local_execution)
                 extra_sync = dict(sync_info)
-                extra_sync["nas_draft_fingerprint"] = draft_fingerprint(Path(sync_info["nas_draft_path"]))
+                if sync_info.get("nas_sync_status") == "ready":
+                    extra_sync["nas_draft_fingerprint"] = draft_fingerprint(Path(sync_info["nas_draft_path"]))
                 if sync_info["local_draft_path"]:
                     extra_sync["local_draft_fingerprint"] = draft_fingerprint(Path(sync_info["local_draft_path"]))
             return self._update(
                 job,
                 "pc_review",
-                "Dự án đã bàn giao trên NAS; bản trên máy chủ chưa đồng bộ, dùng gói draft để mở trên PC cá nhân"
+                "Draft đã có trên PC này; đang chờ đồng bộ NAS."
+                if local_execution and extra_sync.get("nas_sync_status") == "pending"
+                else "Dự án đã có trên CapCut PC này và NAS; chờ duyệt trước khi xuất video"
+                if local_execution and extra_sync.get("nas_sync_status") == "ready"
+                else "Dự án đã bàn giao trên NAS; bản trên máy chủ chưa đồng bộ, dùng gói draft để mở trên PC cá nhân"
                 if extra_sync.get("local_sync_status") == "failed"
                 else "Dự án đã có trên NAS và CapCut máy chủ; chưa xác nhận kiểm duyệt hoặc xuất video"
                 if extra_sync.get("nas_sync_status") == "ready"
@@ -1972,6 +1982,7 @@ class JewelryJobs:
                 "nas_draft_fingerprint": draft_fingerprint(Path(nas_p_str)),
                 "nas_revision": sync_res["nas_revision"],
                 "nas_sync_status": "ready",
+                "nas_sync_error": "",
                 "pc_review_verified": False,
                 "export_request": "",
                 "local_base_nas_revision": sync_res["nas_revision"],

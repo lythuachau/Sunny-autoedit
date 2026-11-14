@@ -69,6 +69,8 @@ def ensure_certificate(hub):
 
 
 def start_transport(hub):
+    if hub.studio.mode != "both":
+        raise ValueError("Kênh máy trạm LAN chỉ dùng trong chế độ cũ; Editor local dùng Sunny Launcher trên PC này.")
     with hub.lock:
         if hub.server is not None:
             return

@@ -125,7 +125,7 @@ class WorkstationReleases:
         return None
 
     def check(self, *, kind="workstation"):
-        if kind not in {"workstation", "server"}:
+        if kind not in {"workstation", "server", "editor"}:
             raise ValueError("Loại phát hành chưa hợp lệ.")
         repository = self.configuration()["repository"]
         release = self._github(f"repos/{repository}/releases/latest")

@@ -244,6 +244,7 @@ def sync_draft_between_local_and_nas(
     *,
     nas_delivery_dir: Path | None = None,
     local_drafts_dir: Path | None = None,
+    local_first: bool = False,
 ) -> dict:
     """Ensure the finished CapCut draft folder exists in BOTH:
     1) Local machine's `%LOCALAPPDATA%\\CapCut\\User Data\\Projects\\com.lveditor.draft\\<Draft_Name>`
@@ -255,6 +256,18 @@ def sync_draft_between_local_and_nas(
     built_draft_dir = built_draft_dir.resolve()
     draft_name = built_draft_dir.name
     nas_draft_path = (Path(nas_delivery_dir).resolve() / draft_name) if nas_delivery_dir is not None else None
+    if local_first:
+        target_local_root = (local_drafts_dir or default_capcut_drafts_dir(create=True)).resolve()
+        local_path = target_local_root / draft_name
+        local_result = publish_draft_copy(built_draft_dir, local_path, portable=False)
+        result = {"draft_name": draft_name, "local_draft_path": str(local_path), "local_revision": local_result["revision"], "local_sync_status": "ready", "nas_draft_path": str(nas_draft_path) if nas_draft_path else "", "nas_revision": "", "local_base_nas_revision": "", "nas_sync_status": "not_requested"}
+        if nas_draft_path is not None:
+            try:
+                nas_result = publish_draft_copy(local_path, nas_draft_path, portable=True)
+                result.update(nas_revision=nas_result["revision"], local_base_nas_revision=nas_result["revision"], nas_backup_path=nas_result.get("backup_path", ""), nas_sync_status="ready")
+            except (OSError, ValueError) as error:
+                result.update(nas_sync_status="pending", nas_sync_error=str(error))
+        return result
     nas_result = {}
     if nas_draft_path is not None:
         nas_result = publish_draft_copy(built_draft_dir, nas_draft_path, portable=True)

@@ -109,7 +109,17 @@ class StudioWebServer:
         port: int = 8781,
         store_root: Path | None = None,
         project_root: str = DEFAULT_PROJECT_ROOT,
+        mode: str = "both",
+        bind_host: str | None = None,
     ):
+        from .studio_runtime import MODES, configure_editor_environment
+        if mode not in MODES:
+            raise ValueError("Chế độ Studio chưa hợp lệ.")
+        if (mode == "editor-local" and role != "editor") or (mode == "content-host" and role != "content"):
+            raise ValueError("Vai trò Content/Editor chưa khớp chế độ chạy.")
+        if mode == "editor-local":
+            configure_editor_environment()
+        self.mode = mode
         self.role = role
         self.port = port
         self.workspace = Path(__file__).resolve().parents[2]
@@ -151,7 +161,7 @@ class StudioWebServer:
                 self.send_header("Cache-Control", "no-store")
                 if getattr(self, "workstation_cookie", ""):
                     self.send_header("Set-Cookie", self.workstation_cookie)
-                if not urlsplit(self.path).path.startswith(("/api/content/tts/", "/api/editor/")):
+                if studio.mode == "both" and not urlsplit(self.path).path.startswith(("/api/content/tts/", "/api/editor/")):
                     self.send_header("Access-Control-Allow-Origin", "*")
                 self.send_header(
                     "Access-Control-Allow-Headers",
@@ -165,11 +175,27 @@ class StudioWebServer:
                 self.wfile.write(body)
 
             def _send_html(self, html_path: Path):
-                body = html_path.read_bytes()
+                html = html_path.read_text(encoding="utf-8")
+                if studio.mode == "editor-local":
+                    html = html.replace('/ui/editor_workstation.js', '/ui/editor_local.js')
+                    html = html.replace('<html lang="vi">', '<html lang="vi" data-studio-mode="editor-local">')
+                    html = html.replace('Mở thư mục CapCut máy chủ', 'Mở thư mục CapCut PC này')
+                    html = html.replace('Bản CapCut trên máy chủ (không phải PC LAN)', 'Bản CapCut trên PC này')
+                    html = html.replace('Máy chủ đã cài CapCut', 'PC này đã cài CapCut').replace('Máy chủ chưa cài CapCut', 'PC này chưa cài CapCut')
+                if html_path.name.endswith("3d_studio.html"):
+                    html = html.replace("</body>", '<script src="/ui/studio_runtime.js"></script></body>')
+                body = html.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", "no-store")
+                if studio.mode != "both":
+                    self.send_header("X-Frame-Options", "DENY")
+                if html_path.parent.name == "sunny_portal":
+                    from sunny_portal.server import CSP
+                    self.send_header("Content-Security-Policy", CSP)
+                    self.send_header("Referrer-Policy", "no-referrer")
+                    self.send_header("X-Content-Type-Options", "nosniff")
                 self.end_headers()
                 self.wfile.write(body)
 
@@ -210,6 +236,21 @@ class StudioWebServer:
                 if local_only and not (peer.is_loopback or peer == local):
                     raise ValueError("Thao tác này dùng CapCut trên máy chủ. PC LAN hãy tải draft và gửi ZIP bản sửa của mình.")
                 return f"{host}|{peer}"
+
+            def _check_runtime_access(self, *, post=False):
+                if studio.mode == "both":
+                    return
+                peer = ip_address(self.client_address[0])
+                local = ip_address(self.connection.getsockname()[0])
+                host = self.headers.get("Host", "").lower()
+                allowed = {f"{local}:{studio.actual_port}"}
+                if local.is_loopback:
+                    allowed.add(f"localhost:{studio.actual_port}")
+                if len(self.headers.get_all("Host", [])) != 1 or host not in allowed or not (peer.is_loopback or any(peer in network for network in LAN_NETWORKS)):
+                    raise ValueError("Mở Studio bằng địa chỉ nội bộ trên cùng LAN hoặc localhost của PC này.")
+                origin = self.headers.get("Origin", "").lower()
+                if len(self.headers.get_all("Origin", [])) > 1 or (origin and origin != "http://" + host) or (post and (not origin or self.headers.get("Sec-Fetch-Site") not in (None, "same-origin"))):
+                    raise ValueError("Thao tác cần được gửi từ chính giao diện Studio đang mở.")
 
             def _send_download(self, file_path: Path, *, name="SunnyGems-draft.zip"):
                 with file_path.open("rb") as stream:
@@ -287,6 +328,35 @@ class StudioWebServer:
                 path = parsed.path
                 query = parse_qs(parsed.query)
                 try:
+                    self._check_runtime_access()
+                    from .studio_runtime import allows_request, runtime_status
+                    if not allows_request(studio.mode, path, "GET"):
+                        self._send_json(403, {"ok": False, "code": "WRONG_STUDIO_ROLE", "error": "Máy này chỉ host Content. Mở Editor bằng Sunny Launcher trên PC của bạn."})
+                        return
+                    if path in {"/api/health", "/api/runtime", "/api/editor/server-health"}:
+                        self._send_json(200, runtime_status(studio))
+                        return
+                    if path.startswith("/api/editor/local/"):
+                        from .local_editor_http import handle_local_editor
+                        if handle_local_editor(studio, self):
+                            return
+                    if path in {"/sunnytool", "/sunnytool/"} or (path == "/editor" and studio.mode == "content-host"):
+                        self._send_html(studio.workspace / "sunny_portal/index.html")
+                        return
+                    if path.startswith("/sunnytool/"):
+                        from sunny_portal.server import PUBLIC_FILES
+                        name = path.removeprefix("/sunnytool/")
+                        if name not in PUBLIC_FILES:
+                            self._send_json(404, {"ok": False, "error": "Không có tài nguyên này."})
+                            return
+                        self._send_file(studio.workspace / "sunny_portal" / name)
+                        return
+                    if path == "/content" and studio.mode == "editor-local":
+                        from .studio_runtime import content_url
+                        self.send_response(302)
+                        self.send_header("Location", content_url())
+                        self.end_headers()
+                        return
                     from .workstation_http import handle_browser
                     if handle_browser(studio, self):
                         return
@@ -403,6 +473,7 @@ class StudioWebServer:
                         "/ui/editor_settings_workspace.js", "/ui/editor_settings_workspace.css",
                         "/ui/studio_product_scope.js", "/ui/studio_product_scope.css",
                         "/ui/source_workspace.js", "/ui/source_workspace.css", "/ui/source_hash_worker.js",
+                        "/ui/editor_local.js", "/ui/studio_runtime.js",
                     ):
                         self._send_file(studio.workspace / "ui" / Path(path).name)
                     elif path in ("/content_studio.js", "/ui/content_studio.js"):
@@ -493,9 +564,18 @@ class StudioWebServer:
                     self._send_json(400, {"error": str(exc)})
 
             def do_POST(self):
+                try:
+                    self._check_runtime_access(post=True)
+                    from .studio_runtime import allows_request
+                    if not allows_request(studio.mode, urlsplit(self.path).path, "POST"):
+                        self._send_json(403, {"ok": False, "code": "WRONG_STUDIO_ROLE", "error": "Mở đúng Content hoặc Editor trên PC này để thao tác."})
+                        return
+                except ValueError as exc:
+                    self._send_json(403, {"ok": False, "error": str(exc)})
+                    return
                 from .workstation_hub import workstation_hub
                 updates = workstation_hub(studio).updates
-                exempt = urlsplit(self.path).path in {"/api/editor/workstation/server-prepare", "/api/editor/workstation/server-apply"}
+                exempt = urlsplit(self.path).path in {"/api/editor/workstation/server-prepare", "/api/editor/workstation/server-apply", "/api/editor/local/update/prepare", "/api/editor/local/update/apply"}
                 with updates.lock:
                     if updates.maintenance and not exempt:
                         self._send_json(503, {"ok": False, "error": "Máy chủ đang chuyển phiên bản. Giữ trang mở và chờ kết nối lại."})
@@ -513,6 +593,16 @@ class StudioWebServer:
                 parsed = urlsplit(self.path)
                 path = parsed.path
                 try:
+                    from .studio_runtime import allows_request
+                    if not allows_request(studio.mode, path, "POST"):
+                        self._send_json(403, {"ok": False, "code": "WRONG_STUDIO_ROLE", "error": "Thao tác này thuộc bộ chạy Studio khác; dữ liệu được giữ nguyên."})
+                        return
+                    if studio.mode == "editor-local":
+                        self._check_editor_origin()
+                    if path.startswith("/api/editor/local/"):
+                        from .local_editor_http import handle_local_editor
+                        if handle_local_editor(studio, self, post=True):
+                            return
                     from .workstation_http import handle_browser
                     if handle_browser(studio, self, post=True):
                         return
@@ -770,11 +860,20 @@ class StudioWebServer:
                 except Exception as exc:  # noqa: BLE001
                     self._send_json(400, {"error": str(exc)})
 
-        self.server = ThreadingHTTPServer(("0.0.0.0", self.port), Handler)
+        host = bind_host or ("127.0.0.1" if mode == "editor-local" else "0.0.0.0")
+        if mode == "editor-local" and host not in {"127.0.0.1", "localhost", "::1"}:
+            raise ValueError("Editor Local chỉ phục vụ trên chính PC này.")
+        self.server = ThreadingHTTPServer((host, self.port), Handler)
         self.server.daemon_threads = True
         self.actual_port = self.server.server_port
         self.local_url = f"http://127.0.0.1:{self.actual_port}"
-        self.lan_url = f"http://{_lan_ip()}:{self.actual_port}"
+        self.lan_url = self.local_url if mode == "editor-local" else f"http://{_lan_ip()}:{self.actual_port}"
+        from .studio_runtime import register_editor_instance
+        try:
+            register_editor_instance(self)
+        except Exception:
+            self.server.server_close()
+            raise
 
     def project(self, project_root: str | None = None) -> ProjectT:
         root_str = (project_root or self.default_project_root).strip()
@@ -833,9 +932,13 @@ class StudioWebServer:
         return load_history(self, proj)
 
     def _append_build_history(self, proj: ProjectT, entry: dict) -> None:
-        from .build_history import save_history
-
-        save_history(self, proj, entry)
+        from .build_history import save_history, save_local_history
+        try:
+            save_history(self, proj, entry)
+        except OSError:
+            if self.mode != "editor-local":
+                raise
+            save_local_history(self, proj, entry)
 
     def get_build_logs(self, project_root: str) -> dict:
         self.handoffs.recover_pending(project_root)
@@ -1749,7 +1852,7 @@ class StudioWebServer:
                 local_path = ver.get("local_draft_path") or ""
                 nas_path = ver.get("nas_draft_path") or built.project_path
                 _log(
-                    f"  ✓ Hoàn tất '{Path(built.project_path).name}' trên NAS; bản máy chủ: {ver.get('local_sync_status', 'chưa xác nhận')}."
+                    f"  ✓ Hoàn tất '{Path(built.project_path).name}' · NAS: {ver.get('nas_sync_status', 'chưa xác nhận')} · {'PC này' if self.mode == 'editor-local' else 'máy chủ'}: {ver.get('local_sync_status', 'chưa xác nhận')}."
                 )
                 caption_manual_count = ver.get("caption_timing", {}).get("manual_count", 0)
                 if caption_manual_count:
@@ -1766,6 +1869,7 @@ class StudioWebServer:
                         "nas_sync_status": ver.get("nas_sync_status", "unknown"),
                         "local_sync_status": ver.get("local_sync_status", "unknown"),
                         "local_sync_error": ver.get("local_sync_error", ""),
+                        "nas_sync_error": ver.get("nas_sync_error", ""),
                         "job_state": built.state,
                         "caption_manual_count": caption_manual_count,
                         "summary": summary,
@@ -1774,7 +1878,7 @@ class StudioWebServer:
                 if summary.get("placeholder_count"):
                     _log(f"  ⚠️ {summary['placeholder_count']} cảnh chờ nguồn đúng · marker SUNNY · CHỜ NGUỒN; bản cũ vẫn giữ trạng thái, chưa sẵn sàng bàn giao hoàn thiện.")
                 try:
-                    if not summary.get("placeholder_count"):
+                    if not summary.get("placeholder_count") and ver.get("nas_sync_status") == "ready":
                         self.jobs.supersede_content_jobs(
                             [cur.content_id], reason=f"Đã có bản thay thế {jid}",
                             archive_unedited_drafts=False, replacement_job_id=jid, project_root=str(proj.root)
@@ -2559,7 +2663,27 @@ def serve_both_studios(
     t2.join()
 
 
-if __name__ == "__main__":
+def main():
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("content-host", "editor-local", "both"), default=os.environ.get("SUNNY_STUDIO_MODE", "content-host"))
+    parser.add_argument("--port", type=int)
+    args = parser.parse_args()
+    os.environ["SUNNY_STUDIO_MODE"] = args.mode
+    if args.mode == "editor-local":
+        from .studio_runtime import configure_editor_environment
+        configure_editor_environment()
     from .server_updates import dispatch_updated_server
     dispatch_updated_server(Path(os.environ.get("SUNNY_STUDIO_STORE_ROOT") or (AgentSettings().artifact_dir / "agent_jobs")))
-    serve_both_studios(content_port=int(os.environ.get("SUNNY_CONTENT_PORT", "8781")), editor_port=int(os.environ.get("SUNNY_EDITOR_PORT", "8782")), project_root=os.environ.get("SUNNY_PROJECT_ROOT", DEFAULT_PROJECT_ROOT))
+    if args.mode == "both":
+        serve_both_studios(content_port=int(os.environ.get("SUNNY_CONTENT_PORT", "8781")), editor_port=int(os.environ.get("SUNNY_EDITOR_PORT", "8782")), project_root=os.environ.get("SUNNY_PROJECT_ROOT", DEFAULT_PROJECT_ROOT))
+    else:
+        role = "editor" if args.mode == "editor-local" else "content"
+        port = args.port if args.port is not None else int(os.environ.get("SUNNY_EDITOR_PORT" if role == "editor" else "SUNNY_CONTENT_PORT", "8782" if role == "editor" else "8781"))
+        server = StudioWebServer(role=role, port=port, mode=args.mode, project_root=os.environ.get("SUNNY_PROJECT_ROOT", DEFAULT_PROJECT_ROOT))
+        print(json.dumps({"mode": args.mode, "url": server.local_url}), flush=True)
+        server.server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

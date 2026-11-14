@@ -278,17 +278,31 @@
     announce('Đã cập nhật '+count+' video. Có thể hoàn tác nhãn vừa sửa.','success');
   }
   function diffHTML(changes){return '<div class="sw-diff">'+changes.map(c=>`<article><strong>${esc(c.row.file_name)}</strong><del>Cũ: ${esc(tagged(c.row.original || c.row.metadata).join(' · '))}</del><ins>Mới: ${esc(tagged(c.metadata).join(' · '))}${c.metadata.segments.length?' · '+c.metadata.segments.length+' đoạn':''}</ins><small class="sw-small">${c.row.affected_contents?.length || 0} bài đang liên kết</small></article>`).join('')+'</div>';}
+  let fileHashSequence=0;
   async function hashFile(file,onProgress){
-    return new Promise((resolve,reject)=>{const worker=new Worker('/ui/source_hash_worker.js');const id=crypto.randomUUID();worker.onmessage=({data})=>{if(data.id!==id)return;if(data.error){worker.terminate();reject(new Error(data.error));}else if(data.sha256){worker.terminate();resolve(data.sha256);}else onProgress(data.progress);};worker.onerror=()=>{worker.terminate();reject(new Error('Chưa đọc được mã video. Chọn lại tệp để thử.'));};worker.postMessage({id,file});});
+    return new Promise((resolve,reject)=>{
+      let worker,timer,settled=false;
+      const id='hash-'+Date.now()+'-'+(++fileHashSequence);
+      const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);worker?.terminate();if(error)reject(error);else resolve(value);};
+      try{
+        worker=new Worker('/ui/source_hash_worker.js');
+        worker.onmessage=({data})=>{if(data.id!==id||settled)return;if(data.error)finish(new Error(data.error));else if(data.sha256)finish(null,data.sha256);else onProgress(data.progress);};
+        worker.onerror=()=>finish(new Error('Chưa đọc được mã video. Chọn lại tệp để thử.'));
+        timer=setTimeout(()=>finish(new Error('Kiểm tra video quá lâu. Các video đã nhận được giữ nguyên; chọn lại tệp này để thử.')),600000);
+        worker.postMessage({id,file});
+      }catch(error){finish(error);}
+    });
   }
   async function addFiles(list){
     if(!draft || sourceLocked())return;adding=true;const incoming=[...list],targetDraft=draft,targetRoot=live.project_root;let attached=0;renderWorkspace();
     try{
-      const additions=[];
+      const additions=[],fileErrors=[];
       for(let index=0;index<incoming.length;index++){
-        const file=incoming[index];if(!/\.(mp4|mov|mkv|webm|avi|m4v)$/i.test(file.name) || !file.size || file.size>8*1024**3)throw new Error('Chọn video hợp lệ, tối đa 8 GB mỗi tệp.');
-
-        const sha=await hashFile(file,n=>announce('Đang kiểm tra '+file.name+' · '+(index+1)+'/'+incoming.length,'',100*(index+n)/incoming.length));
+        const file=incoming[index];let sha;
+        try{
+          if(!/\.(mp4|mov|mkv|webm|avi|m4v)$/i.test(file.name) || !file.size || file.size>8*1024**3)throw new Error('Video cần hợp lệ và tối đa 8 GB.');
+          sha=await hashFile(file,n=>announce('Đang kiểm tra '+file.name+' · '+(index+1)+'/'+incoming.length,'',100*(index+n)/incoming.length));
+        }catch(error){fileErrors.push(file.name+': '+error.message);continue;}
         if(draft!==targetDraft || live.project_root!==targetRoot)throw new Error('Ngữ cảnh bài đã đổi. Chọn lại video trong bài đúng.');
         files.set(sha,file);if(!urls.has(sha))urls.set(sha,URL.createObjectURL(file));
         const existing=draft.rows.find(r=>r.sha256===sha);if(existing){selected.add(sha);attached++;continue;}
@@ -298,6 +312,7 @@
       }
       if(additions.length){const lookup=await request('lookup',{hashes:additions.map(r=>r.sha256)}),found=new Map(lookup.items.map(i=>[i.sha256,i]));additions.forEach(row=>{const known=found.get(row.sha256);draft.rows.push(known?serverRow(known):row);selected.add(row.sha256);});}
       if(additions.length)changed();else persist();announce((attached?'Đã nhận lại '+attached+' tệp trên máy; giữ nguyên tiến độ tải. ':'')+'Đã nhận '+additions.length+' video vào nháp. '+additions.filter(r=>draft.rows.find(i=>i.sha256===r.sha256)?.existing).length+' video đã có được điền nhãn từ kho. Chưa gửi tệp mới lên NAS.','success',0);
+      if(fileErrors.length)announce('Đã giữ '+additions.length+' video nhận thành công. '+fileErrors.length+' tệp cần chọn lại: '+fileErrors.join(' · '),'error',0);
     }finally{adding=false;renderWorkspace();}
   }
   async function refresh(signal){

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from .media import file_hash
@@ -88,7 +89,7 @@ def workflow_status(job, *, nas_available: bool, local_available: bool) -> dict:
         },
         {
             "key": "local",
-            "label": "Máy chủ có draft" if local_available else "Máy chủ chưa có draft",
+            "label": ("PC này có draft" if local_available else "PC này chưa có draft") if os.environ.get("SUNNY_STUDIO_MODE") == "editor-local" else ("Máy chủ có draft" if local_available else "Máy chủ chưa có draft"),
             "ready": local_available,
         },
         {

@@ -43,9 +43,10 @@ class SourceWorkspace:
                 if project.metadata_index_path.is_file()
                 else {"items": []}
             )
-        stock = legacy_inventory(project, index)
-        catalog.migrate(stock)
-        return catalog, catalog.overlay(stock)
+        with catalog.transaction():
+            stock = legacy_inventory(project, index)
+            catalog.migrate(stock)
+            return catalog, catalog.overlay(stock)
 
     def view(self, project, item, catalog):
         query = urlencode(
@@ -71,15 +72,16 @@ class SourceWorkspace:
         catalog = SourceCatalog(project, self.studio.store_root)
         if stock is None:
             catalog, stock = self.ensure(project)
-        return {
-            "schema_version": 2,
-            "revision": stock["revision"],
-            "items": [self.view(project, i, catalog) for i in stock["items"]],
-            "summary": catalog.summary(stock),
-            "terms": catalog.records("terms"),
-            "products": project.skus(include_archived=True),
-            "links": {r["content_id"]: r for r in catalog.records("links")},
-        }
+        with catalog.read():
+            return {
+                "schema_version": 2,
+                "revision": stock["revision"],
+                "items": [self.view(project, i, catalog) for i in stock["items"]],
+                "summary": catalog.summary(stock),
+                "terms": catalog.records("terms"),
+                "products": project.skus(include_archived=True),
+                "links": {r["content_id"]: r for r in catalog.records("links")},
+            }
 
     def lookup(self, project, hashes):
         if (
@@ -93,14 +95,15 @@ class SourceWorkspace:
             raise ValueError("Danh sách mã video chưa hợp lệ.")
         catalog, stock = self.ensure(project)
         wanted = set(hashes)
-        return {
-            "ok": True,
-            "items": [
-                self.view(project, i, catalog)
-                for i in stock["items"]
-                if i["sha256"] in wanted
-            ],
-        }
+        with catalog.read():
+            return {
+                "ok": True,
+                "items": [
+                    self.view(project, i, catalog)
+                    for i in stock["items"]
+                    if i["sha256"] in wanted
+                ],
+            }
 
     def prepare(self, project, raw):
         command = ImportCommand.model_validate(raw)
@@ -541,7 +544,7 @@ class SourceWorkspace:
                     return True
                 elif action in {"preview", "preview-media"}:
                     catalog = SourceCatalog(project, self.studio.store_root)
-                    asset = catalog.assets().get(raw.get("source_hash"))
+                    asset = catalog.preview_asset(raw.get("source_hash"))
                     if not asset:
                         raise ValueError("Video không thuộc kho.")
                     if action == "preview-media":
@@ -571,7 +574,7 @@ class SourceWorkspace:
                         )
                 elif not post and action == "thumbnail":
                     catalog = SourceCatalog(project, self.studio.store_root)
-                    item = catalog.assets().get(raw.get("source_hash"))
+                    item = catalog.preview_asset(raw.get("source_hash"))
                     if not item:
                         raise ValueError("Video không thuộc kho.")
                     path = Path(item["path"]).resolve(strict=True)

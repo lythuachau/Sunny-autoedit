@@ -5,6 +5,7 @@ import ast
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -27,14 +28,29 @@ SECRET = re.compile(
 
 
 def release_files(root: Path, kind: str):
+    if kind == "portal":
+        names = {
+            "__init__.py",
+            "server.py",
+            "content_proxy.py",
+            "index.html",
+            "app.js",
+            "styles.css",
+            "config.json",
+            "prompts.json",
+            "logo.png",
+            ".replit",
+        }
+        return [root / "sunny_portal" / name for name in sorted(names)]
     sources = [root / "sunny_workstation"]
-    if kind == "server":
+    if kind in {"server", "editor"}:
         sources += [
             root / "core",
             root / "draft_ai_agent",
             root / "ui",
             root / "scripts",
             root / "capcut-mate/src",
+            root / "sunny_portal",
         ]
     suffixes = (
         {".py"}
@@ -62,7 +78,7 @@ def release_files(root: Path, kind: str):
                     + str(path.relative_to(root))
                 )
             files.append(path)
-    if kind == "server":
+    if kind in {"server", "editor"}:
         files += [
             root / name
             for name in (
@@ -90,12 +106,17 @@ def package(root: Path, target: Path, kind="workstation"):
         if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
     }
     files = release_files(root, kind)
-    contents = {p.relative_to(root).as_posix(): source_bytes(p) for p in files}
+    contents = {
+        (p.name if kind == "portal" else p.relative_to(root).as_posix()): source_bytes(
+            p
+        )
+        for p in files
+    }
     manifest = {
         "kind": kind,
         "version": namespace["VERSION"],
         "protocol": namespace["PROTOCOL"],
-        "python_min": "3.12" if kind == "server" else "3.11",
+        "python_min": "3.12" if kind in {"server", "editor", "portal"} else "3.11",
         "python_max_exclusive": "3.15",
         "files": {
             name: hashlib.sha256(data).hexdigest() for name, data in contents.items()
@@ -125,10 +146,31 @@ def package_workstation(root: Path, target: Path):
     return package(root, target)
 
 
+def prepare_portal(root: Path):
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from core.jewelry.support_prompts import support_prompt
+
+    from sunny_workstation import VERSION
+
+    folder = root / "sunny_portal"
+    configuration = json.loads((folder / "config.json").read_text(encoding="utf-8"))
+    configuration["version"] = VERSION
+    (folder / "config.json").write_text(
+        json.dumps(configuration, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    prompts = {kind: support_prompt(kind) for kind in ("install", "repair", "update")}
+    (folder / "prompts.json").write_text(
+        json.dumps(prompts, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    (folder / "logo.png").write_bytes((root / "ui/sunny_gems_logo.png").read_bytes())
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    for kind in ("workstation", "server"):
+    prepare_portal(ROOT)
+    for kind in ("workstation", "server", "editor", "portal"):
         result = package(ROOT, args.output / f"sunny-{kind}.zip", kind)
         print(f"{kind}: {result['version']} · {len(result['files'])} files")

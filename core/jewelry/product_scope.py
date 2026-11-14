@@ -221,6 +221,7 @@ class ProductScopeStore:
         from .source_catalog import SourceCatalog
 
         catalog = SourceCatalog(self.project)
+        catalog.initialize()
         if catalog.path.is_file():
             with catalog.transaction() as connection:
                 record = catalog.save_record(kind, key, expected, payload, connection)
@@ -380,7 +381,8 @@ def legacy_inventory(project, index: dict | None = None) -> dict:
                             "shoot_date": record.get("shoot_date", ""),
                         }
                     )
-    store = ProductScopeStore(project)
+    from .source_catalog import SourceCatalog
+    identities = {row["source_hash"]: row for row in SourceCatalog(project).records("identities")}
     result = []
     active = {p["sku_id"] for p in project.skus()}
     for digest, rows in sorted(groups.items()):
@@ -398,7 +400,7 @@ def legacy_inventory(project, index: dict | None = None) -> dict:
                 if value:
                     attrs[key].update(text_key(v) for v in values(value))
         skus = sorted({r["sku_id"] for r in rows if r.get("sku_id")})
-        identity = store.identity(digest)
+        identity = identities.get(digest)
         conflict = len(skus) != 1 or any(len(v) > 1 for v in attrs.values())
         state = (
             identity.get("state", "confirmed")
@@ -469,7 +471,9 @@ def legacy_inventory(project, index: dict | None = None) -> dict:
 def inventory(project, index: dict | None = None) -> dict:
     from .source_catalog import SourceCatalog
 
-    return SourceCatalog(project).overlay(legacy_inventory(project, index))
+    catalog = SourceCatalog(project)
+    with catalog.read():
+        return catalog.overlay(legacy_inventory(project, index))
 
 
 def scene_scope(intent: ProductIntent, script: str, start: int, end: int) -> dict:
@@ -703,17 +707,19 @@ def content_readiness(project, content: dict, stock: dict | None = None) -> dict
 
 
 def scope_state(project, packets: list[dict], index: dict | None = None) -> dict:
+    from .source_catalog import SourceCatalog
     store = ProductScopeStore(project)
-    stock = inventory(project, index)
-    return {
-        "policy": POLICY,
-        "inventory": stock,
-        "intents": {
-            p["content_id"]: store.intent(p["content_id"], p["script_hash"])
-            for p in packets
-            if p.get("script_hash")
-        },
-    }
+    with SourceCatalog(project).read():
+        stock = inventory(project, index)
+        return {
+            "policy": POLICY,
+            "inventory": stock,
+            "intents": {
+                p["content_id"]: store.intent(p["content_id"], p["script_hash"])
+                for p in packets
+                if p.get("script_hash")
+            },
+        }
 
 
 def library_index(project, original: dict, scope_data: dict) -> dict:

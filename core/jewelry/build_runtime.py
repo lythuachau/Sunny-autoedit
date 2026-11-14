@@ -245,8 +245,19 @@ class BuildTasks:
                             self.studio, ProjectT(task["project_root"]), report
                         )
                     atomic_json(path, task)
-            except ValueError:
-                continue
+            except (OSError, ValueError):
+                for row in task.get("items", []):
+                    if row.get("job_id"):
+                        try:
+                            job = self.studio.jobs.get(row["job_id"])
+                            if job.state not in {"pc_review", "ready_wait_export", "export_requested", "exported", "excluded", "failed"}:
+                                self.studio.jobs.fail_build_job(job.job_id, "Tiến trình dựng đã khởi động lại; giữ nguyên các tệp đã tạo.")
+                        except ValueError:
+                            pass
+                    if row.get("state") not in {"success", "failed", "blocked"}:
+                        row.update(state="failed", message="Tiến trình đã khởi động lại; kiểm tra bản đã có trước khi thử lại.")
+                task.update(status="interrupted", error="Đã khởi động lại. Chưa đối soát được NAS; draft và nhật ký cục bộ được giữ nguyên.")
+                atomic_json(path, task)
 
     def list(self, root: str, *, limit: int | None = 20) -> list[dict]:
         root = str(ProjectT(root or self.studio.default_project_root).root)

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -188,9 +189,10 @@ class MateDraftBuilder:
                     if not path.is_file():
                         shutil.copy2(shot.asset.path, path)
                 else:
-                    path = self._reference_direct_media(
-                        Path(shot.asset.path), shot.asset.sha256
-                    )
+                    if os.environ.get("SUNNY_STUDIO_MODE") == "editor-local":
+                        path = self._stage_file(Path(shot.asset.path), shot.asset.sha256, assets / "video")
+                    else:
+                        path = self._reference_direct_media(Path(shot.asset.path), shot.asset.sha256)
                 if shot.asset.sha256 not in staged:
                     vid_mat = draft.VideoMaterial(str(path))
                     if 0 < shot.asset.duration_us - vid_mat.duration <= 50_000:
@@ -251,8 +253,10 @@ class MateDraftBuilder:
                 configuration,
                 draft,
                 assets,
-                lambda src, expected_hash, _parent: self._reference_direct_media(
-                    src, expected_hash
+                lambda src, expected_hash, parent: (
+                    self._stage_file(src, expected_hash, parent)
+                    if os.environ.get("SUNNY_STUDIO_MODE") == "editor-local"
+                    else self._reference_direct_media(src, expected_hash)
                 ),
             )
             script.save()

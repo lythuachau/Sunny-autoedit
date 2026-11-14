@@ -17,6 +17,12 @@ from sunny_workstation.updater import validate_release
 class ServerUpdates:
     def __init__(self, hub):
         self.hub = hub
+        self.kind = (
+            "editor"
+            if getattr(hub.studio, "mode", "both") == "editor-local"
+            else "server"
+        )
+        self.label = "Editor trên PC này" if self.kind == "editor" else "máy Content"
         self.root = hub.root / "server_updates"
         self.root.mkdir(exist_ok=True)
         self.state_file = self.root / "state.json"
@@ -30,7 +36,7 @@ class ServerUpdates:
             self.state_file,
             {
                 "state": "idle",
-                "message": "Máy chủ giữ phiên bản hiện tại; nâng cấp riêng với máy trạm.",
+                "message": f"{self.label} giữ bản hiện tại. Chọn kiểm tra để tải bản phát hành mới.",
             },
         )
         return {
@@ -53,20 +59,20 @@ class ServerUpdates:
                 raise ValueError("Máy chủ đang chuẩn bị hoặc chuyển phiên bản.")
             self.save(
                 "preparing",
-                "Đang tải và kiểm tra bản máy chủ từ GitHub; bản đang chạy vẫn phục vụ bình thường.",
+                f"Đang tải và kiểm tra {self.label} từ GitHub; bản đang chạy vẫn phục vụ bình thường.",
             )
             threading.Thread(target=self._prepare, daemon=True).start()
         return {"ok": True, "update": self.status()}
 
     def _prepare(self):
         try:
-            release = self.hub.releases.check(kind="server")
+            release = self.hub.releases.check(kind=self.kind)
             if tuple(map(int, release["version"].split("."))) <= tuple(
                 map(int, VERSION.split("."))
             ):
                 self.save(
                     "current",
-                    "Máy chủ đã ở phiên bản mới nhất đã phát hành.",
+                    f"{self.label} đã ở phiên bản mới nhất đã phát hành.",
                     version=VERSION,
                 )
                 return
@@ -78,7 +84,7 @@ class ServerUpdates:
             extract_archive(
                 self.hub.releases.asset_path(release["sha256"]), destination, code=True
             )
-            validate_release(destination, kind="server", version=release["version"])
+            validate_release(destination, kind=self.kind, version=release["version"])
             python = destination / ".venv/Scripts/python.exe"
             with (self.root / "prepare.log").open("w", encoding="utf-8") as log:
                 for command in (
@@ -133,12 +139,14 @@ class ServerUpdates:
                     raise ValueError(
                         "Máy chủ còn thao tác đang chạy. Chờ hoàn tất rồi chuyển phiên bản."
                     )
-                if any(
-                    t["status"] not in {"success", "partial", "failed", "interrupted"}
-                    for t in self.hub.studio.build_tasks.list(
-                        self.hub.studio.default_project_root
-                    )
-                ):
+                with self.hub.studio.sources.lock:
+                    if self.hub.studio.sources.running:
+                        raise ValueError(
+                            "Còn lượt chuyển/phân loại video đang chạy; chờ gửi NAS hoàn tất trước khi cập nhật."
+                        )
+                from .studio_runtime import runtime_status
+
+                if runtime_status(self.hub.studio)["active_builds"]:
                     raise ValueError(
                         "Còn lượt dựng đang chạy; chờ hoàn tất trước khi cập nhật."
                     )
@@ -190,7 +198,18 @@ class ServerUpdates:
                     "SUNNY_WORKSTATION_PORT": str(
                         self.hub.server.server_port if self.hub.server else 8783
                     ),
+                    "SUNNY_STUDIO_MODE": old.mode,
+                    "SUNNY_EDITOR_HOME": os.environ.get("SUNNY_EDITOR_HOME", ""),
+                    "SUNNY_SOURCE_CATALOG_ROOT": os.environ.get(
+                        "SUNNY_SOURCE_CATALOG_ROOT",
+                        str(old.store_root / "source_catalog"),
+                    ),
+                    "SUNNY_CONTENT_URL": os.environ.get("SUNNY_CONTENT_URL", ""),
+                    "SUNNY_HEALTH_PORT": str(old.actual_port),
                 }
+                if old.mode == "editor-local":
+                    environment.pop("SUNNY_PROJECT_ROOT", None)
+                    environment.pop("SUNNY_CONTENT_URL", None)
                 configuration = {
                     "pid": os.getpid(),
                     "new": {
@@ -249,7 +268,14 @@ def dispatch_updated_server(store_root: Path):
             "Bản máy chủ đã chọn chưa hợp lệ; kiểm tra server_active.json."
         )
     os.chdir(workspace)
-    env = os.environ.copy() | active.get("env", {}) | {"SUNNY_SERVER_DISPATCHED": "1"}
+    dispatch_env = dict(active.get("env", {}))
+    if (
+        dispatch_env.get("SUNNY_STUDIO_MODE", os.environ.get("SUNNY_STUDIO_MODE"))
+        == "editor-local"
+    ):
+        dispatch_env.pop("SUNNY_PROJECT_ROOT", None)
+        dispatch_env.pop("SUNNY_CONTENT_URL", None)
+    env = os.environ.copy() | dispatch_env | {"SUNNY_SERVER_DISPATCHED": "1"}
     os.execve(
         active["python"], [active["python"], "-B", "-m", "core.jewelry.web_studio"], env
     )

@@ -10,12 +10,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import ClassVar
 
-from .project import LOCAL_ZONE, atomic_json, fingerprint
+from .project import LOCAL_ZONE, fingerprint
+from .source_catalog_sync import CatalogConflict, CatalogSync, durable_json
 from .source_models import SourceMetadata, values
-
-
-class CatalogConflict(ValueError):
-    pass
 
 
 def now() -> str:
@@ -69,7 +66,7 @@ def label_metadata(record: dict | None) -> dict:
 
 class SourceCatalog:
     locations: ClassVar[dict[str, Path]] = {}
-    mirror_locks: ClassVar[dict[str, threading.RLock]] = {}
+    active_connections: ClassVar[threading.local] = threading.local()
 
     def __init__(self, project, store_root: Path | None = None):
         self.project = project
@@ -96,10 +93,20 @@ class SourceCatalog:
                 )
             )
         )
+        self.path = self.path.resolve()
+        if str(self.path).startswith("\\\\"):
+            raise ValueError("Cache SQLite phải nằm trên ổ cục bộ, không đặt trên NAS.")
+        if os.name == "nt":
+            import ctypes
+            if ctypes.windll.kernel32.GetDriveTypeW(str(self.path.anchor)) == 4:
+                raise ValueError("Cache SQLite phải nằm trên ổ cục bộ, không dùng ổ mạng được ánh xạ.")
         self.locations[key] = self.path
         project.source_catalog_path = self.path
 
-    def initialize(self):
+    def _active(self):
+        return getattr(self.active_connections, "connections", {}).get(str(self.path))
+
+    def _ensure_schema(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path, timeout=30)) as c, c:
             c.execute("PRAGMA journal_mode=WAL")
@@ -110,80 +117,64 @@ class SourceCatalog:
                 CREATE TABLE IF NOT EXISTS imports (id TEXT PRIMARY KEY, data TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
             """)
-            backup = self.project.catalog / "SOURCE_CATALOG/catalog_backup.json"
-            if (
-                not c.execute("SELECT 1 FROM records LIMIT 1").fetchone()
-                and backup.is_file()
-            ):
-                snapshot = json.loads(backup.read_text(encoding="utf-8"))
-                if snapshot.get("schema_version") != 2:
-                    raise ValueError(
-                        "Bản sao metadata cần đúng phiên bản trước khi phục hồi."
-                    )
-                for sha, asset in snapshot.get("assets", {}).items():
-                    path = (
-                        (self.project.broll / asset.get("relative_path", "")).resolve()
-                        if asset.get("relative_path")
-                        else Path(asset["path"]).resolve()
-                    )
-                    if not path.is_relative_to(self.project.broll.resolve()):
-                        raise ValueError("Đường dẫn metadata phục hồi không thuộc kho.")
-                    asset["path"] = str(path)
-                    c.execute(
-                        "INSERT OR IGNORE INTO assets VALUES(?,?)",
-                        (sha, json.dumps(asset, ensure_ascii=False)),
-                    )
-                for kind, records in snapshot.get("records", {}).items():
-                    for record in records:
-                        key = (
-                            record.get("source_hash")
-                            if kind == "identities"
-                            else record.get("content_id")
-                            if kind in {"links", "intents"}
-                            else record.get("id")
-                        )
-                        if not key:
-                            raise ValueError("Thiếu mã trong bản sao metadata.")
-                        encoded = json.dumps(record, ensure_ascii=False)
-                        c.execute(
-                            "INSERT OR IGNORE INTO records VALUES(?,?,?,?)",
-                            (kind, key, record["revision"], encoded),
-                        )
-                        c.execute(
-                            "INSERT OR IGNORE INTO history VALUES(?,?,?,?)",
-                            (kind, key, record["revision"], encoded),
-                        )
-                for row in snapshot.get("history", []):
-                    c.execute(
-                        "INSERT OR IGNORE INTO history VALUES(?,?,?,?)", tuple(row)
-                    )
+
+    def initialize(self):
+        if self._active() is None:
+            with self.transaction():
+                pass
 
     @contextmanager
     def transaction(self):
-        self.initialize()
-        c = sqlite3.connect(self.path, timeout=30)
-        try:
-            c.execute("BEGIN IMMEDIATE")
-            yield c
-            c.commit()
-        except BaseException:
-            c.rollback()
-            raise
-        finally:
-            c.close()
+        active = self._active()
+        if active is not None:
+            from uuid import uuid4
+
+            savepoint = "nested_" + uuid4().hex
+            active.execute(f"SAVEPOINT {savepoint}")
+            try:
+                yield active
+                active.execute(f"RELEASE SAVEPOINT {savepoint}")
+            except BaseException:
+                active.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
+                active.execute(f"RELEASE SAVEPOINT {savepoint}")
+                raise
+            return
+        self._ensure_schema()
+        sync = CatalogSync(self.project, self.path)
+        with sync.lock(), closing(sqlite3.connect(self.path, timeout=30)) as c:
+            connections = getattr(self.active_connections, "connections", {})
+            self.active_connections.connections = connections
+            try:
+                c.execute("BEGIN IMMEDIATE")
+                previous, _ = sync.refresh(c)
+                connections[str(self.path)] = c
+                yield c
+                sync.publish(c, previous)
+                c.commit()
+            except BaseException:
+                c.rollback()
+                raise
+            finally:
+                connections.pop(str(self.path), None)
 
     @contextmanager
     def read(self):
-        c = (
+        active = self._active()
+        if active is not None:
+            yield active
+            return
+        self.initialize()
+        with closing(
             sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True, timeout=15)
-            if self.path.is_file()
-            else None
-        )
-        try:
-            yield c
-        finally:
-            if c:
-                c.close()
+        ) as c:
+            c.execute("BEGIN")
+            connections = getattr(self.active_connections, "connections", {})
+            self.active_connections.connections = connections
+            connections[str(self.path)] = c
+            try:
+                yield c
+            finally:
+                connections.pop(str(self.path), None)
 
     def record(self, kind: str, key: str, c=None) -> dict | None:
         if c is None:
@@ -215,12 +206,12 @@ class SourceCatalog:
                 return self.save_record(kind, key, expected, payload, connection)
         current = self.record(kind, key, c)
         digest = fingerprint(payload)
-        if current and current.get("payload_fingerprint") == digest:
-            return current
         if expected != (current["revision"] if current else 0):
             raise CatalogConflict(
                 "Dữ liệu đã đổi ở máy khác. Tải lại và đối chiếu trước khi lưu."
             )
+        if current and current.get("payload_fingerprint") == digest:
+            return current
         record = payload | {
             "policy": "confirmed_product_scope_v1",
             "revision": expected + 1,
@@ -247,6 +238,15 @@ class SourceCatalog:
                 if c
                 else {}
             )
+
+    def preview_asset(self, sha: str) -> dict | None:
+        if not isinstance(sha, str) or len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha):
+            raise ValueError("Mã video preview chưa hợp lệ.")
+        if not self.path.is_file():
+            self.initialize()
+        with closing(sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True, timeout=15)) as connection:
+            row = connection.execute("SELECT data FROM assets WHERE sha=?", (sha,)).fetchone()
+        return json.loads(row[0]) if row else None
 
     def add_asset(self, asset: dict, c):
         path = Path(asset["path"]).resolve(strict=True)
@@ -464,11 +464,10 @@ class SourceCatalog:
         )
 
     def overlay(self, stock: dict) -> dict:
-        if not self.path.is_file():
-            return stable_inventory(stock)
-        assets = self.assets()
+        with self.read():
+            assets = self.assets()
+            identities = {r["source_hash"]: r for r in self.records("identities")}
         current = {i["sha256"]: i for i in stock["items"]}
-        identities = {r["source_hash"]: r for r in self.records("identities")}
         active = {p["sku_id"] for p in self.project.skus()}
         result = []
         for sha in sorted(set(assets) | set(current)):
@@ -611,38 +610,17 @@ class SourceCatalog:
         return json.loads(row[0])
 
     def mirror(self):
+        if self._active() is not None:
+            return "pending"
         try:
-            lock = self.mirror_locks.setdefault(str(self.path), threading.RLock())
-            with lock:
-                with self.read() as c:
-                    if not c:
-                        return "pending"
-                    c.execute("BEGIN")
-                    snapshot = {
-                        "schema_version": 2,
-                        "project_root": str(self.project.root),
-                        "at": now(),
-                        "assets": {
-                            r[0]: json.loads(r[1])
-                            for r in c.execute("SELECT sha,data FROM assets")
-                        },
-                        "history": c.execute(
-                            "SELECT kind,key,revision,data FROM history ORDER BY kind,key,revision"
-                        ).fetchall(),
-                        "records": {
-                            kind: [
-                                json.loads(r[0])
-                                for r in c.execute(
-                                    "SELECT data FROM records WHERE kind=?", (kind,)
-                                )
-                            ]
-                            for kind in ("identities", "intents", "links", "terms")
-                        },
-                    }
-                atomic_json(
-                    self.project.catalog / "SOURCE_CATALOG/catalog_backup.json",
-                    snapshot,
-                )
+            self.initialize()
+            sync = CatalogSync(self.project, self.path)
+            with sync.lock():
+                snapshot = sync.read_shared()
+                if snapshot is None:
+                    return "pending"
+                sync.check_legacy(snapshot["legacy_fingerprints"])
+                durable_json(sync.folder / "catalog_shared_backup.json", snapshot)
             return "ready"
         except OSError:
             return "pending"
