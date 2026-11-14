@@ -1833,7 +1833,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     if (!input.value) input.value = editorToday();
     editorDateFollowsToday = input.value === editorToday();
     updateEditorDateMode();
-    loadEditorLiveState(true);
+    return loadEditorLiveState(true);
   }
 
   function useEditorToday() {
