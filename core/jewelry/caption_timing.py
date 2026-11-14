@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from .caption_display import format_caption, title_case_products
 from .caption_phrases import has_internal_sentence_end, pack_phrase_components
-from .subtitles import correct_subtitles, spoken_script
+from .subtitles import correct_subtitles, spoken_script, spoken_words
 
 POLICY = "two_line_four_words_v4"
 DISPLAY_POLICIES = frozenset({"display_aware_v3", POLICY})
@@ -54,7 +54,7 @@ def layout_captions(
     )
     words = [
         word
-        for word in (correction.words if correction else audio.mapped_words)
+        for word in spoken_words(correction.words if correction else audio.mapped_words)
         if word.text.strip()
     ]
     global_reasons = list(correction.warnings) if correction else []

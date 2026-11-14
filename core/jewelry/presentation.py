@@ -17,7 +17,7 @@ from .caption_timing import POLICY as CAPTION_POLICY
 from .caption_timing import SUPPORTED_POLICIES as CAPTION_POLICIES
 from .media import file_hash
 from .stickers import add_stickers, inspect_stickers, validate_stickers
-from .subtitles import correct_subtitles
+from .subtitles import correct_subtitles, spoken_words
 from .text_highlights import apply_text_highlights, style_ranges
 
 PRESENTATION_TRACKS = {"Title", "Captions", "Logo"}
@@ -82,7 +82,7 @@ def legacy_caption_rows(audio, settings, canonical_script: str = "") -> list[dic
         if canonical_script.strip()
         else audio.mapped_words
     )
-    for word in words:
+    for word in spoken_words(words):
         text = word.text.strip()
         if not text:
             continue

@@ -10,12 +10,7 @@ from difflib import SequenceMatcher
 from .models import AudioEditPlan, Word
 
 TOKEN = re.compile(r"\w+(?:[.,]\d+)*", re.UNICODE)
-DIRECTION = re.compile(
-    r"\[(?:shouting|shouts|whispering|whispers|laughing|laughs|sighs|"
-    r"gasps|clears throat|excited|sad|angry|happy|curious|sarcastic|"
-    r"crying|sobbing|chuckles|short pause|long pause|pause)\]",
-    re.IGNORECASE,
-)
+DIRECTION = re.compile(r"\[[^\[\]]*\]")
 POLICY = "canonical_script_v1"
 
 
@@ -47,7 +42,25 @@ class SubtitleCorrection:
 
 
 def spoken_script(script: str) -> str:
-    return DIRECTION.sub("", unicodedata.normalize("NFC", script)).strip()
+    text = DIRECTION.sub(" ", unicodedata.normalize("NFC", script))
+    text = re.sub(r"[^\S\r\n]+", " ", text)
+    return re.sub(r" +([,.;:!?…])", r"\1", text).strip()
+
+
+def spoken_words(words: list[Word]) -> list[Word]:
+    original = " ".join(word.text for word in words)
+    cleaned = DIRECTION.sub(lambda match: " " * len(match.group()), original)
+    if cleaned == original:
+        return list(words)
+    result = []
+    offset = 0
+    for word in words:
+        end = offset + len(word.text)
+        text = spoken_script(cleaned[offset:end])
+        if text:
+            result.append(word.model_copy(update={"text": text}))
+        offset = end + 1
+    return result
 
 
 def _normalized(value: str) -> str:
@@ -55,7 +68,7 @@ def _normalized(value: str) -> str:
 
 
 def correct_subtitles(audio: AudioEditPlan, script: str) -> SubtitleCorrection:
-    raw_words = audio.mapped_words
+    raw_words = spoken_words(audio.mapped_words)
     raw = []
     owners = []
     for index, word in enumerate(raw_words):
@@ -76,7 +89,7 @@ def correct_subtitles(audio: AudioEditPlan, script: str) -> SubtitleCorrection:
         script_hash=hashlib.sha256(script.encode()).hexdigest(),
         raw_words_hash=hashlib.sha256(
             json.dumps(
-                [word.model_dump() for word in raw_words],
+                [word.model_dump() for word in audio.mapped_words],
                 ensure_ascii=False,
                 sort_keys=True,
             ).encode()
