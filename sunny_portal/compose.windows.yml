@@ -1,0 +1,41 @@
+name: sunnytool-web
+
+services:
+  web:
+    image: sunnytool-web:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    pull_policy: never
+    environment:
+      SUNNY_CONTENT_CONNECT_HOST: host.docker.internal
+    ports:
+      - "127.0.0.1:${SUNNY_WEB_PORT:-8791}:8791"
+    restart: unless-stopped
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 192m
+    cpus: 0.5
+    stop_grace_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "3"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -B
+        - -c
+        - "import json,urllib.request; r=json.load(urllib.request.urlopen('http://127.0.0.1:8791/healthz',timeout=3)); assert r.get('ok') is True and r.get('application') == 'SunnyTool Portal'"
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+      retries: 3

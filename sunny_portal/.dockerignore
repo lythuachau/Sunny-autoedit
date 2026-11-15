@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!server.py
+!content_proxy.py
+!index.html
+!app.js
+!styles.css
+!config.json
+!prompts.json
+!logo.png

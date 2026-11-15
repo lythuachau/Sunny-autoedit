@@ -4,13 +4,16 @@ import base64
 import hashlib
 import http.client
 import json
+import os
 import re
 import time
 from html.parser import HTMLParser
 from urllib.parse import unquote, urlsplit
 
 WEB_ORIGIN = "https://barotool.indevs.in"
-CONTENT_HOST = ("127.0.0.1", 8781)
+CONTENT_HOST = (os.environ.get("SUNNY_CONTENT_CONNECT_HOST", "127.0.0.1"), 8781)
+if CONTENT_HOST[0] not in {"127.0.0.1", "host.docker.internal"}:
+    raise ValueError("Content upstream must be localhost or the Docker Desktop host.")
 CLIENT_BODY_TIMEOUT = 600
 CLIENT_BODY_IDLE_TIMEOUT = 30
 CONTENT_ASSETS = frozenset(
@@ -211,7 +214,7 @@ def proxy_content(handler) -> None:
     path = urlsplit(handler.path).path
     upstream_path = "/content" if path in {"/", "/index.html"} else handler.path
     headers = {
-        "Host": f"{CONTENT_HOST[0]}:{CONTENT_HOST[1]}",
+        "Host": f"127.0.0.1:{CONTENT_HOST[1]}",
         "Accept-Encoding": "identity",
     }
     length = 0
