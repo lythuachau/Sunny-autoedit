@@ -603,7 +603,10 @@ class HandoffService:
                 or not path.is_relative_to(local_root)
                 or path == local_root
                 or not path.is_dir()
-                or not path.name.startswith("JEWELRY_")
+                or not (
+                    path.name.startswith("JEWELRY_")
+                    or path.name == f"S_{job.job_id[:12]}"
+                )
             ):
                 continue
             try:

@@ -204,6 +204,8 @@ class DraftStore:
         self,
         draft_dir: Path,
         content: dict[str, Any],
+        *,
+        display_name: str | None = None,
     ) -> list[Path]:
         synchronized: set[Path] = set()
         content_id = str(content.get("id", ""))
@@ -253,7 +255,7 @@ class DraftStore:
         if meta_path.exists():
             try:
                 meta = self.read_json(meta_path)
-                meta["draft_name"] = draft_dir.name
+                meta["draft_name"] = display_name or draft_dir.name
                 meta["draft_fold_path"] = draft_dir.as_posix()
                 meta["draft_root_path"] = str(draft_dir.parent)
                 meta["tm_draft_modified"] = now_us

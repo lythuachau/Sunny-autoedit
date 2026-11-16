@@ -122,6 +122,7 @@ class MateDraftBuilder:
         configuration: StudioConfiguration | None = None,
         *,
         allow_pending_script: bool = False,
+        display_name: str | None = None,
     ) -> dict:
         destination = destination.resolve()
         if (
@@ -277,7 +278,7 @@ class MateDraftBuilder:
             content["materials"].update(generated["materials"])
             content["config"]["maintrack_adsorb"] = True
             content["render_index_track_mode_on"] = True
-            content["name"], content["path"] = output.name, str(output)
+            content["name"], content["path"] = display_name or output.name, str(output)
             request_report = None
             if configuration is not None:
                 content, request_report = prepare_configuration(
@@ -319,7 +320,9 @@ class MateDraftBuilder:
             from .product_planning import add_source_markers
 
             add_source_markers(content, plan)
-            self.store.synchronize_after_edit(output, content)
+            self.store.synchronize_after_edit(
+                output, content, display_name=content["name"]
+            )
             if request_report is not None:
                 if voice_report is not None:
                     request_report["voice_layers_applied"] = voice_report

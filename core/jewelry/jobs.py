@@ -1840,9 +1840,10 @@ class JewelryJobs:
         if request.script_mode == "package":
             library, request = self._project_library(job)
             library.validate_plan(job, request, plan)
+        display_name = f"JEWELRY_{Path(job.source_path).stem}_{job.job_id[:8]}"
         destination = (
             Path(request.output_dir.strip().strip('"')).resolve()
-            / f"JEWELRY_{Path(job.source_path).stem}_{job.job_id[:8]}"
+            / f"S_{job.job_id[:12]}"
         )
         nas_delivery_dir = destination.parent
         local_execution = os.environ.get("SUNNY_STUDIO_MODE") == "editor-local"
@@ -1859,6 +1860,7 @@ class JewelryJobs:
             result = MateDraftBuilder(native_template, self.ledger).build(
                 plan, destination, configuration=request.configuration,
                 allow_pending_script=request.script_mode == "package",
+                display_name=display_name,
             )
             extra_sync = {}
             if sync_to_capcut_drafts and request.script_mode == "package":

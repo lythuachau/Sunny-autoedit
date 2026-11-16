@@ -59,7 +59,7 @@ def prepare_draft_copy(
         meta.update(
             draft_fold_path=destination.as_posix(),
             draft_root_path=str(destination.parent),
-            draft_name=destination.name,
+            draft_name=str(content.get("name") or destination.name),
         )
         store.write_json_atomic(meta_path, meta)
 
