@@ -143,11 +143,10 @@ def validate_logo(path: str, expected_hash: str) -> None:
         image.verify()
 
 
-def validate_presentation(plan, configuration, library) -> None:
+def validate_presentation_materials(configuration, library) -> None:
     presentation = presentation_for(configuration)
     if not presentation:
         return
-    validate_stickers(presentation, plan.audio.duration_us)
     fonts = font_options(library)
     for settings in (presentation.title, presentation.captions):
         if settings.enabled:
@@ -158,6 +157,16 @@ def validate_presentation(plan, configuration, library) -> None:
             and settings.appearance.font_resource_id not in fonts
         ):
             raise ValueError("Font đã chọn chưa có metadata trong repo")
+    if presentation.logo.enabled:
+        validate_logo(presentation.logo.path, presentation.logo.sha256)
+
+
+def validate_presentation(plan, configuration, library) -> None:
+    validate_presentation_materials(configuration, library)
+    presentation = presentation_for(configuration)
+    if not presentation:
+        return
+    validate_stickers(presentation, plan.audio.duration_us)
     if presentation.title.enabled:
         clipped_range(
             presentation.title.start_seconds,
@@ -174,7 +183,6 @@ def validate_presentation(plan, configuration, library) -> None:
             title_case=presentation.product_title_case is not False,
         )
     if presentation.logo.enabled:
-        validate_logo(presentation.logo.path, presentation.logo.sha256)
         clipped_range(
             presentation.logo.start_seconds,
             presentation.logo.duration_seconds,
@@ -208,6 +216,7 @@ def text_segment(
         if appearance.border_width
         else None,
         shadow=library.TextShadow(
+            color=rgb(appearance.shadow_settings.color or "#000000"),
             alpha=appearance.shadow_settings.opacity_percent / 100,
             diffuse=appearance.shadow_settings.blur,
             distance=appearance.shadow_settings.distance,
@@ -495,21 +504,40 @@ def inspect_presentation(
                     "shadow_distance": shadow.distance,
                     "shadow_smoothing": shadow.blur / 100 * 3,
                 }
-                if any(
-                    not _near(material.get(key), value)
-                    for key, value in expected_shadow.items()
+                if (
+                    any(
+                        not _near(material.get(key), value)
+                        for key, value in expected_shadow.items()
+                    )
+                    or str(material.get("shadow_color", "")).lower()
+                    != (shadow.color or "#000000").lower()
                 ):
                     issues.append(f"Thông số bóng chữ {name} lệch cấu hình")
                 for style in styles:
                     shadows = style.get("shadows", [])
-                    if len(shadows) != 1 or any(
-                        not _near(shadows[0].get(key), value)
-                        for key, value in {
-                            "alpha": shadow.opacity_percent / 100,
-                            "diffuse": shadow.blur / 600,
-                            "distance": shadow.distance,
-                            "angle": shadow.angle,
-                        }.items()
+                    shadow_color = (
+                        shadows[0].get("content", {}).get("solid", {}).get("color", [])
+                        if len(shadows) == 1
+                        else []
+                    )
+                    if (
+                        len(shadows) != 1
+                        or any(
+                            not _near(shadows[0].get(key), value)
+                            for key, value in {
+                                "alpha": shadow.opacity_percent / 100,
+                                "diffuse": shadow.blur / 600,
+                                "distance": shadow.distance,
+                                "angle": shadow.angle,
+                            }.items()
+                        )
+                        or len(shadow_color) != 3
+                        or any(
+                            not _near(actual, expected)
+                            for actual, expected in zip(
+                                shadow_color, rgb(shadow.color or "#000000")
+                            )
+                        )
                     ):
                         issues.append(f"Lớp bóng rich-text {name} lệch cấu hình")
             background = appearance.background

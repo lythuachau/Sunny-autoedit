@@ -36,7 +36,9 @@
       if (app.shadow) {
         const shadow = app.shadow_settings || {opacity_percent:100, blur:15, distance:5, angle:-45};
         const angle = M.clamp(shadow.angle, -180, 180) * Math.PI / 180;
-        ctx.shadowColor = `rgba(0,0,0,${M.clamp(shadow.opacity_percent, 0, 100) / 100})`;
+        const color = M.color(shadow.color, '#000000');
+        const rgb = [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16));
+        ctx.shadowColor = `rgba(${rgb.join(',')},${M.clamp(shadow.opacity_percent, 0, 100) / 100})`;
         ctx.shadowBlur = layout.size * M.clamp(shadow.blur, 0, 100) / 100;
         ctx.shadowOffsetX = Math.cos(angle) * M.clamp(shadow.distance, 0, 100);
         ctx.shadowOffsetY = -Math.sin(angle) * M.clamp(shadow.distance, 0, 100);
@@ -84,10 +86,9 @@
       ctx.beginPath(); ctx.moveTo(M.WIDTH / 2, 0); ctx.lineTo(M.WIDTH / 2, M.HEIGHT); ctx.moveTo(0, M.HEIGHT / 2); ctx.lineTo(M.WIDTH, M.HEIGHT / 2); ctx.stroke(); ctx.restore();
     }
     const bounds = [], warnings = [];
-    for (const kind of ['logo', 'title', 'captions']) {
-      if (!state.all && state.selected !== kind) continue;
+    for (const kind of ['logo', 'captions']) {
       const layer = state.presentation[kind];
-      if (!layer || (!layer.enabled && state.selected !== kind)) continue;
+      if (!layer || (state.all ? !layer.enabled : state.selected !== kind)) continue;
       const box = kind === 'logo' ? logoLayer(ctx, layer, state.logo) : textLayer(ctx, kind, state.text[kind], layer.appearance, state.families[kind] || 'Arial');
       bounds.push(box);
       if (box.x < 0 || box.y < 0 || box.x + box.width > M.WIDTH || box.y + box.height > M.HEIGHT) warnings.push(`${kind === 'title' ? 'Tiêu đề' : kind === 'captions' ? 'Phụ đề' : 'Logo'} chạm hoặc vượt mép khung.`);

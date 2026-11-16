@@ -40,7 +40,9 @@
     $('ttsControls').disabled = working || !tts.configured;
     $('btnTtsConnect').disabled = working || !tts.canManageKey;
     $('ttsApiKey').disabled = working || !tts.canManageKey;
-    $('btnTtsReload').disabled = working || !tts.configured;
+    $('btnTtsReload').disabled = working;
+    $('btnTtsReload').textContent = tts.loading ? 'Đang tải giọng…' : 'Kết nối Vibi';
+    $('btnTtsReload').setAttribute('aria-busy', String(tts.loading));
     $('btnTtsPrevious').disabled = working || tts.page <= 1;
     $('btnTtsNext').disabled = working || !tts.hasMore;
     $('btnTtsQuote').disabled = working || !tts.configured || !tts.selected || !current || current.credit_rate === null || !length || length > current.max_characters || !$('ttsLanguage').value || activeStates.has(tts.task?.status);
@@ -107,7 +109,7 @@
     } catch (error) {
       if (version !== tts.fetchVersion) return;
       tts.voices = [];
-      $('ttsVoiceList').innerHTML = '<p class="tts-empty">Chưa tải được thư viện giọng. Bấm Tải lại giọng để thử lại.</p>';
+      $('ttsVoiceList').innerHTML = '<p class="tts-empty">Chưa tải được thư viện giọng. Bấm Kết nối Vibi để thử lại.</p>';
       feedback(error.message, 'error');
     } finally {
       if (version === tts.fetchVersion) { tts.loading = false; $('ttsVoiceList').removeAttribute('aria-busy'); sync(); }
@@ -144,12 +146,12 @@
       if (version === tts.catalogVersion) { tts.loading = false; sync(); }
     }
   }
-  async function connect() {
+  async function connect(saveKey = false) {
     if (studio.busy || tts.loading || tts.quoting) return;
-    const secret = tts.canManageKey ? $('ttsApiKey').value.trim() : '';
+    const secret = saveKey && tts.canManageKey ? $('ttsApiKey').value.trim() : '';
     if (!secret && !tts.configured) {
       feedback(tts.canManageKey ? 'Nhập API key Vibi trực tiếp trong ô kết nối.' : 'Cấu hình API key Vibi tại localhost trên máy Content trước khi dùng qua LAN.', 'error');
-      if (tts.canManageKey) $('ttsApiKey').focus();
+      if (tts.canManageKey) { $('ttsConnectionDetails').open = true; $('ttsApiKey').focus(); }
       return;
     }
     tts.loading = true;
@@ -163,9 +165,9 @@
       await loadCatalog();
     } catch (error) {
       feedback(error.message, 'error');
-      $('ttsConnectionDetails').open = true;
+      if (saveKey && tts.canManageKey) $('ttsConnectionDetails').open = true;
     } finally {
-      $('ttsApiKey').value = '';
+      if (saveKey) $('ttsApiKey').value = '';
       tts.loading = false;
       sync();
     }
@@ -312,8 +314,8 @@
     } catch (error) { feedback(error.message, 'error'); }
   }
   function bind() {
-    $('btnTtsConnect').addEventListener('click', connect);
-    $('btnTtsReload').addEventListener('click', connect);
+    $('btnTtsConnect').addEventListener('click', () => connect(true));
+    $('btnTtsReload').addEventListener('click', () => connect());
     $('ttsProvider').addEventListener('change', loadCatalog);
     $('ttsModel').addEventListener('change', () => { configureModel(); loadVoices(); });
     ['ttsLibrary', 'ttsLanguage', 'ttsGender'].forEach(id => $(id).addEventListener('change', () => loadVoices()));
@@ -321,7 +323,7 @@
     $('ttsStudio').addEventListener('keydown', event => {
       if (event.key !== 'Enter' || event.target.tagName !== 'INPUT') return;
       event.preventDefault();
-      if (event.target.id === 'ttsApiKey') connect();
+      if (event.target.id === 'ttsApiKey') connect(true);
       if (event.target.id === 'ttsVoiceSearch') { clearTimeout(searchTimer); loadVoices(); }
     });
     $('ttsVoiceList').addEventListener('change', event => {
@@ -372,10 +374,11 @@
       const status = await request('/api/content/tts/status');
       tts.configured = status.configured === true;
       tts.canManageKey = status.can_manage_key === true;
+      $('ttsConnectionDetails').hidden = !tts.canManageKey;
       $('ttsKeySettings').hidden = !tts.canManageKey;
       $('ttsLanConnectionHint').hidden = tts.canManageKey;
       $('ttsConnectionBadge').textContent = tts.configured ? 'Đã có khóa Vibi' : 'Chưa kết nối';
-      $('ttsConnectionDetails').open = !tts.configured;
+      $('ttsConnectionDetails').open = tts.canManageKey && !tts.configured;
       if (tts.configured) await loadCatalog();
     } catch (error) { $('ttsConnectionBadge').textContent = 'Chờ kết nối'; feedback(error.message, 'error'); }
     sync();

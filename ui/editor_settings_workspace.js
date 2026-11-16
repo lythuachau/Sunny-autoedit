@@ -5,13 +5,13 @@
   if (!shell) return;
   const tools = [
     {id:'video', label:'Video', icon:'M4 5h12v14H4zM16 10l5-3v10l-5-3', sections:[['framing','Cơ bản','creative'],['motion','Chuyển động','creative'],['animations','Hiệu ứng động','creative'],['mask','Mặt nạ','creative'],['skin','Làm mịn','image']]},
-    {id:'text', label:'Văn bản', icon:'M4 5h16M12 5v15M8 20h8', sections:[['title','Tiêu đề','presentation'],['captions','Phụ đề','presentation']]},
+    {id:'text', label:'Văn bản', icon:'M4 5h16M12 5v15M8 20h8', sections:[['captions','Phụ đề','presentation']]},
     {id:'stickers', label:'Nhãn dán', icon:'M4 4h16v10l-6 6H4zM14 20v-6h6', sections:[['logo','Logo','presentation'],['stickers','Nhãn dán','presentation']]},
     {id:'effects', label:'Hiệu ứng', icon:'m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z', sections:[['effects','Hiệu ứng video','creative']]},
     {id:'transitions', label:'Chuyển tiếp', icon:'M4 5v14l8-7Zm16 0v14l-8-7Z', sections:[['transitions','Chuyển tiếp','transitions']]},
     {id:'filters', label:'Bộ lọc', icon:'M8 15a5 5 0 1 1 8 0M6 13a5 5 0 1 0 6 8M18 13a5 5 0 1 1-6 8', sections:[['color_filter','Bộ lọc màu','creative']]},
     {id:'adjust', label:'Điều chỉnh', icon:'M3 6h18M3 12h18M3 18h18M8 3v6M16 9v6M10 15v6', sections:[['basic','Cơ bản','image'],['hsl','HSL','image']]},
-    {id:'setup', label:'Thiết lập', icon:'M12 3v3m0 12v3M3 12h3m12 0h3M6 6l2 2m8 8 2 2M6 18l2-2m8-8 2-2M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0', sections:[['auto','Preset & AUTO','auto'],['voice','Giọng đọc','voice'],['audio','Phối âm','audio'],['import','Nhập từ ảnh','import'],['system','Hệ thống','system']]}
+    {id:'setup', label:'Thiết lập', icon:'M12 3v3m0 12v3M3 12h3m12 0h3M6 6l2 2m8 8 2 2M6 18l2-2m8-8 2-2M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0', sections:[['auto','Preset & AUTO','auto'],['voice','Giọng đọc','voice'],['audio','Phối âm','audio'],['system','Hệ thống','system']]}
   ];
   const remembered = Object.fromEntries(tools.map(tool => [tool.id, tool.sections[0][0]]));
   const toolbar = document.createElement('nav');

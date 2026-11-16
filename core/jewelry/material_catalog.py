@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
 import os
 from dataclasses import dataclass
@@ -83,7 +84,7 @@ def _load(path: str, modified: int, size: int) -> tuple[CatalogItem, ...]:
     return tuple(items.values())
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=16)
 def _fallback_catalog(panel: str) -> tuple[CatalogItem, ...]:
     try:
         from .draft import mate_library
@@ -91,23 +92,40 @@ def _fallback_catalog(panel: str) -> tuple[CatalogItem, ...]:
         lib = mate_library()
         enum_map = {
             "transitions": getattr(lib, "TransitionType", ()),
+            "filter": getattr(lib, "FilterType", ()),
             "filters": getattr(lib, "FilterType", ()),
             "effects": getattr(lib, "VideoSceneEffectType", ()),
             "effects2": getattr(lib, "VideoSceneEffectType", ()),
         }
-        source_enum = enum_map.get(panel, ())
+        values = (
+            {
+                "resource_id": str(getattr(entry.value, "resource_id", "") or ""),
+                "name": str(getattr(entry.value, "name", "") or ""),
+            }
+            for entry in enum_map.get(panel, ())
+        )
+        if panel == "voice-change":
+            voice = importlib.import_module(f"{lib.__name__}.voice_compound")
+            values = voice.CAPCUT_VOICE_FILTERS.values()
+        elif panel in {"video", "unknown"}:
+            media = "video" if panel == "video" else "text"
+            samples = json.loads(
+                (Path(__file__).parent / "data" / f"{media}_animations.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            values = (item["native"] for item in samples["items"])
         items = {}
-        for entry in source_enum:
-            val = getattr(entry, "value", None)
-            rid = str(getattr(val, "resource_id", "") or "")
+        for value in values:
+            rid = str(value.get("resource_id") or "")
             if not rid.isdecimal():
                 continue
-            title = str(getattr(val, "name", "") or rid)
+            title = str(value.get("name") or rid)
             items[rid] = CatalogItem(
                 resource_id=rid,
                 title=title,
                 panel=panel,
-                commercial_status="free",
+                commercial_status="free" if panel in enum_map else "unknown",
                 cover_url="",
                 preview_url="",
             )

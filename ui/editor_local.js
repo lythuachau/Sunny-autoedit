@@ -9,7 +9,7 @@
     const toggle = $('atelierEnvironmentToggle');
     if (toggle?.getAttribute('aria-expanded') !== 'true') toggle?.click();
     $('wsReleaseCheck').focus({preventScroll: true});
-    message('Kiểm tra bản phát hành GitHub ở đây. Chỉ áp dụng khi anh xác nhận và máy đã hết tác vụ.');
+    message('Kiểm tra bản phát hành NAS ở đây, không cần đăng nhập GitHub. Chỉ áp dụng khi anh xác nhận và máy đã hết tác vụ.');
   }
   async function api(action, data) {
     const response = await fetch('/api/editor/local/' + action, data === undefined ? {cache: 'no-store'} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
@@ -17,7 +17,7 @@
     if (!response.ok || !result.ok) throw new Error(result.error || 'Chưa hoàn tất. Dữ liệu được giữ nguyên.');
     return result;
   }
-  function message(text) {if ($('wsMessage')) $('wsMessage').textContent = text;}
+  function message(text) {if ($('wsMessage')) $('wsMessage').textContent = text; window.SunnyEditorEmbed?.reveal();}
   function render() {
     $('wsSubtitle').textContent = 'Editor cục bộ ' + status.version;
     document.querySelector('.ws-updates h3').textContent = 'Phiên bản Editor trên PC này';
@@ -39,7 +39,7 @@
       }
       $('wsDetails').append(box);
       const connections = document.createElement('button'); connections.type = 'button'; connections.className = 'btn-3d'; connections.textContent = 'Kết nối Content / NAS'; connections.addEventListener('click', preferences); box.prepend(connections);
-      const caption = document.createElement('p'); caption.className = 'atelier-caption'; caption.textContent = 'Repo private dùng tài khoản GitHub có quyền đọc trên PC này. Khóa dịch vụ và draft giữ ngoài thư mục phiên bản.'; $('wsDetails').append(caption);
+      const caption = document.createElement('p'); caption.className = 'atelier-caption'; caption.textContent = 'Bộ cài/cập nhật lấy từ NAS qua HTTPS nội bộ, không cần đăng nhập GitHub. Khóa dịch vụ và draft giữ ngoài thư mục phiên bản.'; $('wsDetails').append(caption);
     }
   }
   async function refresh() {
@@ -52,8 +52,8 @@
     polling = setTimeout(refresh, document.hidden ? 15000 : 5000);
   }
   function environmentMessage(result) {
-    const missing = ['ffmpeg', 'ffprobe', 'gh'].filter(name => result.dependencies?.[name] !== true);
-    const dependencies = missing.length ? 'Thiếu công cụ bắt buộc: ' + missing.join(', ') + '. Cài từ nhà phát hành đã xác minh rồi kiểm tra lại.' : 'Đã tìm thấy ffmpeg, ffprobe và GitHub CLI trên PATH.';
+    const missing = ['ffmpeg', 'ffprobe'].filter(name => result.dependencies?.[name] !== true);
+    const dependencies = missing.length ? 'Thiếu công cụ bắt buộc: ' + missing.join(', ') + '. Cài từ nhà phát hành đã xác minh rồi kiểm tra lại.' : 'Đã tìm thấy ffmpeg và ffprobe trên PATH; không cần GitHub CLI.';
     const capcut = result.environment.installed ? 'Đã tìm thấy CapCut trên PC này.' : 'Chưa tìm thấy CapCut; dùng luồng cài CapCut riêng khi cần, không tự cài.';
     return dependencies + ' ' + capcut;
   }
@@ -66,6 +66,7 @@
     } catch (error) {message(error.message);} finally {acting = false; refresh();}
   }
   async function prompt(kind) {
+    if (window.SunnyEditorEmbed) { window.SunnyEditorEmbed.prompt(kind); return; }
     try {
       const result = await api('prompt', {kind});
       const dialog = document.createElement('dialog'); dialog.className = 'workflow-dialog';

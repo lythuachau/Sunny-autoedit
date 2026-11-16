@@ -106,6 +106,7 @@ def runtime_status(studio) -> dict:
             studio, "instance", os.environ.get("SUNNY_SERVER_INSTANCE", "")
         ),
         "local_execution": studio.mode == "editor-local",
+        "web_bridge_schema": 1 if studio.mode == "editor-local" else 0,
         "active_builds": builds,
         "portal_url": PORTAL_URL,
         "content_url": os.environ.get("SUNNY_CONTENT_URL", ""),

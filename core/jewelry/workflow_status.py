@@ -128,14 +128,30 @@ def describe_task(jobs, task: dict) -> dict:
         if row.get("job_id"):
             try:
                 job = jobs.get(row["job_id"])
-                verification = job.verification
-                nas = str(verification.get("nas_draft_path") or job.project_path)
-                local = str(verification.get("local_draft_path") or "")
-                row["workflow"] = workflow_status(
-                    job,
-                    nas_available=bool(nas and Path(nas).is_dir()),
-                    local_available=bool(local and Path(local).is_dir()),
+                built = (
+                    job.state in BUILT_STATES
+                    and job.verification.get("structural_passed") is True
                 )
+                row["workflow"] = {
+                    "snapshot_only": True,
+                    "draft_created": built,
+                    "nas_synced": None,
+                    "job_revision": job.revision,
+                    "stages": [
+                        {
+                            "key": "draft",
+                            "label": "Đã ghi nhận tạo draft"
+                            if built
+                            else "Chưa ghi nhận draft hoàn tất",
+                            "ready": built,
+                        },
+                        {
+                            "key": "handoff",
+                            "label": "NAS / PC: đối chiếu tại mục bàn giao",
+                            "ready": False,
+                        },
+                    ],
+                }
             except (OSError, ValueError):
                 row["workflow"] = None
         items.append(row)

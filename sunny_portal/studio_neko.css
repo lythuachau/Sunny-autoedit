@@ -1,0 +1,8 @@
+.sunny-neko,.sunny-neko *{pointer-events:none!important}
+.sunny-neko[hidden],.sunny-neko-controls[hidden]{display:none!important}
+.sunny-neko-controls{display:inline-flex;align-items:center;gap:7px;flex-shrink:0;font:11px system-ui,-apple-system,"Segoe UI",sans-serif}
+.sunny-neko-controls a{color:#c6b68f;text-decoration:none}
+.sunny-neko-controls button{min-height:32px;padding:5px 9px;border:1px solid #a5bdd230;border-radius:8px;background:#07132360;color:#c6d3e0;font:inherit;cursor:pointer}
+.sunny-neko-controls button:hover{border-color:#e7ca9660;color:#f5e4bf}
+.sunny-neko-controls :focus-visible{outline:2px solid #e7ca96;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.sunny-neko,.sunny-neko-controls{display:none!important}}

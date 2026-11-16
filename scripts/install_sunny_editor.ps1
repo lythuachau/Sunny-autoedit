@@ -68,14 +68,14 @@ function Find-Python {
 
 function Assert-EditorPrerequisites {
     $missing = [Collections.Generic.List[string]]::new()
-    foreach ($name in @('ffmpeg', 'ffprobe', 'gh')) {
+    foreach ($name in @('ffmpeg', 'ffprobe')) {
         $command = Get-Command ($name + '.exe') -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if (-not $command) { $missing.Add($name); continue }
         $process = $null
         try {
             $info = [Diagnostics.ProcessStartInfo]::new()
             $info.FileName = $command.Source
-            $info.Arguments = if ($name -eq 'gh') { '--version' } else { '-version' }
+            $info.Arguments = '-version'
             $info.UseShellExecute = $false
             $info.CreateNoWindow = $true
             $info.RedirectStandardOutput = $true
@@ -88,7 +88,7 @@ function Assert-EditorPrerequisites {
         finally { if ($process) { $process.Dispose() } }
     }
     if ($missing.Count) {
-        throw ('Required runnable dependencies missing: ' + ($missing -join ', ') + '. Provision FFmpeg (ffmpeg and ffprobe) from a Windows build publisher linked by https://ffmpeg.org/download.html and GitHub CLI from https://cli.github.com/; verify publisher and release integrity, add them to PATH, open a new terminal, and rerun this installer. Use your own gh auth login session for the private repository; never paste secrets into chat. No dependency executable was downloaded or installed.')
+        throw ('Required runnable dependencies missing: ' + ($missing -join ', ') + '. Provision FFmpeg (ffmpeg and ffprobe) from a Windows build publisher linked by https://ffmpeg.org/download.html; verify release integrity, add it to PATH, open a new terminal, and rerun this installer. Git and GitHub CLI are not required. No dependency executable was downloaded or installed.')
     }
     Write-Warning 'CapCut is separate: this installer does not install it. Check the existing CapCut setup flow on this PC when needed.'
 }
@@ -121,7 +121,7 @@ function Get-OwnedEditorProcess([string]$Executable, [string]$Workspace, [string
 
 $zipPath = (Resolve-Path -LiteralPath $Archive).Path
 if ((Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash -ne $ExpectedSha256) {
-    throw 'Archive SHA256 does not match the independently verified GitHub release digest.'
+    throw 'Archive SHA256 does not match the independently verified release digest.'
 }
 $homePath = [IO.Path]::GetFullPath($HomeDirectory)
 if ($homePath.StartsWith('\\') -or ([IO.DriveInfo]::new([IO.Path]::GetPathRoot($homePath))).DriveType -eq [IO.DriveType]::Network) {
@@ -289,8 +289,9 @@ from pathlib import Path
 
 home = Path(__file__).resolve().parent.parent
 try:
-    if sys.argv[1:] not in ([], ['--uri', 'sunny-editor://open'], ['--uri', 'sunny-editor://update']):
-        raise ValueError('Only SunnyTool open and update links are supported.')
+    arguments = sys.argv[1:]
+    if arguments not in ([], ['--serve'], ['--uri', 'sunny-editor://open'], ['--uri', 'sunny-editor://update'], ['--uri', 'sunny-editor://connect']):
+        raise ValueError('Unsupported SunnyTool launch arguments.')
     active = json.loads((home / 'active.json').read_text(encoding='utf-8-sig'))
     versions = (home / 'versions').resolve(strict=True)
     workspace = Path(active['workspace']).resolve(strict=True)
@@ -299,9 +300,9 @@ try:
         raise ValueError('Invalid Editor workspace.')
     if python.parent != workspace / '.venv/Scripts' or python.name.lower() != 'python.exe':
         raise ValueError('Invalid Editor interpreter.')
-    command = [str(python), '-E', '-B', '-m', 'sunny_workstation.local_editor', 'open', '--home', str(home)]
-    if sys.argv[1:]:
-        command += sys.argv[1:]
+    command = [str(python), '-E', '-B', '-m', 'sunny_workstation.local_editor', 'autostart' if arguments == ['--serve'] else 'open', '--home', str(home)]
+    if arguments and arguments != ['--serve']:
+        command += arguments
     with (home / 'bootstrap.log').open('a', encoding='utf-8') as log:
         result = subprocess.run(command, cwd=workspace, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW, check=False)
     raise SystemExit(result.returncode)
@@ -313,12 +314,18 @@ except Exception as error:
     [IO.File]::WriteAllText($wrapper, $wrapperText, [Text.UTF8Encoding]::new($false))
     $bootstrapPython = Assert-ChildPath $destination (Join-Path $destination '.venv\Scripts\pythonw.exe')
     if (-not (Test-Path -LiteralPath $bootstrapPython -PathType Leaf)) { throw 'The installed Python windowed executable is missing.' }
+    Push-Location -LiteralPath $destination
+    try { Invoke-Python $venvPython @('-E', '-B', '-c', 'import sys; from pathlib import Path; from sunny_workstation.local_editor import ensure_launcher; ensure_launcher(Path(sys.argv[1]))', $homePath) }
+    finally { Pop-Location }
     if (-not $SkipRegistration) {
         $protocol = 'HKCU:\Software\Classes\sunny-editor'
         New-Item -Path "$protocol\shell\open\command" -Force | Out-Null
         Set-Item -Path $protocol -Value 'URL:SunnyTool local Editor'
         New-ItemProperty -Path $protocol -Name 'URL Protocol' -Value '' -PropertyType String -Force | Out-Null
         Set-Item -Path "$protocol\shell\open\command" -Value ('"{0}" -E -B "{1}" --uri "%1"' -f $bootstrapPython, $wrapper)
+        $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+        New-Item -Path $run -Force | Out-Null
+        New-ItemProperty -Path $run -Name 'SunnyToolLauncher' -Value ('"{0}" -E -B "{1}" --serve' -f $bootstrapPython, $wrapper) -PropertyType String -Force | Out-Null
         $shell = New-Object -ComObject WScript.Shell
         foreach ($folder in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('DesktopDirectory'))) {
             if (-not $folder) { continue }
@@ -330,9 +337,6 @@ except Exception as error:
             $shortcut.Save()
         }
     }
-    Push-Location -LiteralPath $destination
-    try { Invoke-Python $venvPython @('-E', '-B', '-c', 'import sys; from pathlib import Path; from sunny_workstation.local_editor import ensure_launcher; ensure_launcher(Path(sys.argv[1]))', $homePath) }
-    finally { Pop-Location }
     Write-Output "Installed SunnyTool Editor $($manifest.version). Launcher is ready. Open SunnyTool Editor from the desktop or Start Menu to start http://127.0.0.1:8782/editor"
 }
 catch {

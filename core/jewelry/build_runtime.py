@@ -53,8 +53,37 @@ class BuildStart(BuildCommand):
     confirmation_key: str = Field(pattern=r"^[0-9a-f]{32}$")
 
 
+def validate_build_configuration(configuration) -> None:
+    from .creative import validate_creative_materials
+    from .draft import mate_library
+    from .presentation import validate_presentation_materials
+    from .transition_pool import require_automation_backend
+
+    if not configuration or not configuration.automation:
+        return
+    library = mate_library()
+    checks = (
+        ("Bộ lọc giọng", lambda: require_automation_backend(configuration)),
+        (
+            "Hiệu ứng / bộ lọc",
+            lambda: validate_creative_materials(configuration, library),
+        ),
+        ("Chữ / logo", lambda: validate_presentation_materials(configuration, library)),
+    )
+    issues = []
+    for label, check in checks:
+        try:
+            check()
+        except (OSError, ValueError) as error:
+            issues.append(f"{label}: {error}")
+    if issues:
+        raise ValueError("Cấu hình Studio chưa sẵn sàng: " + "; ".join(issues))
+
+
 def build_preflight(studio, data: dict) -> dict:
     command = BuildCommand.model_validate(data)
+    configuration = studio.settings.load()
+    validate_build_configuration(configuration)
     project = studio.project(command.project_root)
     day = command.production_date.isoformat()
     packets = {
@@ -92,7 +121,7 @@ def build_preflight(studio, data: dict) -> dict:
         except (OSError, ValueError) as error:
             row["detail"] = str(error)
         rows.append(row)
-    settings_fingerprint = studio.settings.load().fingerprint()
+    settings_fingerprint = configuration.fingerprint()
     version = fingerprint(
         {
             "rows": rows,

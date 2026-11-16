@@ -59,44 +59,41 @@ class CatalogSync:
             raise CatalogConflict(
                 "Bản sao metadata cần đúng phiên bản trước khi phục hồi."
             )
+        broll_root = self.project.broll.resolve()
         assets = {}
         for sha, raw in snapshot.get("assets", {}).items():
             asset = dict(raw)
             relative = asset.get("relative_path")
             if not relative:
                 path = Path(asset["path"]).resolve()
-                if not path.is_relative_to(self.project.broll.resolve()):
+                if not path.is_relative_to(broll_root):
                     raise CatalogConflict(
                         "Đường dẫn metadata phục hồi không thuộc kho."
                     )
-                relative = path.relative_to(self.project.broll.resolve()).as_posix()
-            path = (self.project.broll / relative).resolve()
-            if not path.is_relative_to(self.project.broll.resolve()):
+                relative = path.relative_to(broll_root).as_posix()
+            path = (broll_root / relative).resolve()
+            if not path.is_relative_to(broll_root):
                 raise CatalogConflict("Đường dẫn metadata phục hồi không thuộc kho.")
-            asset["relative_path"] = path.relative_to(
-                self.project.broll.resolve()
-            ).as_posix()
+            asset["relative_path"] = path.relative_to(broll_root).as_posix()
             asset.pop("path", None)
             duplicates = asset.pop("duplicate_paths", [])
             relative_duplicates = list(asset.pop("duplicate_relative_paths", []))
             for duplicate in duplicates:
                 duplicate_path = Path(duplicate).resolve()
-                if duplicate_path.is_relative_to(self.project.broll.resolve()):
+                if duplicate_path.is_relative_to(broll_root):
                     relative_duplicates.append(
-                        duplicate_path.relative_to(
-                            self.project.broll.resolve()
-                        ).as_posix()
+                        duplicate_path.relative_to(broll_root).as_posix()
                     )
             if relative_duplicates:
                 normalized_duplicates = []
                 for relative in relative_duplicates:
-                    duplicate = (self.project.broll / relative).resolve()
-                    if not duplicate.is_relative_to(self.project.broll.resolve()):
+                    duplicate = (broll_root / relative).resolve()
+                    if not duplicate.is_relative_to(broll_root):
                         raise CatalogConflict(
                             "Đường dẫn metadata phục hồi không thuộc kho."
                         )
                     normalized_duplicates.append(
-                        duplicate.relative_to(self.project.broll.resolve()).as_posix()
+                        duplicate.relative_to(broll_root).as_posix()
                     )
                 asset["duplicate_relative_paths"] = sorted(set(normalized_duplicates))
             assets[sha] = asset

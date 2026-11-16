@@ -1415,7 +1415,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     <nav class="atelier-app-nav" aria-label="Chuyển ứng dụng"><a href="/content">Content</a><a href="/editor" aria-current="page">Editor Studio</a></nav>
     <div class="atelier-header-actions">
       <button class="btn-3d" onclick="loadEditorLiveState(true)" title="Tải lại hồ sơ và dữ liệu NAS" aria-label="Tải lại dữ liệu"><svg class="atelier-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 6.1A8 8 0 0 1 19.7 10M4.3 14A8 8 0 0 0 17.9 17.9"/></svg></button>
-      <button class="btn-3d" id="topSettingsBtn" onclick="openSettingsModal('auto')" aria-haspopup="dialog" title="Cấu hình Studio"><svg class="atelier-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-.7 3-2 .9-2.6-.9L2 9l2.1 2v2L2 15l1.7 3 2.6-.9 2 .9.7 3h6l.7-3 2-.9 2.6.9 1.7-3-2.1-2v-2l2.1-2-1.7-3-2.6.9-2-.9L15 3Z"/><circle cx="12" cy="12" r="3"/></svg><span class="atelier-settings-label">Cấu hình</span><span id="topSettingsVerBadge" class="badge-3d">v0</span></button>
+      <button class="btn-3d" id="topSettingsBtn" onclick="openSettingsModal('auto')" aria-haspopup="dialog" aria-label="Cấu hình Studio" title="Cấu hình Studio"><svg class="atelier-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-.7 3-2 .9-2.6-.9L2 9l2.1 2v2L2 15l1.7 3 2.6-.9 2 .9.7 3h6l.7-3 2-.9 2.6.9 1.7-3-2.1-2v-2l2.1-2-1.7-3-2.6.9-2-.9L15 3Z"/><circle cx="12" cy="12" r="3"/></svg><span class="atelier-settings-label">Cấu hình</span></button>
       <span class="atelier-avatar" aria-label="Không gian Editor">SG</span>
     </div>
   </header>
@@ -1607,7 +1607,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       <!-- TÓM TẮT CẤU HÌNH ĐANG ÁP DỤNG & NHỊP B-ROLL THÔNG MINH -->
       <div class="subcard-3d" style="margin-bottom:10px; padding:10px 12px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-          <span style="font-size:12px; font-weight:800; color:var(--primary);" id="step4ActiveCfgTitle">⚙️ Đang áp dụng Cấu hình v0</span>
+          <span style="font-size:12px; font-weight:800; color:var(--primary);" id="step4ActiveCfgTitle">Cấu hình đang áp dụng</span>
           <button class="btn-3d" style="padding:3px 9px; font-size:11px;" onclick="applyQuick3to5sBuildInputs()">Nhịp 3–5s / câu</button>
         </div>
         <details class="atelier-config-details"><summary>Thông số cấu hình đang áp dụng</summary><div id="step4ActiveCfgChips" style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px; line-height:1.45;">
@@ -1699,7 +1699,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
         <div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <h2 id="atelierSettingsTitle" style="font-size:18px;">Cấu hình Studio</h2>
-            <span class="badge-3d badge-stock" id="stgDirtyBadge">🟢 Đã lưu · v0</span>
+            <span class="badge-3d badge-stock" id="stgDirtyBadge">🟢 Đã lưu</span>
           </div>
           <div style="font-size:11.5px; color:var(--text-muted);" id="stgHeaderSub">
             Áp dụng cho lô dựng mới. Giữ nguyên dự án cũ.
@@ -1714,7 +1714,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     </div>
 
     <div class="settings-workspace-3d">
-      <!-- SIDEBAR 9 NHÓM THIẾT LẬP CHUẨN RUN_CAPCUT_JEWELRY -->
+      <!-- SIDEBAR NHÓM THIẾT LẬP CHUẨN RUN_CAPCUT_JEWELRY -->
       <aside class="settings-sidebar-3d">
         <button class="btn-3d settings-nav-btn btn-primary-3d" id="stgNav_auto" onclick="switchSettingsTab('auto')">⚡ 1. Preset &amp; AUTO</button>
         <button class="btn-3d settings-nav-btn" id="stgNav_transitions" onclick="switchSettingsTab('transitions')">🎞️ 2. Chuyển cảnh</button>
@@ -1722,7 +1722,6 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
         <button class="btn-3d settings-nav-btn" id="stgNav_image" onclick="switchSettingsTab('image')">✨ 4. Hình ảnh &amp; Làn da</button>
         <button class="btn-3d settings-nav-btn" id="stgNav_creative" onclick="switchSettingsTab('creative')">🎨 5. Sáng tạo thêm</button>
         <button class="btn-3d settings-nav-btn" id="stgNav_presentation" onclick="switchSettingsTab('presentation')">🔤 6. Chữ &amp; Thương hiệu</button>
-        <button class="btn-3d settings-nav-btn" id="stgNav_import" onclick="switchSettingsTab('import')">🖼️ 7. Nhập từ ảnh CapCut</button>
         <button class="btn-3d settings-nav-btn" id="stgNav_audio" onclick="switchSettingsTab('audio')">🔊 8. Phối âm &amp; Fade</button>
         <button class="btn-3d settings-nav-btn" id="stgNav_system" onclick="switchSettingsTab('system')">🔌 9. Kết nối &amp; Hệ thống</button>
       </aside>
@@ -1741,8 +1740,6 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
         <div class="stg-pane" id="stgPane_creative"></div>
         <!-- TAB 6: CHỮ & THƯƠNG HIỆU -->
         <div class="stg-pane" id="stgPane_presentation"></div>
-        <!-- TAB 7: NHẬP TỪ ẢNH -->
-        <div class="stg-pane" id="stgPane_import"></div>
         <!-- TAB 8: PHỐI ÂM -->
         <div class="stg-pane" id="stgPane_audio"></div>
         <!-- TAB 9: KẾT NỐI & HỆ THỐNG -->
@@ -1751,7 +1748,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       <aside class="settings-preview-3d" id="stgPresentationPreview" aria-labelledby="stgPreviewHeading" hidden>
         <div class="settings-preview-head"><h3 id="stgPreviewHeading">Xem trước trực tiếp</h3><button type="button" class="btn-3d" id="stgPreviewExpand" aria-expanded="false">Phóng lớn</button></div>
         <p class="preview-disclaimer">Đã hiệu chuẩn bố cục tĩnh bằng 5 frame Arial · cỡ 8/12 · 1080 × 1920. Font mặc định, font khác và hoạt ảnh vẫn cần đối chiếu trong CapCut.</p>
-        <div class="settings-preview-controls"><select class="select-3d" id="stgPreviewLayer" aria-label="Lớp đang chỉnh"><option value="title">Tiêu đề</option><option value="captions">Phụ đề</option><option value="logo">Logo</option></select></div>
+        <div class="settings-preview-controls"><select class="select-3d" id="stgPreviewLayer" aria-label="Lớp đang chỉnh"><option value="captions">Phụ đề</option><option value="logo">Logo</option></select></div>
         <div class="settings-preview-controls"><label><input type="checkbox" id="stgPreviewAll" checked> Xem tổng thể</label><label><input type="checkbox" id="stgPreviewGuides" checked> Đường căn</label></div>
         <p id="stgPreviewLayerStatus" class="preview-status" role="status"></p>
         <div class="settings-preview-stage"><canvas id="stgPreviewCanvas" width="1080" height="1920" tabindex="0" aria-label="Xem trước video dọc. Kéo lớp đã chọn để đổi vị trí; dùng phím mũi tên để căn chỉnh."></canvas></div>
@@ -3958,11 +3955,9 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
 
   function renderSettingsSummaryInStep4(sum) {
     if (!sum) return;
-    const vBadge = document.getElementById('topSettingsVerBadge');
-    if (vBadge) vBadge.textContent = 'v' + (sum.version ?? 0);
     const titleEl = document.getElementById('step4ActiveCfgTitle');
     if (titleEl) {
-      titleEl.textContent = `Cấu hình v${sum.version ?? 0} · ${sum.automation_enabled ? 'Auto bật' : 'Auto tắt'}`;
+      titleEl.textContent = `Cấu hình đã lưu · ${sum.automation_enabled ? 'Auto bật' : 'Auto tắt'}`;
       titleEl.title = 'Mã cấu hình: ' + (sum.fingerprint || '—');
     }
     const chipsEl = document.getElementById('step4ActiveCfgChips');
@@ -4180,9 +4175,9 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   }
 
   // =========================================================================
-  // FULL 9-TAB SETTINGS ENGINE (100% RUN_CAPCUT_JEWELRY PARITY)
+  // STUDIO SETTINGS ENGINE (100% RUN_CAPCUT_JEWELRY PARITY)
   // =========================================================================
-  const STG_TABS = ['auto', 'transitions', 'voice', 'image', 'creative', 'presentation', 'import', 'audio', 'system'];
+  const STG_TABS = ['auto', 'transitions', 'voice', 'image', 'creative', 'presentation', 'audio', 'system'];
   const STG = {
     loaded: false,
     dirty: false,
@@ -4190,7 +4185,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     imageSubTab: 'skin',
     activeHslChannel: 'red',
     creativeSubTab: 'color_filter',
-    presSubTab: 'title',
+    presSubTab: 'captions',
     serverData: null,
     draft: null,
     catalogState: {
@@ -4199,11 +4194,8 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       filter: { query: '', filter: 'all', page: 1, data: null },
       effects2: { query: '', filter: 'all', page: 1, data: null }
     },
-    fontSearch: { title: '', captions: '' },
+    fontSearch: { captions: '' },
     stickerSearch: '',
-    activeImport: null,
-    importSelectedObs: {},
-    importConfirmed: false,
     auditResult: null,
     connTestResults: {}
   };
@@ -4292,10 +4284,10 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     if (!b || !STG.draft) return;
     if (isDirty) {
       b.className = 'badge-3d badge-need';
-      b.textContent = `🟠 Có thay đổi chưa lưu (Gốc v${STG.draft.version})`;
+      b.textContent = '🟠 Có thay đổi chưa lưu';
     } else {
       b.className = 'badge-3d badge-stock';
-      b.textContent = `🟢 Đã lưu · v${STG.draft.version}`;
+      b.textContent = '🟢 Đã lưu';
     }
   }
 
@@ -4329,19 +4321,18 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       if (!resp.ok || !data.ok) throw new Error(data.error || 'Không tải được cấu hình Studio');
       STG.serverData = data;
       STG.draft = JSON.parse(JSON.stringify(data.configuration));
-      STG.activeImport = (data.imports && data.imports.length) ? data.imports[0] : null;
-      initImportSelectionsFromActive();
       STG.loaded = true;
       markSettingsDirty(false);
       renderActiveSettingsPane();
       if (data.summary) renderSettingsSummaryInStep4(data.summary);
-      if (notify) showToast('Đã tải lại toàn bộ cấu hình v' + STG.draft.version + ' từ jobs.sqlite3!');
+      if (notify) showToast('Đã tải lại cấu hình đã lưu trên PC này.');
     } catch (err) {
       showToast(err.message || String(err));
     }
   }
 
   function switchSettingsTab(tabKey) {
+    tabKey = STG_TABS.includes(tabKey) ? tabKey : 'auto';
     STG.activeTab = tabKey;
     STG_TABS.forEach(k => {
       const nav = document.getElementById('stgNav_' + k);
@@ -4361,7 +4352,6 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     else if (t === 'image') renderStgImage();
     else if (t === 'creative') renderStgCreative();
     else if (t === 'presentation') renderStgPresentation();
-    else if (t === 'import') renderStgImport();
     else if (t === 'audio') renderStgAudio();
     else if (t === 'system') renderStgSystem();
     window.SunnyPresentationPreview?.sync();
@@ -4370,6 +4360,22 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
 
   async function saveFullSettings() {
     if (!STG.draft) return;
+    const shadowColor = STG.draft.automation?.presentation?.captions?.appearance?.shadow_settings?.color;
+    if (shadowColor != null && !/^#[a-f\d]{6}$/i.test(shadowColor)) {
+      STG.presSubTab = 'captions';
+      switchSettingsTab('presentation');
+      document.getElementById('stgShadowColorHex')?.focus();
+      showToast('Màu bóng cần mã HEX gồm # và 6 ký tự, ví dụ #000000.');
+      return;
+    }
+    const logo = STG.draft.automation?.presentation?.logo;
+    if (logo?.enabled && !hasVerifiedSettingsLogo(logo)) {
+      STG.presSubTab = 'logo';
+      switchSettingsTab('presentation');
+      document.getElementById('stgLogoPathInput')?.focus();
+      showToast('Logo đang bật nhưng chưa có ảnh đã xác minh. Chọn ảnh và xác minh, hoặc tắt Logo nếu không dùng. Các thay đổi khác vẫn giữ trong bản nháp.');
+      return;
+    }
     const btn = document.getElementById('btnSaveSettingsMain');
     btn.disabled = true;
     btn.textContent = '⏳ Đang lưu cấu hình...';
@@ -4377,6 +4383,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       const payloadCfg = JSON.parse(JSON.stringify(STG.draft));
       // Normalize optional nulls cleanly for Pydantic validation
       if (payloadCfg.automation && payloadCfg.automation.presentation) {
+        payloadCfg.automation.presentation.title.enabled = false;
         if (!payloadCfg.automation.presentation.stickers || !payloadCfg.automation.presentation.stickers.length) {
           payloadCfg.automation.presentation.stickers = null;
         }
@@ -4390,7 +4397,14 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
         })
       });
       const data = await resp.json();
-      if (!resp.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu cấu hình');
+      if (!resp.ok || !data.ok) {
+        if (data.code === 'LOGO_UNVERIFIED') {
+          STG.presSubTab = 'logo';
+          switchSettingsTab('presentation');
+          document.getElementById('stgLogoPathInput')?.focus();
+        }
+        throw new Error(data.error || 'Lỗi lưu cấu hình');
+      }
       STG.serverData = data.settings;
       STG.draft = JSON.parse(JSON.stringify(data.settings.configuration));
       window._userEditedBuildPacing = false;
@@ -5375,8 +5389,16 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     markSettingsDirty();
   }
 
+  function setStgShadowColor(kind, input) {
+    if (kind !== 'captions') return;
+    const app = ensurePresentation()[kind].appearance;
+    app.shadow_settings ||= {opacity_percent:100, blur:15, distance:5, angle:-45};
+    app.shadow_settings.color = input.value.trim().toUpperCase();
+    markSettingsDirty();
+  }
+
   function resetStgShadow(kind) {
-    ensurePresentation()[kind].appearance.shadow_settings = {opacity_percent:100, blur:15, distance:5, angle:-45};
+    ensurePresentation()[kind].appearance.shadow_settings = {color:'#000000', opacity_percent:100, blur:15, distance:5, angle:-45};
     markSettingsDirty(); renderStgPresentation();
   }
 
@@ -5391,6 +5413,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     const anims = (STG.serverData && STG.serverData.animations) || { text_in: [], text_out: [], text_loop: [] };
     const pathExpr = `ensurePresentation().${kind}.appearance`;
     const shadow = app.shadow_settings || {opacity_percent:100, blur:15, distance:5, angle:-45};
+    const shadowColor = shadow.color || '#000000';
 
     return `
       <div class="subcard-3d" style="margin-top:10px;">
@@ -5433,7 +5456,14 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
         </div>
 
         <fieldset style="margin:10px 0 14px; padding:12px; border:1px solid var(--border-3d); border-radius:10px;" ${app.shadow ? '' : 'disabled'}>
-          <legend style="padding:0 6px; font-size:12px; font-weight:800;">Bóng chữ · ${kind === 'title' ? 'Tiêu đề' : 'Phụ đề'}</legend>
+          <legend style="padding:0 6px; font-size:12px; font-weight:800;">Thông số bóng phụ đề</legend>
+          <div style="margin-bottom:12px;">
+            <label class="field-label" for="stgShadowColorHex">Màu bóng (#HEX)</label>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input type="color" aria-label="Chọn màu bóng phụ đề" data-preview-color="shadow_settings.color" value="${/^#[a-f\d]{6}$/i.test(shadowColor) ? shadowColor : '#000000'}" style="width:42px; height:38px;" oninput="setStgShadowColor('${kind}',this)">
+              <input id="stgShadowColorHex" class="input-3d mono" data-preview-color="shadow_settings.color" value="${escHtml(shadowColor)}" maxlength="7" pattern="#[0-9a-fA-F]{6}" oninput="setStgShadowColor('${kind}',this)">
+            </div>
+          </div>
           <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px;">
             ${[['opacity_percent','Độ mờ / Opacity (%)',0,100],['blur','Độ nhòe / Blur',0,100],['distance','Khoảng cách',0,100],['angle','Góc (°)',-180,180]].map(([key,label,min,max]) => `
               <div>
@@ -5513,42 +5543,34 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     `;
   }
 
+  function hasVerifiedSettingsLogo(logo) {
+    return typeof logo?.path === 'string' && Boolean(logo.path.trim()) && /^[a-f0-9]{64}$/.test(logo.sha256 || '');
+  }
+
+  function updateSettingsLogoPath(value) {
+    const logo = ensurePresentation().logo;
+    if (value === logo.path) return;
+    logo.path = value;
+    logo.sha256 = '';
+    window.SunnyPresentationPreview?.setLogo('', '');
+    markSettingsDirty();
+    const toggle = document.getElementById('stgLogoEnabled');
+    if (toggle) toggle.disabled = !logo.enabled;
+    const status = document.getElementById('stgLogoVerificationStatus');
+    if (status) status.textContent = 'Đường dẫn đã đổi. Bấm Xác minh đường dẫn trước khi dùng Logo.';
+    const digest = document.getElementById('stgLogoDigest');
+    if (digest) digest.textContent = 'Chưa xác minh ảnh Logo';
+  }
+
   function renderStgPresentation() {
     const pane = document.getElementById('stgPane_presentation');
     const pr = ensurePresentation();
-    const sub = STG.presSubTab || 'title';
+    const sub = ['captions', 'logo', 'stickers'].includes(STG.presSubTab) ? STG.presSubTab : 'captions';
+    STG.presSubTab = sub;
     const stickersCat = (STG.serverData && STG.serverData.stickers_catalog) || [];
 
     let bodyHtml = '';
-    if (sub === 'title') {
-      const ti = pr.title;
-      bodyHtml = `
-        <div class="subcard-3d">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <b>🔤 Track Tiêu Đề Mở Đầu (Title)</b>
-            <label class="toggle-pill-3d">
-              <input type="checkbox" ${ti.enabled ? 'checked' : ''} onchange="ensurePresentation().title.enabled=this.checked; markSettingsDirty(); renderStgPresentation();">
-              <span>${ti.enabled ? '🟢 Đang BẬT Tiêu đề' : '⚪ Đang TẮT'}</span>
-            </label>
-          </div>
-          <div style="display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px;">
-            <div>
-              <label class="field-label">Nội dung chữ tiêu đề</label>
-              <input class="input-3d" placeholder="Nhập tiêu đề hiển thị trên video..." value="${escHtml(ti.text)}" oninput="ensurePresentation().title.text=this.value; markSettingsDirty();">
-            </div>
-            <div>
-              <label class="field-label">Bắt đầu (giây)</label>
-              <input type="number" min="0" step="0.1" class="input-3d mono" value="${ti.start_seconds}" oninput="ensurePresentation().title.start_seconds=numVal(this.value, 0); markSettingsDirty();">
-            </div>
-            <div>
-              <label class="field-label">Thời lượng (giây)</label>
-              <input type="number" min="0.2" step="0.1" class="input-3d mono" value="${ti.duration_seconds}" oninput="ensurePresentation().title.duration_seconds=numVal(this.value, 3); markSettingsDirty();">
-            </div>
-          </div>
-        </div>
-        ${renderTextAppearanceControls('title', ti.appearance)}
-      `;
-    } else if (sub === 'captions') {
+    if (sub === 'captions') {
       const cp = pr.captions;
       bodyHtml = `
         <div class="subcard-3d">
@@ -5590,22 +5612,23 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
               <div style="font-size:11.5px; color:var(--text-muted);">Hỗ trợ ảnh PNG/JPG/WEBP có xác minh mã băm SHA256 chống lệch file.</div>
             </div>
             <label class="toggle-pill-3d">
-              <input type="checkbox" ${lg.enabled ? 'checked' : ''} onchange="ensurePresentation().logo.enabled=this.checked; markSettingsDirty(); renderStgPresentation();">
+              <input type="checkbox" id="stgLogoEnabled" aria-describedby="stgLogoVerificationStatus" ${lg.enabled ? 'checked' : ''} ${!lg.enabled && !hasVerifiedSettingsLogo(lg) ? 'disabled' : ''} onchange="ensurePresentation().logo.enabled=this.checked; markSettingsDirty(); renderStgPresentation();">
               <span>${lg.enabled ? '🟢 Đang BẬT Logo' : '⚪ Đang TẮT'}</span>
             </label>
           </div>
 
+          <p id="stgLogoVerificationStatus" role="status" class="atelier-field-hint">${hasVerifiedSettingsLogo(lg) ? 'Ảnh Logo đã xác minh. Anh có thể bật hoặc tắt Logo.' : lg.enabled ? 'Logo đang bật nhưng chưa có ảnh đã xác minh. Chọn ảnh và xác minh, hoặc tắt Logo nếu không dùng.' : 'Chọn ảnh Logo và xác minh trước khi bật. Không dùng Logo thì giữ trạng thái Tắt.'}</p>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:end; margin-bottom:12px;">
             <div style="flex:2; min-width:260px;">
-              <label class="field-label">Đường dẫn file ảnh Logo đã xác minh</label>
-              <input class="input-3d mono" id="stgLogoPathInput" value="${escHtml(lg.path)}" placeholder="Chọn file ảnh từ máy hoặc dán đường dẫn tuyệt đối...">
+              <label class="field-label" for="stgLogoPathInput">Đường dẫn file ảnh Logo</label>
+              <input class="input-3d mono" id="stgLogoPathInput" aria-describedby="stgLogoVerificationStatus" value="${escHtml(lg.path)}" oninput="updateSettingsLogoPath(this.value)" placeholder="Chọn file ảnh từ máy hoặc dán đường dẫn tuyệt đối...">
             </div>
             <input type="file" id="stgLogoFilePicker" accept=".png,.jpg,.jpeg,.webp" style="display:none;" onchange="uploadAndVerifyLogoFile(this)">
             <button class="btn-3d btn-secondary-3d" onclick="document.getElementById('stgLogoFilePicker').click()">📤 Chọn Ảnh Logo Từ Máy</button>
             <button class="btn-3d" onclick="verifyTypedLogoPath()">✓ Xác Minh Đường Dẫn</button>
           </div>
           <div class="mono" style="font-size:11px; color:var(--primary); margin-bottom:12px;">
-            SHA256: ${lg.sha256 ? escHtml(lg.sha256) : '(Chưa xác minh ảnh Logo)'}
+            <span id="stgLogoDigest">SHA256: ${lg.sha256 ? escHtml(lg.sha256) : '(Chưa xác minh ảnh Logo)'}</span>
           </div>
 
           <div style="display:grid; grid-template-columns:repeat(5, 1fr); gap:10px;">
@@ -5679,7 +5702,6 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     pane.innerHTML = `
       <div class="card-3d">
         <div class="stg-subtabs">
-          <button class="btn-3d ${sub === 'title' ? 'btn-primary-3d' : ''}" onclick="STG.presSubTab='title'; renderStgPresentation();">🔤 Tiêu đề (${pr.title.enabled ? 'Bật' : 'Tắt'})</button>
           <button class="btn-3d ${sub === 'captions' ? 'btn-primary-3d' : ''}" onclick="STG.presSubTab='captions'; renderStgPresentation();">💬 Phụ đề (${pr.captions.enabled ? 'Bật' : 'Tắt'})</button>
           <button class="btn-3d ${sub === 'logo' ? 'btn-primary-3d' : ''}" onclick="STG.presSubTab='logo'; renderStgPresentation();">🏷️ Logo (${pr.logo.enabled ? 'Bật' : 'Tắt'})</button>
           <button class="btn-3d ${sub === 'stickers' ? 'btn-primary-3d' : ''}" onclick="STG.presSubTab='stickers'; renderStgPresentation();">🌟 Sticker (${(pr.stickers || []).length})</button>
@@ -5688,7 +5710,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
           <input type="checkbox" ${pr.product_title_case !== false ? 'checked' : ''} onchange="ensurePresentation().product_title_case=this.checked; markSettingsDirty();">
           Viết hoa chữ đầu tên sản phẩm · Bạch Nguyệt Quang
         </label>
-        <p class="atelier-field-hint">Chỉ áp dụng tên/biệt danh đã có trong danh mục cho tiêu đề và phụ đề. Giữ nguyên TXT gốc và audio, không viết HOA TOÀN BỘ.</p>
+        <p class="atelier-field-hint">Chỉ áp dụng tên/biệt danh đã có trong danh mục cho phụ đề. Giữ nguyên TXT gốc và audio, không viết HOA TOÀN BỘ.</p>
         ${bodyHtml}
       </div>
     `;
@@ -5768,230 +5790,6 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       markSettingsDirty();
       renderStgPresentation();
       showToast(verData.message);
-    } catch (err) { showToast(err.message || String(err)); }
-  }
-
-  // ---------------- TAB 7: NHẬP THÔNG SỐ TỪ ẢNH CAPCUT ----------------
-  function initImportSelectionsFromActive() {
-    STG.importSelectedObs = {};
-    STG.importConfirmed = false;
-    const imp = STG.activeImport;
-    if (!imp || !imp.enriched_observations) return;
-    imp.enriched_observations.forEach(obs => {
-      if (obs.ready && obs.value !== null && obs.value !== undefined) {
-        STG.importSelectedObs[obs.observation_id] = { checked: true, value: obs.value };
-      } else {
-        STG.importSelectedObs[obs.observation_id] = { checked: false, value: obs.value ?? '' };
-      }
-    });
-  }
-
-  function renderStgImport() {
-    const pane = document.getElementById('stgPane_import');
-    const history = (STG.serverData && STG.serverData.imports) || [];
-    const cur = STG.activeImport;
-
-    pane.innerHTML = `
-      <div class="card-3d" style="margin-bottom:14px;">
-        <h3 style="font-size:16px; margin-bottom:6px;">🖼️ Nhập Thông Số Màu / Làn Da Từ Ảnh Chụp Màn Hình CapCut</h3>
-        <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">
-          1. Chọn 1–12 ảnh chụp thông số CapCut (PNG/JPG/WEBP ≤ 10MB) ➔ 2. Sao chép yêu cầu gửi Codex đọc ảnh thật ➔ 3. Đối chiếu số &amp; đưa vào bản nháp Preset.
-        </p>
-
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <input type="file" id="stgImportImagesPicker" multiple accept=".png,.jpg,.jpeg,.webp" style="display:none;" onchange="uploadPresetImportImages(this)">
-          <button class="btn-3d btn-primary-3d" onclick="document.getElementById('stgImportImagesPicker').click()">📤 Chọn Ảnh Chụp CapCut Từ Máy</button>
-          ${cur && cur.codex_prompt ? `<button class="btn-3d btn-secondary-3d" onclick="copyCodexImportPrompt()">📋 Sao Chép Yêu Cầu Codex</button>` : ''}
-          ${cur ? `<button class="btn-3d" onclick="refreshActiveImportSession()">🔄 Kiểm Tra Kết Quả Codex</button>` : ''}
-          ${history.length ? `
-            <select class="select-3d" style="max-width:340px;" onchange="selectSavedImportSession(this.value)">
-              ${history.map(h => `<option value="${escHtml(h.import_id)}" ${cur && cur.import_id === h.import_id ? 'selected' : ''}>${escHtml((h.created_at || '').slice(0, 16))} · ${(h.images || []).length} ảnh · #${escHtml(h.import_id.slice(0, 8))}</option>`).join('')}
-            </select>
-          ` : ''}
-        </div>
-      </div>
-
-      ${!cur ? `<div class="card-3d" style="opacity:0.8; font-size:13px;">Chưa có lượt đọc ảnh nào. Hãy bấm <b>[📤 Chọn Ảnh Chụp CapCut Từ Máy]</b> để bắt đầu!</div>` : `
-        <div class="card-3d">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <b>📸 Lượt nhập #${escHtml(cur.import_id.slice(0, 8))} · Trạng thái: <span class="mono">${escHtml(cur.state)}</span></b>
-            <span class="mono" style="font-size:11px; color:var(--text-muted);">Revision ${cur.revision}</span>
-          </div>
-
-          <div class="catalog-grid-3d" style="margin-bottom:12px;">
-            ${(cur.images || []).map(img => `
-              <div class="subcard-3d" style="text-align:center;">
-                <img src="${escHtml(img.preview_url)}" alt="${escHtml(img.name)}"
-                  style="width:100%; height:115px; object-fit:cover; border-radius:10px; cursor:zoom-in; border:1px solid var(--border-3d);"
-                  onclick="zoomImportImage('${escHtml(img.preview_url)}', '${escHtml(img.name)}')">
-                <div class="mono" style="font-size:11px; margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escHtml(img.name)}</div>
-                <button class="btn-3d" style="margin-top:6px; padding:3px 9px; font-size:11px; color:var(--danger-wall);" onclick="removeImportImageUI('${img.image_id}')">🗑️ Xóa ảnh</button>
-              </div>
-            `).join('')}
-          </div>
-
-          ${cur.codex_prompt ? `
-            <details style="margin-bottom:12px;">
-              <summary style="cursor:pointer; font-size:12px; font-weight:800; color:var(--primary);">📋 Xem nội dung câu lệnh gửi vào Codex</summary>
-              <pre class="mono" style="margin-top:6px; padding:10px; border-radius:10px; background:var(--surface-2); border:1px solid var(--border-3d); white-space:pre-wrap; font-size:11px;">${escHtml(cur.codex_prompt)}</pre>
-            </details>
-          ` : ''}
-
-          ${cur.state === 'awaiting_codex' ? `
-            <div class="subcard-3d" style="color:var(--warning-wall); font-weight:700; font-size:12.5px;">
-              ⏳ Đang chờ kết quả đọc ảnh thật từ Codex (<span class="mono">submit-preset</span>). Sau khi Codex trả kết quả, bấm <b>[🔄 Kiểm Tra Kết Quả Codex]</b> ở trên để đối chiếu!
-            </div>
-          ` : renderImportObservationsTable(cur)}
-        </div>
-      `}
-    `;
-  }
-
-  function renderImportObservationsTable(cur) {
-    const obsList = cur.enriched_observations || [];
-    if (!obsList.length) return `<div class="subcard-3d">Chưa có thông số nhận diện nào.</div>`;
-    return `
-      <div>
-        <b style="display:block; margin-bottom:8px;">🔎 Đối chiếu kết quả đọc với ảnh gốc (${obsList.length} thông số):</b>
-        ${obsList.map(obs => {
-          const st = STG.importSelectedObs[obs.observation_id] || { checked: false, value: '' };
-          return `
-            <div class="param-row-3d">
-              <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                <input type="checkbox" ${st.checked ? 'checked' : ''} ${obs.ready ? '' : 'disabled'}
-                  onchange="STG.importSelectedObs['${obs.observation_id}'].checked=this.checked; STG.importConfirmed=false; renderStgImport();">
-                <div>
-                  <b>${escHtml(obs.label)}</b> <span class="mono">[${escHtml(obs.parameter_key)}]</span>
-                  <div style="font-size:11px; color:var(--text-muted);">${escHtml(obs.panel)} · ${escHtml(obs.image_id)}</div>
-                </div>
-              </label>
-              <div style="font-size:11.5px; color:${obs.ready ? 'var(--success-wall)' : 'var(--warning-wall)'}; font-weight:700;">${escHtml(obs.reason)}</div>
-              <input type="number" step="any" class="input-3d mono" value="${st.value}" ${obs.ready ? '' : 'disabled'}
-                onchange="STG.importSelectedObs['${obs.observation_id}'].value=numVal(this.value, 0); STG.importConfirmed=false;">
-              <span class="mono" style="font-size:11px;">Ảnh: ${obs.value ?? 'mờ'}</span>
-            </div>
-          `;
-        }).join('')}
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:12px;">
-          <label style="display:flex; align-items:center; gap:8px; font-weight:800; font-size:12.5px; cursor:pointer;">
-            <input type="checkbox" ${STG.importConfirmed ? 'checked' : ''} onchange="STG.importConfirmed=this.checked;">
-            Tôi đã đối chiếu tên mục, kênh màu và các số đã chọn với ảnh gốc
-          </label>
-          <button class="btn-3d btn-primary-3d" onclick="applyConfirmedImportToDraft()">✨ Đưa Vào Bản Nháp Preset</button>
-        </div>
-      </div>
-    `;
-  }
-
-  function zoomImportImage(url, title) {
-    document.getElementById('importZoomTitle').textContent = title;
-    document.getElementById('importZoomImg').src = url;
-    document.getElementById('importZoomOverlay').classList.add('open');
-  }
-
-  async function uploadPresetImportImages(input) {
-    if (!input.files || !input.files.length) return;
-    const files = Array.from(input.files).slice(0, 12);
-    try {
-      const staged = [];
-      for (const f of files) {
-        const r = await fetch('/api/upload-file', {
-          method: 'POST',
-          headers: { 'X-File-Name': encodeURIComponent(f.name) },
-          body: f
-        });
-        const d = await r.json();
-        if (!r.ok || !d.ok) throw new Error(d.error || 'Lỗi tải ảnh');
-        staged.push(d.staged_path);
-      }
-      const resp = await fetch('/api/settings/import/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paths: staged })
-      });
-      const data = await resp.json();
-      if (!resp.ok || !data.ok) throw new Error(data.error || 'Lỗi tạo lượt nhập ảnh');
-      STG.serverData.imports = data.imports;
-      STG.activeImport = data.import_data;
-      initImportSelectionsFromActive();
-      renderStgImport();
-      showToast(data.message);
-    } catch (err) { showToast(err.message || String(err)); }
-  }
-
-  function copyCodexImportPrompt() {
-    if (!STG.activeImport || !STG.activeImport.codex_prompt) return;
-    navigator.clipboard.writeText(STG.activeImport.codex_prompt).then(() => {
-      showToast('Đã sao chép yêu cầu đọc ảnh Codex vào Clipboard!');
-    });
-  }
-
-  async function selectSavedImportSession(importId) {
-    try {
-      const resp = await fetch('/api/settings/import/get', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ import_id: importId, configuration: STG.draft })
-      });
-      const data = await resp.json();
-      if (!resp.ok || !data.ok) throw new Error(data.error || 'Không mở được lượt nhập');
-      STG.activeImport = data.import_data;
-      initImportSelectionsFromActive();
-      renderStgImport();
-    } catch (err) { showToast(err.message || String(err)); }
-  }
-
-  async function refreshActiveImportSession() {
-    if (STG.activeImport) await selectSavedImportSession(STG.activeImport.import_id);
-  }
-
-  async function removeImportImageUI(imageId) {
-    if (!STG.activeImport || !confirm('Xóa ảnh này khỏi lượt nhập hiện tại? (Giữ nguyên file gốc và preset đã lưu)')) return;
-    try {
-      const resp = await fetch('/api/settings/import/remove-image', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          import_id: STG.activeImport.import_id,
-          image_id: imageId,
-          expected_revision: STG.activeImport.revision
-        })
-      });
-      const data = await resp.json();
-      if (!resp.ok || !data.ok) throw new Error(data.error || 'Lỗi xóa ảnh');
-      STG.serverData.imports = data.imports;
-      STG.activeImport = data.import_data;
-      initImportSelectionsFromActive();
-      renderStgImport();
-      showToast(data.message);
-    } catch (err) { showToast(err.message || String(err)); }
-  }
-
-  async function applyConfirmedImportToDraft() {
-    if (!STG.activeImport) return;
-    const values = {};
-    Object.entries(STG.importSelectedObs).forEach(([obsId, item]) => {
-      if (item.checked) values[obsId] = numVal(item.value, 0);
-    });
-    try {
-      const resp = await fetch('/api/settings/import/apply', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          import_id: STG.activeImport.import_id,
-          expected_revision: STG.activeImport.revision,
-          expected_configuration_version: STG.draft.version,
-          values,
-          user_confirmed: STG.importConfirmed,
-          configuration: STG.draft
-        })
-      });
-      const data = await resp.json();
-      if (!resp.ok || !data.ok) throw new Error(data.error || 'Chưa thể áp thông số từ ảnh');
-      STG.draft = data.configuration;
-      markSettingsDirty(true);
-      switchSettingsTab('image');
-      showToast(data.message);
     } catch (err) { showToast(err.message || String(err)); }
   }
 

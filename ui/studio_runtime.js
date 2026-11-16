@@ -7,10 +7,10 @@
       const runtime = await response.json();
       window.sunnyRuntime = runtime;
       if (runtime.mode === 'content-host') {
-        document.querySelectorAll('a[href="/editor"]').forEach(link => {link.href = '/sunnytool/#editor';});
+        document.querySelectorAll('a[href="/editor"]').forEach(link => {link.href = '/sunnytool/#editor'; link.target = '_self';});
       }
       if (runtime.mode === 'editor-local') {
-        document.querySelectorAll('a[href="/content"]').forEach(link => {link.href = runtime.content_url || runtime.portal_url + '/#content'; link.target = '_blank'; link.rel = 'noopener';});
+        document.querySelectorAll('a[href="/content"]').forEach(link => {link.href = runtime.content_url || runtime.portal_url + '/#content'; link.target = '_self';});
         const panel = document.getElementById('atelierBuildReadiness');
         if (panel && !document.getElementById('sunnyExecutionTarget')) {
           const target = document.createElement('p'); target.id = 'sunnyExecutionTarget'; target.className = 'atelier-caption';

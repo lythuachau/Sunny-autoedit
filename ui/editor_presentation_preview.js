@@ -5,7 +5,7 @@
   const panel = $('stgPresentationPreview'), canvas = $('stgPreviewCanvas');
   if (!panel || !canvas || !M || !renderer) return;
   const shell = panel.closest('.settings-shell-3d');
-  const state = {selected: 'title', background: 'dark', sample: {title: null, captions: 'Mỗi viên đá là một câu chuyện. Sunny Gems gửi trao vẻ đẹp dịu dàng.'}, captionIndex: 0, images: new Map(), fonts: new Map(), bounds: [], logoUrl: '', logoHash: '', frame: 0, drag: null, draft: null, initial: {}, localImage: null, localRequest: 0, lastTitle: ''};
+  const state = {selected: 'captions', background: 'dark', sample: {captions: 'Mỗi viên đá là một câu chuyện. Sunny Gems gửi trao vẻ đẹp dịu dàng.'}, captionIndex: 0, images: new Map(), fonts: new Map(), bounds: [], logoUrl: '', logoHash: '', frame: 0, drag: null, draft: null, initial: {}, localImage: null, localRequest: 0};
   const fallbackPresentation = defaultPresentationObj();
   const presentation = () => STG.draft?.automation?.presentation || fallbackPresentation;
   const layoutState = {key:'', value:null, pending:'', timer:0, request:null, error:''};
@@ -19,7 +19,7 @@
 
   function textLayout(pr) {
     const products = [...new Set((currentLiveState?.taxonomy?.products || []).flatMap(row => [row.name, ...(row.aliases || [])]).filter(name => typeof name === 'string' && name.trim()))];
-    const input = {text:state.sample.captions, title:state.sample.title ?? (pr.title.text || 'Sunny Gems\nVẻ đẹp từ thiên nhiên'), products,
+    const input = {text:state.sample.captions, products,
       settings:{max_words:pr.captions.max_words, max_characters:pr.captions.max_characters, first_line_words:Math.min(pr.captions.first_line_words ?? 4,4)}, title_case:pr.product_title_case !== false};
     const key = JSON.stringify(input);
     if (layoutState.pending && layoutState.pending !== key) {
@@ -113,13 +113,12 @@
     if (!active() || !presentation()) return;
     const pr = presentation(), selected = pr[state.selected], position = target();
     for (const control of panel.querySelectorAll('#stgPreviewX, #stgPreviewY, [data-preview-align]')) control.disabled = !STG.draft?.automation?.presentation;
-    if (state.lastTitle !== pr.title.text) { state.lastTitle = pr.title.text; state.sample.title = null; }
     const sharedLayout = textLayout(pr), captions = sharedLayout.rows;
     state.captionIndex = Math.min(state.captionIndex, captions.length - 1);
-    const text = {title: sharedLayout.title, captions: captions[state.captionIndex]};
-    if (document.activeElement !== $('stgPreviewSample')) $('stgPreviewSample').value = state.selected === 'logo' ? '' : state.selected === 'captions' ? state.sample.captions : state.sample.title ?? (pr.title.text || 'Sunny Gems\nVẻ đẹp từ thiên nhiên');
+    const text = {captions: captions[state.captionIndex]};
+    if (document.activeElement !== $('stgPreviewSample')) $('stgPreviewSample').value = state.selected === 'logo' ? '' : state.sample.captions;
     $('stgPreviewSample').disabled = state.selected === 'logo';
-    $('stgPreviewSample').maxLength = state.selected === 'title' ? 500 : 2000;
+    $('stgPreviewSample').maxLength = 2000;
     $('stgPreviewCaptionControls').hidden = state.selected !== 'captions';
     setText('stgPreviewCaptionIndex', `${state.captionIndex + 1}/${captions.length}`);
     $('stgPreviewPrevious').disabled = state.captionIndex === 0;
@@ -129,27 +128,27 @@
       const value = control.dataset.previewColor.split('.').reduce((object, key) => object?.[key], position);
       if (document.activeElement !== control && /^#[a-f\d]{6}$/i.test(value || '')) control.value = value;
     }
-    const titleFont = readFont('title'), captionFont = readFont('captions');
+    const captionFont = readFont('captions');
     const settingsLogo = STG.serverData?.configuration?.automation?.presentation?.logo;
     if (pr.logo.sha256 && pr.logo.sha256 === settingsLogo?.sha256 && state.logoHash !== pr.logo.sha256) { state.logoHash = pr.logo.sha256; state.logoUrl = STG.serverData.logo_preview_url || ''; }
     const logo = pr.logo.sha256 === state.logoHash ? readImage(state.logoUrl) : null;
     const row = state.background.startsWith('broll:') ? (currentLiveState?.metadata_index?.items || []).find(item => 'broll:' + item.asset_id === state.background) : null;
     const background = row ? readImage(row.preview_url) : null;
     const result = renderer.paint(canvas, {presentation: pr, selected: state.selected, all: $('stgPreviewAll').checked, guides: $('stgPreviewGuides').checked, text,
-      families: {title: titleFont.family, captions: captionFont.family}, background: state.background, image: state.background === 'local' ? state.localImage : background?.image, logo: logo?.image});
+      families: {captions: captionFont.family}, background: state.background, image: state.background === 'local' ? state.localImage : background?.image, logo: logo?.image});
     state.bounds = result.bounds;
     const warnings = [...result.warnings];
     warnings.push(...sharedLayout.warnings);
     if (layoutState.pending) warnings.push('Đang cập nhật bố cục chữ từ bộ chia phụ đề của draft…');
     if (layoutState.error) warnings.push(layoutState.error);
-    if (position?.shadow) warnings.push('Bóng chữ dùng cùng 4 tham số; độ nhòe trên web là mô phỏng, cần kiểm tra hình cuối trong CapCut.');
+    if (position?.shadow) warnings.push('Màu và 4 thông số bóng dùng cùng cấu hình draft; độ nhòe trên web là mô phỏng, cần kiểm tra hình cuối trong CapCut.');
     if (state.selected === 'logo' && !logo?.image) warnings.push(logo?.status === 'loading' ? 'Đang nạp ảnh logo…' : 'Chưa có ảnh logo xem trước. Chọn ảnh và xác minh trong cấu hình.');
     if (state.selected !== 'logo' && !/^#[a-f\d]{6}$/i.test(position.color || '')) warnings.push('Mã màu chưa đủ 6 ký tự HEX; preview tạm dùng trắng.');
     if (STG.presSubTab === 'stickers') warnings.push('Sticker được hiển thị bằng tài nguyên native trong CapCut; khung này xem bố cục chữ và logo.');
     if (position?.animations?.enabled) warnings.push('Hoạt ảnh đã chọn sẽ áp dụng khi dựng; preview hiện là bố cục tĩnh.');
     if (state.selected === 'captions') warnings.push('Tối đa 2 hàng × 4 từ; điểm ngắt và tên sản phẩm dùng chung bộ xử lý với draft. Thời gian mẫu là minh họa; nhóm phụ đề thật còn phụ thuộc mốc audio.');
-    setText('stgPreviewLayerStatus', selected?.enabled ? (STG.dirty ? 'Lớp đang bật · có thay đổi chưa lưu' : 'Lớp đang bật · cấu hình đã lưu') : 'Đang xem thử lớp TẮT · bật lớp trong cấu hình để đưa vào bản dựng');
-    setText('stgPreviewFontStatus', state.selected === 'logo' ? 'Logo giữ tỷ lệ ảnh gốc; kích thước và vị trí theo bản nháp.' : (state.selected === 'title' ? titleFont.status : captionFont.status));
+    setText('stgPreviewLayerStatus', selected?.enabled ? (STG.dirty ? 'Lớp đang bật · có thay đổi chưa lưu' : 'Lớp đang bật · cấu hình đã lưu') : $('stgPreviewAll').checked ? 'Lớp đang tắt · không hiển thị trong tổng thể. Bỏ chọn Xem tổng thể để xem thử riêng lớp này.' : 'Đang xem thử riêng lớp TẮT · bật lớp trong cấu hình để đưa vào bản dựng');
+    setText('stgPreviewFontStatus', state.selected === 'logo' ? 'Logo giữ tỷ lệ ảnh gốc; kích thước và vị trí theo bản nháp.' : captionFont.status);
     setText('stgPreviewWarnings', warnings.join(' '));
     setText('stgPreviewAssetStatus', background?.status === 'loading' ? 'Đang lấy một khung hình B-roll gốc…' : background?.status === 'error' ? 'Chưa đọc được ảnh B-roll. Chọn nền khác hoặc tải lại dữ liệu Editor.' : state.background === 'local' ? 'Ảnh chỉ nằm trong trình duyệt, không tải lên hoặc thay nguồn dựng.' : row ? 'Ảnh B-roll gốc · chưa áp bộ lọc/phơi sáng.' : '');
   }
@@ -164,7 +163,7 @@
   }
 
   function selectLayer(kind) {
-    if (!['title', 'captions', 'logo'].includes(kind)) return;
+    if (!['captions', 'logo'].includes(kind)) return;
     state.selected = kind; STG.presSubTab = kind;
     if (STG.activeTab === 'presentation') renderStgPresentation();
     else switchSettingsTab('presentation');
@@ -177,9 +176,9 @@
     if (state.draft !== STG.draft) {
       state.draft = STG.draft;
       for (const [url, entry] of state.images) if (entry.status === 'error') state.images.delete(url);
-      state.initial = Object.fromEntries(['title', 'captions', 'logo'].map(kind => { const layer = kind === 'logo' ? presentation().logo : presentation()[kind].appearance; return [kind, {x: layer.x_percent, y: layer.y_percent}]; }));
+      state.initial = Object.fromEntries(['captions', 'logo'].map(kind => { const layer = kind === 'logo' ? presentation().logo : presentation()[kind].appearance; return [kind, {x: layer.x_percent, y: layer.y_percent}]; }));
     }
-    if (['title', 'captions', 'logo'].includes(STG.presSubTab)) state.selected = STG.presSubTab;
+    if (['captions', 'logo'].includes(STG.presSubTab)) state.selected = STG.presSubTab;
     $('stgPreviewLayer').value = state.selected;
     backgrounds(); refresh();
   }

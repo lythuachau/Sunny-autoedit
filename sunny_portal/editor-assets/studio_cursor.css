@@ -1,0 +1,20 @@
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  html[data-studio-cursor-ready] body {
+    cursor: var(--studio-cursor, auto);
+  }
+
+  html[data-studio-cursor-ready] body :is(a[href], button, summary, select, [role="button"], [role="tab"], input[type="checkbox"], input[type="radio"], input[type="range"], input[type="color"], input[type="date"], input[type="file"], label[for], .tts-voice label, .atelier-record):not(:disabled):not([aria-disabled="true"]),
+  html[data-studio-cursor-ready] input::file-selector-button {
+    cursor: var(--studio-pointer, pointer) !important;
+  }
+
+  html[data-studio-cursor-ready] body :is(textarea, input:not([type]), input[type="text"], input[type="search"], input[type="password"], input[type="email"], input[type="tel"], input[type="url"], input[type="number"], [contenteditable]:not([contenteditable="false"])) {
+    cursor: text !important;
+  }
+
+  html[data-studio-cursor-ready] body :is(button, input, select, textarea):disabled,
+  html[data-studio-cursor-ready] body [aria-disabled="true"],
+  html[data-studio-cursor-ready] input:disabled::file-selector-button {
+    cursor: not-allowed !important;
+  }
+}

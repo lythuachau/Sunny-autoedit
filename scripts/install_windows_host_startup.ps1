@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$ConfigPath,
     [switch]$VerifyOnly,
-    [switch]$StartNow
+    [switch]$StartNow,
+    [ValidateRange(30,3600)][int]$IntervalSeconds = 60
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,36 +15,58 @@ $script = Join-Path $PSScriptRoot 'windows_host_startup.py'
 foreach ($path in @($python, $script, (Join-Path $workspace 'work\SunnyTool-portal\compose.windows.yml'))) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing startup component: $path" }
 }
-$startup = [Environment]::GetFolderPath('Startup')
-if (-not $startup) { throw 'Windows user Startup directory is unavailable.' }
-$shortcutPath = Join-Path $startup 'SunnyTool Host.lnk'
-$arguments = '-E -B "' + $script + '" --config "' + $configFile + '"'
+$taskName = 'SunnyTool Host Recovery'
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$arguments = '-E -B "' + $script + '" --config "' + $configFile + '" --watch --interval ' + $IntervalSeconds
+$action = New-ScheduledTaskAction -Execute $python -Argument $arguments -WorkingDirectory $workspace
+$principal = New-ScheduledTaskPrincipal -UserId $identity.User.Value -LogonType Interactive -RunLevel Limited
+$logon = New-ScheduledTaskTrigger -AtLogOn -User $identity.User.Value
+$logon.Delay = 'PT15S'
+$retry = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 2)
+$settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 7
+$definition = New-ScheduledTask -Action $action -Principal $principal -Trigger @($logon,$retry) -Settings $settings -Description 'SunnyTool: recover Docker web, HTTPS, Content and Editor; preserve healthy services.'
 if ($VerifyOnly) {
-    [pscustomobject]@{ Shortcut=$shortcutPath; Target=$python; Arguments=$arguments } | ConvertTo-Json
+    [pscustomobject]@{
+        TaskName=$taskName; User=$identity.Name; Target=$python; Arguments=$arguments
+        IntervalSeconds=$IntervalSeconds; ExecutionTimeLimit=$settings.ExecutionTimeLimit
+        MultipleInstances=$settings.MultipleInstances; RunLevel=$principal.RunLevel
+    } | ConvertTo-Json
     return
 }
-$shell = New-Object -ComObject WScript.Shell
-$shortcut = $shell.CreateShortcut($shortcutPath)
-$shortcut.TargetPath = $python
-$shortcut.Arguments = $arguments
-$shortcut.WorkingDirectory = $workspace
-$shortcut.WindowStyle = 7
-$shortcut.Description = 'SunnyTool: Docker web, Windows Content and local Editor'
-$shortcut.Save()
-$backup = Join-Path (Split-Path -Parent $configFile) ('rollback\startup-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
-New-Item -ItemType Directory -Path $backup -Force | Out-Null
-$backup = (Resolve-Path -LiteralPath $backup).Path
-foreach ($name in @('SunnyTool Content.lnk','SunnyTool Portal.lnk')) {
-    $path = Join-Path $startup $name
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
-    $source = (Resolve-Path -LiteralPath $path).Path
-    $destination = [IO.Path]::GetFullPath((Join-Path $backup $name))
-    if ((Split-Path -Parent $source) -cne $startup -or (Split-Path -Parent $destination) -cne $backup) {
-        throw 'Startup shortcut backup escaped its expected directories.'
+
+$existing = Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue
+if ($existing) {
+    if (@($existing.Actions).Count -ne 1 -or $existing.Actions.Execute -ine $python -or $existing.Actions.Arguments.IndexOf($script,[StringComparison]::OrdinalIgnoreCase) -lt 0 -or $existing.Principal.UserId -notin @($identity.User.Value,$identity.Name)) {
+        throw 'The existing recovery task is not owned by this installation; preserved.'
     }
-    Move-Item -LiteralPath $source -Destination $destination
 }
-Write-Output 'SunnyTool will start Docker web, native Content and local Editor after Windows sign-in.'
-if ($StartNow) {
-    Start-Process -FilePath $python -ArgumentList $arguments -WorkingDirectory $workspace -WindowStyle Hidden
+$backupPath = Join-Path (Split-Path -Parent $configFile) ('rollback\recovery-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [Guid]::NewGuid().ToString('N').Substring(0,8))
+New-Item -ItemType Directory -Path $backupPath | Out-Null
+$backup = (Resolve-Path -LiteralPath $backupPath).Path
+if ($existing) {
+    Export-ScheduledTask -TaskName $taskName -TaskPath '\' | Set-Content -LiteralPath (Join-Path $backup 'previous-task.xml') -Encoding UTF8
 }
+Register-ScheduledTask -TaskName $taskName -TaskPath '\' -InputObject $definition -Force -ErrorAction Stop | Out-Null
+$registered = Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction Stop
+if ($registered.Actions.Execute -ine $python -or $registered.Actions.Arguments -cne $arguments -or $registered.Settings.ExecutionTimeLimit -ne 'PT0S' -or [int]$registered.Settings.MultipleInstances -ne 2) {
+    throw "Recovery task verification failed; rollback files: $backup"
+}
+$startup = [Environment]::GetFolderPath('Startup')
+if ($startup) {
+    $startup = [IO.Path]::GetFullPath($startup)
+    foreach ($name in @('SunnyTool Host.lnk','SunnyTool Content.lnk','SunnyTool Portal.lnk')) {
+        $path = Join-Path $startup $name
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+        $source = (Resolve-Path -LiteralPath $path).Path
+        $destination = [IO.Path]::GetFullPath((Join-Path $backup $name))
+        if ((Split-Path -Parent $source) -ine $startup -or (Split-Path -Parent $destination) -ine $backup) {
+            throw 'Startup shortcut backup escaped its expected directories.'
+        }
+        Move-Item -LiteralPath $source -Destination $destination
+    }
+}
+if ($StartNow) { Start-ScheduledTask -TaskName $taskName -TaskPath '\' }
+[pscustomobject]@{
+    TaskName=$taskName; State=(Get-ScheduledTask -TaskName $taskName -TaskPath '\').State
+    Backup=$backup; IntervalSeconds=$IntervalSeconds; User=$identity.Name
+} | ConvertTo-Json

@@ -108,12 +108,12 @@ def apply_effect_parameters(content, configuration) -> None:
             or material.get("type") != "video_effect"
         ):
             continue
+        material["source_platform"] = 1
         expected = expected_parameters(
             creative.effects, str(material.get("resource_id"))
         )
         if expected is not None:
             material["adjust_params"] = expected
-            material["source_platform"] = 1
 
 
 def inspect_effect_parameters(settings, resource_id, linked) -> list[str]:
@@ -121,8 +121,6 @@ def inspect_effect_parameters(settings, resource_id, linked) -> list[str]:
         expected = expected_parameters(settings, resource_id)
     except ValueError as error:
         return [str(error)]
-    if expected is None:
-        return []
     materials = [
         m
         for m in linked
@@ -131,9 +129,10 @@ def inspect_effect_parameters(settings, resource_id, linked) -> list[str]:
     if len(materials) != 1:
         return ["Thiếu/thừa hiệu ứng cần tinh chỉnh tham số"]
     material = materials[0]
-    if (
-        material.get("source_platform") != 1
-        or material.get("adjust_params") != expected
-    ):
+    if material.get("source_platform") != 1:
+        return ["Nguồn tài nguyên hiệu ứng không khớp CapCut PC"]
+    if expected is None:
+        return []
+    if material.get("adjust_params") != expected:
         return ["Tham số hiệu ứng lệch cấu hình đã chốt"]
     return []

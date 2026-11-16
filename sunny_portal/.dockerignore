@@ -8,3 +8,14 @@
 !config.json
 !prompts.json
 !logo.png
+!neko.js
+!studio_neko.js
+!studio_neko.css
+!neko_LICENSE.txt
+!neko_GPL-3.0.txt
+!editor_shell.py
+!editor.html
+!editor_web.js
+!editor_web.css
+!editor-assets/
+!editor-assets/**

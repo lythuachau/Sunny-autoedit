@@ -1,0 +1,37 @@
+.sunny-scope { margin: 16px 0; color: #e4edf5; }
+.sunny-scope button,.scope-dialog button { cursor: pointer; border: 1px solid #91aabe55; border-radius: 10px; padding: 9px 13px; background: #18304699; color: #f4d89e; font: inherit; }
+.scope-toolbar,.scope-row { display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
+.scope-list { display: grid; gap: 10px; margin-top: 12px; }
+.scope-item { border: 1px solid #a3bac533; border-radius: 12px; padding: 12px; background: #18304726; }
+.scope-item small,.scope-hint { display: block; color: #b4c4d0; font-size: 12px; line-height: 1.65; margin: 5px 0; }
+.scope-badge { color: #e5c68c; font-size: 12px; }
+.scope-badge[data-state="confirmed"] { color: #9dd3bd; }
+.scope-dialog { width: min(850px, calc(100vw - 28px)); max-height: 90dvh; margin: auto; padding: 24px; border-radius: 20px; border: 1px solid #aec4d25e; background: #102337f5; color: #e6edf4; box-shadow: 0 25px 90px #0009; font: 14px/1.6 system-ui, sans-serif; }
+.scope-dialog::backdrop { background: #020d19bd; backdrop-filter: blur(6px); }
+.scope-dialog h2 { margin: 0 0 6px; font-size: 21px; }
+.scope-dialog h3 { font-size: 15px; margin: 0 0 8px; }
+.scope-dialog fieldset { margin: 16px 0; padding: 15px; border: 1px solid #a2bac438; border-radius: 13px; min-width: 0; }
+.scope-dialog label { display: block; font-size: 13px; margin-bottom: 8px; }
+.scope-dialog input:not([type="checkbox"]),.scope-dialog select,.scope-dialog textarea { box-sizing: border-box; display: block; width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #a3bac546; border-radius: 9px; background: #081b2c; color: #e6edf4; font: inherit; min-width: 0; }
+.scope-dialog textarea { min-height: 75px; resize: vertical; }
+.scope-dialog input[type="checkbox"] { accent-color: #e4c78d; margin-right: 8px; }
+.scope-dialog .scope-check { display: flex; align-items: flex-start; gap: 4px; }
+.scope-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 5px 14px; margin: 10px 0; }
+.scope-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.scope-attr { display: grid; grid-template-columns: 1fr 1.6fr 1fr auto; gap: 8px; align-items: end; margin: 8px 0; }
+.scope-rule,.scope-segment { border: 1px solid #adc1ce3d; padding: 13px; margin: 12px 0; border-radius: 12px; }
+.scope-segment .scope-attr { grid-template-columns: 1fr 1.6fr auto; }
+.scope-segment .scope-attr label:nth-of-type(3) { display: none; }
+.scope-dialog .scope-primary { background: linear-gradient(120deg,#ead2a2,#cfb477); color: #142538; font-weight: 650; }
+.scope-dialog button:disabled { opacity: .45; cursor: default; }
+.scope-dialog button:focus-visible,.scope-dialog input:focus-visible,.scope-dialog textarea:focus-visible,.scope-dialog select:focus-visible { outline: 2px solid #f4d49a; outline-offset: 3px; }
+.scope-status { white-space: pre-wrap; color: #f5d7a4; margin: 12px 0; }
+.scope-dialog video { display: block; max-width: 100%; max-height: 300px; margin: 12px auto; background: #071727; border-radius: 12px; }
+.scope-script { white-space: pre-wrap; max-height: 200px; overflow: auto; padding: 12px; border: 1px solid #a3bac533; border-radius: 10px; }
+.scope-inventory { max-height: 420px; overflow: auto; padding-right: 6px; }
+.scope-pool { max-height: 230px; overflow: auto; }
+.scope-footer { position: sticky; bottom: -24px; background: #102337f5; padding: 16px 0; margin-bottom: -16px; }
+.scope-audit { border: 1px solid #c4b08355; border-radius: 12px; padding: 12px; margin-bottom: 16px; }
+.scope-choices { display: flex; gap: 8px; flex-wrap: wrap; }
+.scope-empty { color: #b4c4d0; padding: 12px; }
+@media(max-width:600px) { .scope-grid { grid-template-columns: 1fr; } .scope-attr { grid-template-columns: 1fr 1fr; } .scope-dialog { padding: 16px; } .scope-footer { bottom: -16px; } }

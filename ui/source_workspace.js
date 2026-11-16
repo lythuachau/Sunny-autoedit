@@ -21,10 +21,132 @@
 
   async function request(action,body=null,query={}) {
     const params=new URLSearchParams({project_root:live.project_root,...query});
-    const response=await fetch('/api/editor/sources/'+action+(body?'':'?'+params),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project_root:live.project_root,...body})}:{});
-    const data=await response.json();if(!response.ok || data.ok===false)throw new Error(data.error || 'Chưa hoàn tất yêu cầu.');return data;
+    try{
+      const response=await fetch('/api/editor/sources/'+action+(body?'':'?'+params),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project_root:live.project_root,...body})}:{});
+      const data=await response.json();if(!response.ok || data.ok===false)throw new Error(data.error || 'Chưa hoàn tất yêu cầu.');return data;
+    }catch(error){
+      if(!isSourceNetworkError(error))throw error;
+      reportSourceTransfer({phase:action,name:error.name,message:error.message});
+      throw new Error('Kết nối bị gián đoạn ở bước '+action+' [S-'+action.toUpperCase()+']. Bản nháp và phần đã nhận vẫn giữ nguyên.');
+    }
   }
   function announce(text,kind='',amount=null){status=text;statusKind=kind;if(amount!==null)progress=amount;document.querySelectorAll('[data-sw-status]').forEach(e=>{e.textContent=text;e.className='sw-status '+kind;});document.querySelectorAll('[data-sw-progress]').forEach(e=>{e.style.width=progress+'%';});}
+  class SourceTransferError extends Error {
+    constructor(message,retryable=false){super(message);this.retryable=retryable;}
+  }
+  function isSourceNetworkError(error){
+    return error?.name==='TypeError'||error?.name==='NetworkError'||/failed to fetch|networkerror|load failed/i.test(error?.message || '');
+  }
+  function reportSourceTransfer(event){
+    if(typeof window==='undefined')return;
+    const data={build:'20261115-transfer-trace',client_origin:location.origin,client_path:location.pathname,browser:navigator.userAgent,import_id:event.import_id ?? draft?.import_id ?? '',...event};
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3000);
+    fetch('/api/editor/sources/diagnostic',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal,cache:'no-store'}).catch(()=>{}).finally(()=>clearTimeout(timer));
+  }
+  function sourceChunkBytes(part){
+    if(typeof FileReader==='undefined')return part.arrayBuffer();
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader();let settled=false;
+      const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);reader.onload=reader.onerror=reader.onabort=null;if(error)reject(error);else resolve(value);};
+      const timer=setTimeout(()=>{finish(new DOMException('Đọc tệp quá thời gian.','TimeoutError'));reader.abort();},45000);
+      reader.onload=()=>finish(null,reader.result);
+      reader.onerror=()=>finish(reader.error || new DOMException('Đọc tệp bị gián đoạn.','NotReadableError'));
+      reader.onabort=()=>finish(new DOMException('Đọc tệp bị gián đoạn.','AbortError'));
+      try{reader.readAsArrayBuffer(part);}catch(error){finish(error);}
+    });
+  }
+  async function sourceTransferRequest(url,options={},timeoutMs=45000){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+    try{
+      const response=await fetch(url,{...options,cache:'no-store',redirect:'error',signal:controller.signal});
+      let result;
+      try{result=await response.json();}
+      catch(error){reportSourceTransfer({phase:url.split('?')[0].split('/').pop()+'_response',name:error.name,message:error.message});throw new SourceTransferError('Phản hồi truyền tệp bị gián đoạn.',response.ok||response.status>=500);}
+      if(!result||typeof result!=='object')throw new SourceTransferError('Phản hồi truyền tệp chưa hợp lệ.');
+      if(!response.ok||result.ok!==true)throw new SourceTransferError(result.error||'Chưa hoàn tất yêu cầu truyền tệp.',[408,409,429,500,502,503,504].includes(response.status));
+      return result;
+    }catch(error){
+      if(error instanceof SourceTransferError)throw error;
+      if(controller.signal.aborted||isSourceNetworkError(error)){
+        const [path,query]=url.split('?'),params=new URLSearchParams(query || '');
+        reportSourceTransfer({phase:path.split('/').pop(),name:error.name,message:error.message,import_id:params.get('import_id') || (typeof draft==='undefined'?'':draft?.import_id) || '',source_hash:params.get('source_hash') || '',offset:Number(params.get('offset') || 0),bytes:options.body?.byteLength || 0});
+        throw new SourceTransferError('Kết nối truyền tệp bị gián đoạn.',true);
+      }
+      throw error;
+    }finally{clearTimeout(timer);}
+  }
+  function sourceImportURL(projectRoot,importId){
+    return '/api/editor/sources/import?'+new URLSearchParams({project_root:projectRoot,import_id:importId});
+  }
+  function verifySourceImport(state,importId){
+    if(state.id!==importId||!['prepared','failed','committing','committed'].includes(state.status)||!Array.isArray(state.files))throw new SourceTransferError('Tiến độ không khớp lô đang chuyển. Giữ nguyên tệp và kiểm tra lại hồ sơ.');
+    return state;
+  }
+  async function sourceImportRequest(projectRoot,importId,commit=false,onRetry=()=>{}){
+    for(let attempt=0;attempt<4;attempt++){
+      try{
+        if(commit&&attempt){
+          const state=verifySourceImport(await sourceTransferRequest(sourceImportURL(projectRoot,importId)),importId);
+          if(['committing','committed'].includes(state.status))return state;
+        }
+        const result=commit?await sourceTransferRequest('/api/editor/sources/commit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project_root:projectRoot,import_id:importId})}):await sourceTransferRequest(sourceImportURL(projectRoot,importId));
+        return verifySourceImport(result,importId);
+      }catch(error){
+        if(!error.retryable)throw error;
+        if(attempt===3)throw new Error('Chưa kết nối lại được Editor. Tiến độ đã nhận vẫn giữ trên PC; bấm “Xác nhận & gửi lên NAS” để tiếp tục khi kết nối ổn định.');
+        onRetry('Đang kết nối lại Editor · lần '+(attempt+1)+'/3. Giữ nguyên trang.');
+        await new Promise(resolve=>setTimeout(resolve,500*2**attempt));
+      }
+    }
+  }
+  async function transferSourceFiles(imported,{projectRoot,getFile,fileName,onProgress=()=>{},onRetry=()=>{}}){
+    const upload=imported.files.filter(item=>!item.existing).map(item=>({...item}));
+    const total=upload.reduce((sum,item)=>sum+item.size_bytes,0);
+    const report=(item,index)=>onProgress(upload.reduce((sum,row)=>sum+row.received,0),total,{sha256:item.sha256,index:index+1,count:upload.length});
+    for(let index=0;index<upload.length;index++){
+      const item=upload[index],file=getFile(item.sha256);
+      let failures=0,reconcile=false;
+      while(item.received<item.size_bytes){
+        if(!file)throw new Error('Chọn lại tệp trên máy để tiếp tục phần còn thiếu: '+fileName(item.sha256));
+        if(file.size!==item.size_bytes)throw new Error('Kích thước tệp đã thay đổi: '+fileName(item.sha256)+'. Giữ tiến độ hiện tại và chọn lại đúng tệp gốc.');
+        try{
+          if(reconcile){
+            const state=verifySourceImport(await sourceTransferRequest(sourceImportURL(projectRoot,imported.id)),imported.id);
+            const received=new Map(state.files.map(row=>[row.sha256,row]));
+            if(received.size!==state.files.length)throw new SourceTransferError('Tiến độ trả về có video trùng mã. Giữ nguyên lô để kiểm tra.');
+            for(const row of upload){
+              const current=received.get(row.sha256);
+              if(!current||current.size_bytes!==row.size_bytes||!Number.isSafeInteger(current.received)||current.received<row.received||current.received>row.size_bytes)throw new SourceTransferError('Tiến độ video đã thay đổi ngoài dự kiến. Giữ nguyên tệp để kiểm tra.');
+              if(row===item&&current.received>row.received)failures=0;
+              row.received=current.received;
+            }
+            imported=state;report(item,index);reconcile=false;
+            if(['committing','committed'].includes(state.status))return state;
+            if(item.received===item.size_bytes)break;
+          }
+          const offset=item.received,part=file.slice(offset,Math.min(offset+4*1024*1024,item.size_bytes));
+          let bytes;
+          try{bytes=await sourceChunkBytes(part);}
+          catch(error){
+            reportSourceTransfer({phase:'read_file',name:error.name,message:error.message,import_id:imported.id,source_hash:item.sha256,offset,bytes:part.size});
+            throw new SourceTransferError('Đọc tệp '+fileName(item.sha256)+' bị gián đoạn [S-READ]. Chọn lại đúng tệp gốc để đọc tiếp; phần đã nhận vẫn giữ nguyên.');
+          }
+          const query=new URLSearchParams({project_root:projectRoot,import_id:imported.id,source_hash:item.sha256,offset:String(offset)});
+          const result=await sourceTransferRequest('/api/editor/sources/chunk?'+query,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:bytes});
+          if(!Number.isSafeInteger(result.received)||result.received!==offset+part.size)throw new SourceTransferError('Số byte xác nhận chưa khớp phần vừa gửi. Giữ nguyên lô để kiểm tra.');
+          item.received=result.received;failures=0;report(item,index);
+        }catch(error){
+          if(!error.retryable)throw error;
+          if(++failures>3)throw new Error('Tạm dừng chuyển '+fileName(item.sha256)+'. Phần đã nhận vẫn giữ trên PC; bấm “Xác nhận & gửi lên NAS” để tiếp tục khi kết nối ổn định.');
+          reconcile=true;
+          onRetry('Kết nối gián đoạn tại video '+(index+1)+'/'+upload.length+' · đang kiểm tra tiến độ và nối tiếp, lần '+failures+'/3. Giữ nguyên trang.');
+          await new Promise(resolve=>setTimeout(resolve,500*2**(failures-1)));
+        }
+      }
+    }
+    return imported;
+  }
+  reportSourceTransfer({phase:'loaded'});
   function packet(){return live?.contents?.find(p=>p.content_id===draft?.content_id);}
   function skuName(id){return (source?.products || live?.skus)?.find(s=>s.sku_id===id)?.name || id || 'Chưa chọn sản phẩm';}
   function termName(id){return source?.terms?.find(t=>t.id===id)?.name || id;}
@@ -317,9 +439,15 @@
   }
   async function refresh(signal){
     const root=live.project_root,day=live.production_date;
-    const response=await fetch('/api/state?'+new URLSearchParams({project_root:root,production_date:day}),{signal});const next=await response.json();if(!response.ok || !next.ok)throw new Error(next.error || 'Chưa tải được kho.');
-    if(live.project_root!==root||live.production_date!==day||$('shootDateInput').value!==day||next.project_root!==root||next.production_date!==day)throw new Error('Ngày hoặc dự án đã đổi. Mở lại hồ sơ để đồng bộ đúng nguồn.');
-    live=next;source=next.source_workspace;if(typeof renderLiveEditorState==='function')renderLiveEditorState(next);else render(next);
+    try{
+      const response=await fetch('/api/state?'+new URLSearchParams({project_root:root,production_date:day}),{signal});const next=await response.json();if(!response.ok || !next.ok)throw new Error(next.error || 'Chưa tải được kho.');
+      if(live.project_root!==root||live.production_date!==day||$('shootDateInput').value!==day||next.project_root!==root||next.production_date!==day)throw new Error('Ngày hoặc dự án đã đổi. Mở lại hồ sơ để đồng bộ đúng nguồn.');
+      live=next;source=next.source_workspace;if(typeof renderLiveEditorState==='function')renderLiveEditorState(next);else render(next);
+    }catch(error){
+      if(!isSourceNetworkError(error))throw error;
+      reportSourceTransfer({phase:'state',name:error.name,message:error.message});
+      throw new Error('Kết nối tải hồ sơ bị gián đoạn [S-STATE]. Bản nháp và phần đã nhận vẫn giữ nguyên; kiểm tra lại kết nối Editor.');
+    }
   }
   function resolveSourceConflicts(conflicts){
     return new Promise(resolve=>{
@@ -353,7 +481,7 @@
   async function submit(){
     if(sourceLocked()||!draft)return;submitting=true;renderWorkspace();
     try{
-      const initial=draft,resumable=draft.import_id?await request('import',null,{import_id:draft.import_id}):null;
+      const initial=draft,resumable=draft.import_id?await sourceImportRequest(live.project_root,draft.import_id,false,announce):null;
       if(draft!==initial)return;
       if(!['committing','committed'].includes(resumable?.status)&&!await syncSources({resume:true}))return;
       const p=packet();if(!p)throw new Error('Chọn kịch bản đang có trong ngày làm việc.');
@@ -369,17 +497,13 @@
       busy=true;renderWorkspace();
       try{
         let imported;
-        if(draft.import_id)imported=await request('import',null,{import_id:draft.import_id});
+        if(draft.import_id)imported=await sourceImportRequest(live.project_root,draft.import_id,false,announce);
         else{imported=await request('prepare',{content_id:draft.content_id,script_hash:draft.script_hash,primary_sku_id:draft.primary_sku_id,expected_intent_revision:draft.expected_intent_revision,expected_links_revision:draft.expected_links_revision,allow_library:draft.allow_library,confirmed:true,items:draft.rows.map(r=>({sha256:r.sha256,file_name:r.file_name,size_bytes:r.size_bytes,expected_revision:r.revision,decision:r.existing?(same(r.metadata,r.original)?'keep':'update'):'new',metadata:r.metadata,confirm_update:r.existing&&!same(r.metadata,r.original)}))});draft.import_id=imported.id;persist();}
         if(imported.status!=='committed' && imported.status!=='committing'){
-          const upload=imported.files.filter(i=>!i.existing);const total=upload.reduce((n,i)=>n+i.size_bytes,0);let sent=upload.reduce((n,i)=>n+i.received,0);
-          for(const item of upload){const file=files.get(item.sha256);if(!file && item.received<item.size_bytes)throw new Error('Chọn lại tệp trên máy để tiếp tục: '+draft.rows.find(r=>r.sha256===item.sha256).file_name);
-            let offset=item.received;
-            while(offset<item.size_bytes){const part=file.slice(offset,Math.min(offset+4*1024*1024,item.size_bytes)),q=new URLSearchParams({project_root:live.project_root,import_id:imported.id,source_hash:item.sha256,offset:String(offset)});const response=await fetch('/api/editor/sources/chunk?'+q,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:part});const result=await response.json();if(!response.ok)throw new Error(result.error);sent+=result.received-offset;offset=result.received;announce('Đang chuyển tệp mới · '+Math.round(total?sent/total*100:100)+'%. Video đã có không tải lại.','',total?sent/total*80:80);}
-          }
-          imported=await request('commit',{import_id:imported.id});
+          imported=await transferSourceFiles(imported,{projectRoot:live.project_root,getFile:sha=>files.get(sha),fileName:sha=>draft.rows.find(row=>row.sha256===sha)?.file_name || sha,onProgress:(sent,total,current)=>announce('Đang chuyển '+(draft.rows.find(row=>row.sha256===current.sha256)?.file_name || 'video')+' · '+current.index+'/'+current.count+' · '+Math.round(total?sent/total*100:100)+'%. Phần đã nhận được giữ lại.','',total?sent/total*80:80),onRetry:announce});
+          if(!['committing','committed'].includes(imported.status))imported=await sourceImportRequest(live.project_root,imported.id,true,announce);
         }
-        while(imported.status==='committing'){announce(imported.phase,'',90);await new Promise(r=>setTimeout(r,1100));imported=await request('import',null,{import_id:imported.id});}
+        while(imported.status==='committing'){announce(imported.phase,'',90);await new Promise(r=>setTimeout(r,1100));imported=await sourceImportRequest(live.project_root,imported.id,false,announce);}
         if(imported.status!=='committed')throw new Error(imported.error || 'Lô chưa hoàn tất; có thể tiếp tục, không cần tải lại phần đã nhận.');
         lastUndo=(imported.result?.changed || []).filter(c=>updates.some(r=>r.sha256===c.sha256));localStorage.removeItem(key());const id=draft.content_id;draft=null;await refresh();loadDraft(id);persist();announce('Đã lưu '+(imported.result?.new_count || 0)+' video mới, tận dụng '+(imported.result?.reused_count || 0)+' video có sẵn. Sản phẩm và giỏ nguồn của bài đã được xác nhận.','success',100);
       }finally{busy=false;renderWorkspace();renderLibrary();}

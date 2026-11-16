@@ -98,8 +98,11 @@ class SourceCatalog:
             raise ValueError("Cache SQLite phải nằm trên ổ cục bộ, không đặt trên NAS.")
         if os.name == "nt":
             import ctypes
+
             if ctypes.windll.kernel32.GetDriveTypeW(str(self.path.anchor)) == 4:
-                raise ValueError("Cache SQLite phải nằm trên ổ cục bộ, không dùng ổ mạng được ánh xạ.")
+                raise ValueError(
+                    "Cache SQLite phải nằm trên ổ cục bộ, không dùng ổ mạng được ánh xạ."
+                )
         self.locations[key] = self.path
         project.source_catalog_path = self.path
 
@@ -240,12 +243,20 @@ class SourceCatalog:
             )
 
     def preview_asset(self, sha: str) -> dict | None:
-        if not isinstance(sha, str) or len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha):
+        if (
+            not isinstance(sha, str)
+            or len(sha) != 64
+            or any(c not in "0123456789abcdef" for c in sha)
+        ):
             raise ValueError("Mã video preview chưa hợp lệ.")
         if not self.path.is_file():
             self.initialize()
-        with closing(sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True, timeout=15)) as connection:
-            row = connection.execute("SELECT data FROM assets WHERE sha=?", (sha,)).fetchone()
+        with closing(
+            sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True, timeout=15)
+        ) as connection:
+            row = connection.execute(
+                "SELECT data FROM assets WHERE sha=?", (sha,)
+            ).fetchone()
         return json.loads(row[0]) if row else None
 
     def add_asset(self, asset: dict, c):
@@ -589,7 +600,12 @@ class SourceCatalog:
 
     def put_import(self, data: dict, c=None):
         if c is None:
-            with self.transaction() as connection:
+            if not self.path.is_file():
+                self._ensure_schema()
+            with (
+                closing(sqlite3.connect(self.path, timeout=30)) as connection,
+                connection,
+            ):
                 return self.put_import(data, connection)
         c.execute(
             "INSERT INTO imports VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",
@@ -599,12 +615,12 @@ class SourceCatalog:
     def get_import(self, key: str) -> dict:
         if len(key) != 32 or any(v not in "0123456789abcdef" for v in key):
             raise ValueError("Mã lô chưa hợp lệ.")
-        with self.read() as c:
-            row = (
-                c.execute("SELECT data FROM imports WHERE id=?", (key,)).fetchone()
-                if c
-                else None
-            )
+        if not self.path.is_file():
+            raise ValueError("Lô phân loại không thuộc dự án này.")
+        with closing(
+            sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True, timeout=15)
+        ) as c:
+            row = c.execute("SELECT data FROM imports WHERE id=?", (key,)).fetchone()
         if not row:
             raise ValueError("Lô phân loại không thuộc dự án này.")
         return json.loads(row[0])
@@ -613,7 +629,6 @@ class SourceCatalog:
         if self._active() is not None:
             return "pending"
         try:
-            self.initialize()
             sync = CatalogSync(self.project, self.path)
             with sync.lock():
                 snapshot = sync.read_shared()

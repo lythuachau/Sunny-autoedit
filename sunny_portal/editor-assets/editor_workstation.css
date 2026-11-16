@@ -1,0 +1,40 @@
+.ws-primary { margin:10px 0; width:100%; }
+#wsBadge { margin-top:7px; white-space:normal; line-height:1.5; max-width:100%; }
+#wsMessage:empty { display:none; }
+#wsMessage { color:#f3cba6; font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+.ws-identity { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin:4px 0 14px; }
+.ws-identity span { font-size:10px; color:#aad8cd; }
+.ws-checks { list-style:none; margin:0; padding:0; }
+.ws-checks li { display:flex; align-items:flex-start; gap:10px; padding:9px 0; border-bottom:1px solid #b6cfe219; }
+.ws-checks li>span { flex-shrink:0; color:#e8c993; width:16px; }
+.ws-checks li[data-status="ok"]>span { color:#9fd7c4; }
+.ws-checks b { display:block; font-size:12px; }
+.ws-checks small { display:block; font-size:11px; line-height:1.65; color:#b3c6d8; overflow-wrap:anywhere; margin-top:3px; }
+.ws-actions { display:flex; flex-wrap:wrap; gap:7px; margin:13px 0; }
+.ws-actions button { flex:1 1 140px; }
+#wsPairing { border:1px solid #dec69b60; border-radius:10px; padding:12px; margin:12px 0; background:#dac18c09; font-size:12px; line-height:1.8; }
+#wsPairing a { color:#f5d69e; text-decoration:underline; }
+#wsPairing ol { padding-left:18px; }
+#wsPairCode { margin:5px 0; font-size:10px; width:100%; box-sizing:border-box; }
+.ws-updates { padding-top:12px; margin-top:12px; border-top:1px solid #b6cfe22c; }
+.ws-updates h3 { font-size:13px; margin:0; }
+.ws-updates .btn-3d { padding:9px 12px; font-size:11px; }
+#wsAdmin { margin-top:12px; }
+#wsAdmin summary { font-size:11px; color:#afc4d6; cursor:pointer; }
+#wsAdmin label { display:block; font-size:11px; margin:10px 0 5px; }
+#wsAdmin input { width:100%; box-sizing:border-box; font-size:11px; }
+#wsRepoSave { margin-top:7px; }
+.ws-server-details { margin-top:15px; border-top:1px solid #b6cfe22c; padding-top:12px; }
+.ws-server-details>summary { cursor:pointer; font-size:11px; color:#b7c9d8; }
+.ws-task-panel { margin:0 0 20px; padding:18px 22px; }
+.ws-task-panel h2 { margin:0 0 12px; font-size:16px; }
+#wsTaskList { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:0; margin:0; list-style:none; }
+#wsTaskList li { min-width:0; border:1px solid #9fb9cf30; border-radius:12px; padding:13px; background:#142b3f21; }
+.ws-task-title { display:flex; justify-content:space-between; flex-wrap:wrap; gap:5px; font-size:12px; }
+.ws-task-title span { color:#e6cc9c; font-size:11px; }
+#wsTaskList p { font-size:12px; line-height:1.7; color:#bbcfdf; margin:8px 0; overflow-wrap:anywhere; }
+#wsTaskList details { font-size:10px; margin-top:6px; }
+#wsTaskList code { display:block; overflow-wrap:anywhere; padding-top:5px; }
+#wsHandoffNotice { width:100%; text-align:left; margin-top:12px; }
+@media(max-width:600px) { #wsTaskList { grid-template-columns:1fr; } .ws-task-panel { padding:15px; } }
+[id^="ws"][hidden] { display: none !important; }

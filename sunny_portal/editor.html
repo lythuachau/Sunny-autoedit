@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sunny Gems · Editor Atelier</title>
+<link rel="icon" type="image/png" href="data:image/png;base64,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" /></link>
+<style>
+  :root, [data-theme="crystal-3d"] {
+    --bg-main: #EEF6FF;
+    --bg-pattern: radial-gradient(#BAE6FD 1.5px, transparent 1.5px);
+    --surface: #FFFFFF;
+    --surface-2: #F0F9FF;
+    --surface-3: #E0F2FE;
+    --text-main: #0F2942;
+    --text-muted: #5A7A9E;
+    --border-3d: #BAE6FD;
+    --shadow-wall: #93C5FD;
+    --shadow-ambient: rgba(14, 165, 233, 0.16);
+    --primary: #0EA5E9;
+    --primary-wall: #0284C7;
+    --primary-light: #E0F2FE;
+    --secondary: #8B5CF6;
+    --secondary-wall: #6D28D9;
+    --secondary-light: #EDE9FE;
+    --success: #10B981;
+    --success-wall: #047857;
+    --success-bg: #D1FAE5;
+    --warning: #F59E0B;
+    --warning-wall: #B45309;
+    --warning-bg: #FEF3C7;
+    --danger: #EF4444;
+    --danger-wall: #B91C1C;
+    --radius-xl: 26px;
+    --radius-lg: 18px;
+    --radius-md: 14px;
+    --depth-card: 7px;
+    --depth-btn: 5px;
+    --bevel-top: rgba(255, 255, 255, 0.95);
+  }
+
+  [data-theme="clay-3d"] {
+    --bg-main: #FFF3F7;
+    --bg-pattern: radial-gradient(#F9CBDB 1.5px, transparent 1.5px);
+    --surface: #FFFFFF;
+    --surface-2: #FFF8FA;
+    --surface-3: #FFEAF2;
+    --text-main: #3D2235;
+    --text-muted: #8B687F;
+    --border-3d: #F8C6D8;
+    --shadow-wall: #E59BB8;
+    --shadow-ambient: rgba(214, 104, 146, 0.18);
+    --primary: #FF5D8F;
+    --primary-wall: #C83264;
+    --primary-light: #FFE3EC;
+    --secondary: #7C5CFF;
+    --secondary-wall: #4F32C8;
+    --secondary-light: #ECE6FF;
+    --success: #10B981;
+    --success-wall: #047857;
+    --success-bg: #D1FAE5;
+    --warning: #F59E0B;
+    --warning-wall: #B45309;
+    --warning-bg: #FEF3C7;
+  }
+
+  [data-theme="arcade-dark-3d"] {
+    --bg-main: #111322;
+    --bg-pattern: radial-gradient(#282D4E 1.5px, transparent 1.5px);
+    --surface: #1B1F38;
+    --surface-2: #232846;
+    --surface-3: #2C3258;
+    --text-main: #F8FAFC;
+    --text-muted: #94A3B8;
+    --border-3d: #384170;
+    --shadow-wall: #090A14;
+    --shadow-ambient: rgba(0, 0, 0, 0.5);
+    --primary: #FF6B9D;
+    --primary-wall: #B8295E;
+    --primary-light: rgba(255, 107, 157, 0.18);
+    --secondary: #38BDF8;
+    --secondary-wall: #0369A1;
+    --secondary-light: rgba(56, 189, 248, 0.18);
+    --success: #34D399;
+    --success-wall: #059669;
+    --success-bg: rgba(52, 211, 153, 0.16);
+    --warning: #FBBF24;
+    --warning-wall: #B45309;
+    --warning-bg: rgba(251, 191, 36, 0.16);
+    --bevel-top: rgba(255, 255, 255, 0.14);
+  }
+
+  [data-theme="toyblock-3d"] {
+    --bg-main: #FFFBEB;
+    --bg-pattern: radial-gradient(#FDE68A 2px, transparent 2px);
+    --surface: #FFFFFF;
+    --surface-2: #FEF9C3;
+    --surface-3: #FDE68A;
+    --text-main: #1E293B;
+    --text-muted: #64748B;
+    --border-3d: #1E293B;
+    --shadow-wall: #1E293B;
+    --shadow-ambient: rgba(30, 41, 59, 0.14);
+    --primary: #FB7185;
+    --primary-wall: #1E293B;
+    --primary-light: #FFE4E6;
+    --secondary: #38BDF8;
+    --secondary-wall: #1E293B;
+    --secondary-light: #E0F2FE;
+    --success: #34D399;
+    --success-wall: #1E293B;
+    --success-bg: #D1FAE5;
+    --warning: #FBBF24;
+    --warning-wall: #1E293B;
+    --warning-bg: #FEF3C7;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    background-color: var(--bg-main);
+    background-image: var(--bg-pattern);
+    background-size: 22px 22px;
+    color: var(--text-main);
+    padding: 16px 20px 36px;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+  h1, h2, h3, .font-cute {
+    font-family: 'Fredoka', 'Plus Jakarta Sans', sans-serif;
+    letter-spacing: 0.2px;
+  }
+  .mono {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+  }
+
+  .card-3d {
+    background: var(--surface);
+    border: 2.5px solid var(--border-3d);
+    border-radius: var(--radius-xl);
+    box-shadow:
+      0 var(--depth-card) 0 var(--shadow-wall),
+      0 14px 26px var(--shadow-ambient),
+      inset 0 2px 0 var(--bevel-top);
+    padding: 20px;
+  }
+  .subcard-3d {
+    background: var(--surface-2);
+    border: 2px solid var(--border-3d);
+    border-radius: var(--radius-lg);
+    box-shadow:
+      0 4px 0 var(--shadow-wall),
+      inset 0 2px 0 var(--bevel-top);
+    padding: 14px;
+  }
+
+  .btn-3d {
+    font-family: 'Fredoka', 'Plus Jakarta Sans', sans-serif;
+    font-weight: 600;
+    font-size: 13.5px;
+    border-radius: var(--radius-md);
+    padding: 9px 15px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: 2px solid var(--border-3d);
+    background: var(--surface);
+    color: var(--text-main);
+    box-shadow:
+      0 var(--depth-btn) 0 var(--shadow-wall),
+      0 6px 12px var(--shadow-ambient),
+      inset 0 2px 0 var(--bevel-top);
+    transform: translateY(0);
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+    user-select: none;
+  }
+  .btn-3d:hover {
+    transform: translateY(-2px);
+  }
+  .btn-3d:active, .btn-3d.active {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 var(--shadow-wall);
+  }
+  .btn-primary-3d {
+    background: linear-gradient(180deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 88%, black) 100%);
+    color: #FFFFFF;
+    border-color: var(--primary-wall);
+    box-shadow:
+      0 var(--depth-btn) 0 var(--primary-wall),
+      0 8px 16px var(--shadow-ambient),
+      inset 0 2px 0 rgba(255,255,255,0.4);
+  }
+  .btn-secondary-3d {
+    background: linear-gradient(180deg, var(--secondary) 0%, color-mix(in srgb, var(--secondary) 88%, black) 100%);
+    color: #FFFFFF;
+    border-color: var(--secondary-wall);
+    box-shadow:
+      0 var(--depth-btn) 0 var(--secondary-wall),
+      0 8px 16px var(--shadow-ambient),
+      inset 0 2px 0 rgba(255,255,255,0.35);
+  }
+  .btn-success-3d {
+    background: linear-gradient(180deg, var(--success) 0%, color-mix(in srgb, var(--success) 88%, black) 100%);
+    color: #FFFFFF;
+    border-color: var(--success-wall);
+    box-shadow:
+      0 var(--depth-btn) 0 var(--success-wall),
+      0 8px 16px var(--shadow-ambient),
+      inset 0 2px 0 rgba(255,255,255,0.35);
+  }
+
+  .topbar-3d {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .brand-3d {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .cube-logo {
+    width: 54px;
+    height: 54px;
+    border-radius: 18px;
+    background: linear-gradient(145deg, #1E1B4B 0%, #0F172A 65%, #1E293B 100%);
+    border: 2.5px solid rgba(229, 201, 60, 0.78);
+    box-shadow: 0 6px 0 var(--shadow-wall), inset 0 2px 0 rgba(255,255,255,0.38);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    padding: 4px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .cube-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+  }
+  .role-ribbon {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 800;
+    background: var(--primary-light);
+    color: var(--primary);
+    border: 2px solid var(--primary);
+    box-shadow: 0 3px 0 var(--shadow-wall);
+  }
+
+  .theme-corner-dock {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface-2);
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 2.5px solid var(--border-3d);
+    box-shadow: 0 5px 0 var(--shadow-wall), inset 0 2px 0 var(--bevel-top);
+  }
+  .theme-icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 2px solid var(--border-3d);
+    background: var(--surface);
+    cursor: pointer;
+    font-size: 17px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 0 var(--shadow-wall);
+  }
+  .theme-icon-btn.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary-wall);
+    box-shadow: 0 2px 0 var(--primary-wall);
+    transform: translateY(2px);
+  }
+  .theme-cycle-btn {
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    color: #fff;
+    border-color: var(--primary-wall);
+  }
+  .theme-current-pill {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--primary);
+    padding: 0 8px;
+  }
+
+  .step-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .badge-3d {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    border: 2px solid var(--border-3d);
+    box-shadow: 0 3px 0 var(--shadow-wall);
+    background: var(--surface);
+  }
+  .badge-stock {
+    background: var(--success-bg);
+    color: var(--success-wall);
+    border-color: var(--success);
+    box-shadow: 0 3px 0 var(--success-wall);
+  }
+  .badge-need {
+    background: var(--warning-bg);
+    color: var(--warning-wall);
+    border-color: var(--warning);
+    box-shadow: 0 3px 0 var(--warning-wall);
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 18px;
+  }
+  @media (max-width: 960px) {
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+
+  .field-group { margin-bottom: 12px; }
+  .field-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+    text-transform: uppercase;
+  }
+  .input-3d, .select-3d {
+    width: 100%;
+    padding: 10px 13px;
+    border-radius: var(--radius-md);
+    border: 2px solid var(--border-3d);
+    background: var(--surface-2);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    outline: none;
+  }
+
+  .table-3d {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0 8px;
+  }
+  .table-3d th {
+    text-align: left;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 4px 12px;
+  }
+  .table-3d td {
+    background: var(--surface-2);
+    padding: 11px 12px;
+    border-top: 2px solid var(--border-3d);
+    border-bottom: 2px solid var(--border-3d);
+    box-shadow: 0 3px 0 var(--shadow-wall);
+    font-size: 13px;
+  }
+  .table-3d td:first-child {
+    border-left: 2px solid var(--border-3d);
+    border-top-left-radius: 14px;
+    border-bottom-left-radius: 14px;
+  }
+  .table-3d td:last-child {
+    border-right: 2px solid var(--border-3d);
+    border-top-right-radius: 14px;
+    border-bottom-right-radius: 14px;
+  }
+
+  .track-3d {
+    width: 100%;
+    height: 18px;
+    border-radius: 999px;
+    background: var(--surface-3);
+    border: 2px solid var(--border-3d);
+    overflow: hidden;
+    margin: 8px 0;
+  }
+  .fill-3d {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--primary), var(--secondary));
+    transition: width 0.35s ease;
+  }
+
+  .chip-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 6px;
+  }
+  .chip-3d {
+    padding: 6px 11px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    background: var(--surface);
+    border: 2px solid var(--border-3d);
+    box-shadow: 0 3px 0 var(--shadow-wall);
+    user-select: none;
+  }
+  .chip-3d.selected {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary-wall);
+    box-shadow: 0 2px 0 var(--primary-wall);
+  }
+
+  .view-panel { display: none; }
+  .view-panel.active { display: block; }
+
+  .toast-3d {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 2500;
+    background: var(--surface);
+    color: var(--text-main);
+    border: 2.5px solid var(--primary);
+    border-radius: 18px;
+    box-shadow: 0 7px 0 var(--primary-wall), 0 14px 28px rgba(0,0,0,0.22);
+    padding: 12px 18px;
+    font-weight: 700;
+    font-size: 13px;
+    display: none;
+    max-width: 560px;
+  }
+
+  /* 3D SETTINGS MODAL (RUN_CAPCUT_JEWELRY FULL SUITE) */
+  .modal-backdrop-3d {
+    position: fixed;
+    inset: 0;
+    z-index: 1500;
+    background: rgba(9, 14, 28, 0.62);
+    backdrop-filter: blur(5px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop-3d.open {
+    display: flex;
+  }
+  .settings-shell-3d {
+    width: min(1360px, 98vw);
+    height: min(92vh, 920px);
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 3px solid var(--border-3d);
+    border-radius: var(--radius-xl);
+    box-shadow:
+      0 10px 0 var(--shadow-wall),
+      0 28px 60px rgba(0,0,0,0.42),
+      inset 0 2px 0 var(--bevel-top);
+    overflow: hidden;
+  }
+  .settings-header-3d {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 20px;
+    background: var(--surface-2);
+    border-bottom: 2.5px solid var(--border-3d);
+  }
+  .settings-workspace-3d {
+    display: grid;
+    grid-template-columns: 245px 1fr;
+    flex: 1;
+    min-height: 0;
+  }
+  @media (max-width: 960px) {
+    .settings-workspace-3d {
+      grid-template-columns: 1fr;
+    }
+  }
+  .settings-sidebar-3d {
+    background: var(--surface-2);
+    border-right: 2.5px solid var(--border-3d);
+    padding: 12px 10px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .settings-nav-btn {
+    width: 100%;
+    text-align: left;
+    justify-content: flex-start;
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+  .settings-body-3d {
+    padding: 18px 20px 28px;
+    overflow-y: auto;
+    background: var(--bg-main);
+    background-image: var(--bg-pattern);
+    background-size: 22px 22px;
+  }
+  .stg-pane { display: none; }
+  .stg-pane.active { display: block; }
+  .stg-subtabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 14px;
+  }
+  .param-row-3d {
+    display: grid;
+    grid-template-columns: 1.5fr 2fr 95px auto;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1.5px solid var(--border-3d);
+    margin-bottom: 7px;
+  }
+  @media (max-width: 780px) {
+    .param-row-3d { grid-template-columns: 1fr; }
+  }
+  .catalog-grid-3d {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .cat-item-3d {
+    background: var(--surface);
+    border: 2px solid var(--border-3d);
+    border-radius: 14px;
+    padding: 10px;
+    box-shadow: 0 3px 0 var(--shadow-wall);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: transform 0.1s ease;
+  }
+  .cat-item-3d:hover { transform: translateY(-2px); }
+  .cat-item-3d.selected {
+    border-color: var(--primary);
+    background: var(--primary-light);
+    box-shadow: 0 3px 0 var(--primary-wall);
+  }
+  .toggle-pill-3d {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 13px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 2px solid var(--border-3d);
+    box-shadow: 0 3px 0 var(--shadow-wall);
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .audit-batch-tab {
+    background: var(--surface-2);
+    border: 2px solid var(--border-3d);
+    border-radius: 14px;
+    box-shadow: 0 4px 0 var(--shadow-wall);
+    margin-bottom: 10px;
+    overflow: hidden;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+  }
+  .audit-batch-tab:last-child { margin-bottom: 0; }
+  .audit-batch-tab.is-open {
+    border-color: var(--primary);
+    box-shadow: 0 5px 0 var(--primary-wall);
+  }
+  .audit-batch-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 11px 14px;
+    cursor: pointer;
+    user-select: none;
+    background: var(--surface-2);
+    transition: background 0.14s ease;
+  }
+  .audit-batch-header:hover {
+    background: var(--primary-light);
+  }
+  .audit-batch-chevron-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 800;
+    background: var(--surface);
+    color: var(--primary);
+    border: 1.5px solid var(--border-3d);
+    box-shadow: 0 2px 0 var(--shadow-wall);
+    white-space: nowrap;
+    transition: all 0.14s ease;
+  }
+  .audit-batch-tab.is-open .audit-batch-chevron-pill {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary-wall);
+    box-shadow: 0 2px 0 var(--primary-wall);
+  }
+  .audit-batch-body {
+    display: none;
+    padding: 8px 14px 14px;
+    border-top: 2px dashed var(--border-3d);
+    background: var(--surface-2);
+  }
+  .audit-batch-tab.is-open > .audit-batch-body {
+    display: block;
+  }
+
+  /* 3B MULTI-VARIANT TABS BAR & ATTRIBUTE SNAPSHOT PANEL */
+  .broll-variant-tabs-bar {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 4px 2px 10px;
+    margin-bottom: 6px;
+    scrollbar-width: thin;
+  }
+  .broll-vtab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 12px;
+    border-radius: 14px;
+    border: 2.5px solid var(--border-3d);
+    background: var(--surface-2);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 4px 0 var(--shadow-wall), inset 0 2px 0 var(--bevel-top);
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.14s ease, border-color 0.14s ease;
+    flex-shrink: 0;
+  }
+  .broll-vtab-btn:hover {
+    transform: translateY(-1px);
+    border-color: var(--primary);
+  }
+  .broll-vtab-btn.is-uploaded {
+    border-color: var(--success);
+    background: var(--surface);
+  }
+  .broll-vtab-btn.active {
+    background: linear-gradient(145deg, var(--primary), var(--secondary));
+    color: #fff;
+    border-color: var(--primary-wall);
+    box-shadow: 0 2px 0 var(--primary-wall);
+    transform: translateY(2px);
+  }
+  .broll-vtab-btn.active.is-uploaded {
+    background: linear-gradient(145deg, var(--success), var(--secondary));
+    border-color: var(--success-wall);
+    box-shadow: 0 2px 0 var(--success-wall);
+  }
+  .broll-vtab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    background: rgba(0, 0, 0, 0.12);
+  }
+  .broll-vtab-btn.active .broll-vtab-count {
+    background: rgba(255, 255, 255, 0.25);
+    color: #fff;
+  }
+  .broll-vtab-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 900;
+    background: rgba(0, 0, 0, 0.08);
+    color: inherit;
+    margin-left: 2px;
+    transition: background 0.12s ease;
+  }
+  .broll-vtab-close:hover {
+    background: var(--danger);
+    color: #fff;
+  }
+  .vtab-attr-card {
+    padding: 10px 12px;
+    border-radius: 13px;
+    background: var(--surface);
+    border: 2px solid var(--border-3d);
+    box-shadow: 0 3px 0 var(--shadow-wall);
+    margin-bottom: 10px;
+  }
+  .vtab-attr-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: var(--surface-2);
+    border: 1.5px solid var(--border-3d);
+    color: var(--text-main);
+  }
+  .vtab-note-textarea {
+    width: 100%;
+    min-height: 58px;
+    resize: vertical;
+    padding: 8px 11px;
+    border-radius: 11px;
+    border: 2px solid var(--border-3d);
+    background: var(--surface-2);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.45;
+    outline: none;
+  }
+  .vtab-note-textarea:focus {
+    border-color: var(--primary);
+    background: var(--surface);
+  }
+  .vtab-files-scroll {
+    max-height: 225px;
+    overflow-y: auto;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1.5px solid var(--border-3d);
+  }
+  .vtab-file-row {
+    padding: 6px 4px;
+    border-bottom: 1px dashed var(--border-3d);
+  }
+  .vtab-file-row:last-child {
+    border-bottom: none;
+  }
+  @keyframes pulseSync3A {
+    0% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.55), 0 8px 0 var(--shadow-wall); border-color: var(--primary); }
+    50% { box-shadow: 0 0 0 8px rgba(124, 58, 237, 0.16), 0 8px 0 var(--primary-wall); border-color: var(--primary); }
+    100% { box-shadow: 0 8px 0 var(--shadow-wall); }
+  }
+  .card-3d.flash-synced-3a {
+    animation: pulseSync3A 0.95s ease;
+  }
+</style>
+
+<style id="atelier-editor-style">
+body[data-theme="atelier"] {
+  --bg-main:#08172a; --surface:#14293e; --surface-2:#102235; --surface-3:#1c354c;
+  --text-main:#edf2f7; --text-muted:#afc0d1; --border-3d:#b8c9da25;
+  --shadow-wall:#03101c; --shadow-ambient:#0005; --bevel-top:#ffffff0d;
+  --primary:#e7ca96; --primary-wall:#b89b68; --primary-light:#e7ca9615;
+  --secondary:#b4cbdc; --secondary-wall:#b4cbdc; --secondary-light:#b4cbdc12;
+  --success:#7eb9a3; --success-wall:#abdbc3; --success-bg:#77c9ab12;
+  --warning:#c5a366; --warning-wall:#ead0a2; --warning-bg:#d5ab5f14;
+  --danger:#dc8998; --danger-wall:#f0b3bd; --danger-bg:#e7859714;
+  --radius-xl:18px; --radius-lg:12px; --radius-md:10px; --depth-card:2px; --depth-btn:1px;
+  color-scheme:dark; margin:0; padding:24px; min-height:100vh;
+  background:radial-gradient(ellipse at 92% 16%,#203e5970,transparent 53%),#08172a;
+  font:14px/1.5 "Segoe UI",Arial,sans-serif; color:var(--text-main);
+}
+body[data-theme="atelier"] * { box-sizing:border-box; }
+body[data-theme="atelier"] h1,body[data-theme="atelier"] h2,body[data-theme="atelier"] h3,body[data-theme="atelier"] .font-cute { font-family:inherit; letter-spacing:0; }
+body[data-theme="atelier"] h2 { font-weight:650; line-height:1.45; }
+body[data-theme="atelier"] button,body[data-theme="atelier"] input,body[data-theme="atelier"] select,body[data-theme="atelier"] textarea { font-family:inherit; }
+body[data-theme="atelier"] .mono { font-family:Consolas,"Courier New",monospace; overflow-wrap:anywhere; }
+body[data-theme="atelier"] :focus-visible { outline:2px solid #f2d7a8; outline-offset:4px; }
+.atelier-shell { max-width:1368px; margin:auto; }
+body.atelier-settings-open { overflow:hidden; }
+.atelier-icon { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+.atelier-skip { position:fixed; top:-80px; left:24px; z-index:10000; background:#e7ca96; color:#172a3c; padding:10px 16px; border-radius:8px; }
+.atelier-skip:focus { top:8px; }
+body[data-theme="atelier"] .card-3d { background:linear-gradient(135deg,#172e43,#102235); border:1px solid var(--border-3d); box-shadow:0 3px 0 #03101c,0 18px 28px -15px #0009,inset 0 1px #ffffff0d; padding:22px; min-width:0; }
+body[data-theme="atelier"] .subcard-3d { border:1px solid var(--border-3d); box-shadow:none; padding:14px; min-width:0; }
+body[data-theme="atelier"] .btn-3d { font-family:inherit; font-size:12px; font-weight:600; min-height:40px; border:1px solid #b8c9da30; box-shadow:0 2px 3px #0002,inset 0 1px #ffffff05; padding:9px 13px; line-height:1.45; justify-content:center; transition:background .18s,border-color .18s,transform .18s; }
+body[data-theme="atelier"] .btn-3d:hover { transform:translateY(-1px); background:#203a50; border-color:#b8c9da60; }
+body[data-theme="atelier"] .btn-3d:active,body[data-theme="atelier"] .btn-3d.active { transform:none; box-shadow:inset 0 1px 4px #0002; }
+body[data-theme="atelier"] .btn-primary-3d { background:linear-gradient(135deg,#f1dbaa,#d9ba80); color:#172a3c; border-color:#ebd5ab; box-shadow:0 2px 0 #8b7348,inset 0 1px #fff6; }
+body[data-theme="atelier"] .btn-primary-3d:hover { background:linear-gradient(135deg,#f6e4c1,#e6c995); border-color:#f4e0ba; }
+body[data-theme="atelier"] .btn-secondary-3d { background:#142d42; color:#c6d5e1; border-color:#b8c9da35; }
+body[data-theme="atelier"] .btn-success-3d { background:#1b413e; color:#c1e8d5; border-color:#77c9ab50; }
+body[data-theme="atelier"] .btn-3d:disabled { opacity:.45; cursor:not-allowed; transform:none; box-shadow:none; }
+.atelier-topbar { display:flex; align-items:center; justify-content:space-between; gap:20px; min-height:78px; padding:12px 22px!important; }
+.atelier-brand { display:flex; align-items:center; gap:14px; text-decoration:none; color:#e7ca96; flex-shrink:0; }
+.atelier-brand img { width:42px; height:50px; object-fit:contain; }
+.atelier-brand span { font:27px/1.1 Georgia,serif; letter-spacing:-1px; }
+.atelier-app-nav { display:flex; align-items:center; gap:4px; padding:5px; border:1px solid #b8c9da1c; border-radius:999px; background:#081b2d; }
+.atelier-app-nav a { color:#afc0d1; text-decoration:none; font-size:12px; padding:8px 14px; border-radius:999px; white-space:nowrap; }
+.atelier-app-nav a[aria-current] { color:#efd7aa; background:#d2be9511; box-shadow:inset 0 0 0 1px #e7ca963b; }
+.atelier-header-actions { display:flex; align-items:center; gap:8px; }
+.atelier-avatar { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; color:#1c2b3a; border:1px solid #e7ca96; background:linear-gradient(135deg,#ead3a2,#a78d5b); font-size:11px; font-weight:600; flex-shrink:0; }
+.atelier-welcome { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:26px 8px 22px; }
+.atelier-eyebrow { margin:0 0 8px; font-size:10px; font-weight:650; letter-spacing:1.6px; color:#decea9; text-transform:uppercase; }
+body[data-theme="atelier"] .atelier-welcome h1 { font:36px/1.2 Georgia,serif; letter-spacing:-1.2px; margin:0; }
+.atelier-welcome h1 em { font-weight:normal; color:#e7ca96; }
+.atelier-welcome-copy>p:last-child { color:#afc0d1; margin:9px 0 0; font-size:12px; }
+.atelier-day { width:210px; padding:12px 16px; border:1px solid #b8c9da25; border-radius:14px; background:#10233870; flex-shrink:0; }
+.atelier-day label { display:block; color:#afc0d1; font-size:9px; letter-spacing:1.4px; text-transform:uppercase; margin-bottom:4px; text-align:right; }
+body[data-theme="atelier"] .atelier-day input { border:0; background:transparent; padding:3px 0; min-height:30px; font:600 13px "Segoe UI",sans-serif; }
+.atelier-date-mode { display:block; margin:4px 0 0 auto; padding:0; border:0; background:transparent; color:#e7ca96; font:10px "Segoe UI",sans-serif; cursor:pointer; }
+.atelier-date-mode:disabled { color:#afc0d1; cursor:default; }
+.atelier-connection { display:block; text-align:right; margin-top:4px; color:#afc0d1; font-size:10px; }
+.atelier-connection[data-state="ready"] { color:#abdbc3; }
+.atelier-connection[data-state="error"] { color:#f0b3bd; }
+body[data-theme="atelier"] .step-tabs { display:grid; grid-template-columns:repeat(4,1fr); gap:0; margin:0 0 20px; border:1px solid #b8c9da25; border-radius:14px; padding:6px; background:#0c1f32; }
+body[data-theme="atelier"] .step-tabs .btn-3d { justify-content:flex-start; gap:11px; min-height:55px; border-radius:9px; background:transparent; border-color:transparent; box-shadow:none; color:#afc0d1; padding:9px 14px; }
+.atelier-step-number { width:28px; height:28px; border:1px solid #b8c9da32; display:grid; place-items:center; border-radius:8px; font:12px Georgia,serif; flex-shrink:0; }
+.atelier-step-copy { text-align:left; font-size:12px; }
+.atelier-step-copy small { display:block; font-size:10px; font-weight:400; opacity:.75; margin-top:1px; }
+body[data-theme="atelier"] .step-tabs .btn-primary-3d { color:#efd7aa; background:#e7ca9610; border-color:#e7ca9642; }
+.step-tabs .btn-primary-3d .atelier-step-number { background:#e7ca96; border-color:#e7ca96; color:#172a3c; }
+body[data-theme="atelier"] .grid-2 { grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr); gap:20px; }
+body[data-theme="atelier"] .atelier-build-grid { grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr); align-items:start; }
+body[data-theme="atelier"] .atelier-records-card { border-color:#d5b77970; }
+.atelier-build-card div[style*="grid-template-columns:1fr 1fr 1fr"] { align-items:end; }
+.atelier-build-facts { display:flex; justify-content:space-between; padding:14px 0; gap:12px; font-size:11px; color:#afc0d1; border-bottom:1px solid #b8c9da25; margin-bottom:14px; }
+.atelier-build-facts b { color:#edf2f7; font-weight:600; }
+.atelier-build-toggles { display:grid!important; gap:8px; }
+.atelier-build-toggles .toggle-pill-3d { display:flex; justify-content:flex-start; border:0; background:transparent; padding:7px 0!important; font-weight:500; }
+.atelier-config-details>summary { color:#afc0d1; font-size:11px; cursor:pointer; margin:4px 0 12px; }
+.atelier-config-details[open]>summary { color:#e7ca96; }
+#step4ActiveCfgChips { padding:0 0 10px; line-height:1.9!important; }
+@media (max-width:1150px) { body[data-theme="atelier"] .atelier-build-grid { grid-template-columns:minmax(0,1.4fr) minmax(310px,1fr); gap:16px; } }
+.atelier-panel-head { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:18px; }
+.atelier-panel-head h2 { margin:3px 0 0; font-size:17px; }
+.atelier-panel-head .atelier-eyebrow { font-size:9px; margin:0; color:#b8bdba; }
+.atelier-caption { color:#afc0d1; font-size:12px; margin:0 0 18px; }
+.atelier-paper { color:var(--text-main); color-scheme:dark; border:1px solid var(--border-3d); border-radius:12px; overflow:hidden; }
+.atelier-selection-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px; border-bottom:1px solid var(--border-3d); font-size:11px; color:var(--text-muted); }
+.atelier-selection-toolbar label { display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; color:var(--text-main); }
+.atelier-records { min-height:260px; max-height:386px; overflow:auto; padding:4px 16px; }
+.atelier-record { display:flex; gap:12px; padding:18px 0; align-items:flex-start; border-bottom:1px solid var(--border-3d); cursor:pointer; }
+.atelier-record:last-child { border-bottom:0; }
+.atelier-record input { margin-top:5px; }
+.atelier-record-copy { flex:1; min-width:0; }
+.atelier-record-top { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+.atelier-record-title { font-size:13px; font-weight:650; line-height:1.6; }
+.atelier-record-status { color:var(--success-wall); background:var(--success-bg); border:1px solid #7eb9a350; border-radius:5px; padding:2px 6px; font-size:9px; white-space:nowrap; }
+.atelier-record-excerpt { display:block; font-size:11px; line-height:1.7; color:var(--text-muted); margin:6px 0 0; }
+.atelier-record small { display:block; font-size:10px; color:var(--text-muted); margin-top:7px; }
+.atelier-record.is-pending { cursor:not-allowed; }
+.atelier-record.is-pending .atelier-record-status { color:var(--warning-wall); background:var(--warning-bg); border-color:#c5a36650; }
+.atelier-record.is-selected .atelier-record-title { color:var(--primary); }
+body[data-theme="atelier"] input[type="checkbox"] { accent-color:#b28e4e; width:15px; height:15px; flex-shrink:0; }
+.atelier-selection-footer { display:flex; justify-content:space-between; gap:12px; font-size:11px; color:#afc0d1; padding-top:16px; }
+.atelier-selection-footer strong { color:#e7ca96; font-weight:600; }
+.atelier-empty { display:grid; place-content:center; text-align:center; min-height:245px; padding:20px; color:var(--text-muted); font-size:12px; }
+.atelier-empty .atelier-icon { margin:0 auto 14px; width:30px; height:30px; color:#a58a5e; }
+.atelier-empty b { color:var(--text-main); font-weight:600; }
+.atelier-empty p { margin:8px 0 0; }
+.atelier-build-actions { display:grid!important; grid-template-columns:1fr; margin-top:16px; }
+body[data-theme="atelier"] #btnBuildRealCapcut { width:100%; min-height:48px; font-size:13px; }
+.atelier-paths,.atelier-resources { margin-top:16px; }
+.atelier-paths>summary,.atelier-resources>summary { cursor:pointer; color:#afc0d1; font-size:12px; padding:3px 0; }
+.atelier-paths[open]>summary,.atelier-resources[open]>summary { margin-bottom:12px; color:#e7ca96; }
+.atelier-paths .mono { word-break:break-word; }
+.atelier-resources { padding:18px 22px!important; }
+body[data-theme="atelier"] .badge-3d { font-size:10px; font-weight:500; border-width:1px; border-radius:5px; padding:4px 8px; box-shadow:none; }
+body[data-theme="atelier"] .field-label { text-transform:none; font-size:12px; font-weight:500; color:var(--text-muted); margin-bottom:7px; letter-spacing:0; }
+body[data-theme="atelier"] .input-3d,body[data-theme="atelier"] .select-3d { border-width:1px; min-height:40px; border-radius:8px; font-weight:400; font-size:12px; background:var(--surface-2); transition:border-color .18s; }
+body[data-theme="atelier"] .input-3d:focus,body[data-theme="atelier"] .select-3d:focus { border-color:#d6ba85; outline:none; box-shadow:0 0 0 3px #d6ba8518; }
+body[data-theme="atelier"] .chip-3d,body[data-theme="atelier"] .toggle-pill-3d { border-width:1px; box-shadow:none; border-radius:7px; font-size:11px; line-height:1.6; }
+body[data-theme="atelier"] .chip-3d.selected { background:#e7ca9618; border-color:#e7ca9680; color:#e7ca96; }
+body[data-theme="atelier"] .track-3d { border-width:1px; box-shadow:none; background:#081b2d; }
+body[data-theme="atelier"] .fill-3d { background:linear-gradient(90deg,#a68954,#e7ca96); }
+.atelier-table-scroll { width:100%; overflow-x:auto; }
+body[data-theme="atelier"] .table-3d { min-width:760px; }
+body[data-theme="atelier"] .table-3d td { border-width:1px; box-shadow:none; font-size:12px; }
+body[data-theme="atelier"] .table-3d th { font-size:10px; font-weight:500; text-transform:none; }
+.atelier-connection-details { margin-top:18px; border-top:1px solid #b8c9da20; padding-top:14px; }
+.atelier-connection-details>summary { cursor:pointer; color:#afc0d1; font-size:11px; }
+.atelier-connection-controls { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:end; margin-top:14px; }
+#liveHeaderSummary { font-size:11px; margin-top:12px; color:#afc0d1; overflow-wrap:anywhere; }
+.atelier-footer { display:flex; justify-content:space-between; gap:12px; padding:18px 4px 2px; color:#afc0d1; font-size:10px; }
+body[data-theme="atelier"] .theme-current-pill { font:10px "Segoe UI",sans-serif; color:#afc0d1; padding:0; }
+body[data-theme="atelier"] .modal-backdrop-3d { background:#020b16bf; backdrop-filter:blur(8px); padding:18px; }
+body[data-theme="atelier"] .settings-shell-3d { border:1px solid #a6b9cb44; border-radius:18px; box-shadow:0 26px 80px #0008; background:#102235; }
+body[data-theme="atelier"] .settings-header-3d { background:#14293e; border-bottom:1px solid #b8c9da25; }
+body[data-theme="atelier"] .settings-sidebar-3d { background:#0c1e30; border-right:1px solid #b8c9da25; }
+body[data-theme="atelier"] .settings-body-3d { background:#102235; background-image:none; }
+body[data-theme="atelier"] .settings-nav-btn { font-family:inherit; font-size:12px; border-width:1px; box-shadow:none; border-radius:8px; }
+body[data-theme="atelier"] .settings-nav-btn.active { background:#e7ca9618; color:#e7ca96; border-color:#e7ca9655; }
+body[data-theme="atelier"] .audit-batch-tab { border-width:1px; box-shadow:none; }
+body[data-theme="atelier"] .audit-batch-header { background:#14293e; }
+body[data-theme="atelier"] .toast-3d { font-family:inherit; border-width:1px; background:#1c354c; color:#edf2f7; box-shadow:0 8px 35px #0007; max-width:min(430px,calc(100vw - 32px)); }
+@media (max-width:1100px) { .atelier-header-actions .atelier-settings-label { display:none; } .atelier-topbar { gap:12px; } }
+@media (max-width:960px) {
+  body[data-theme="atelier"] .grid-2:not(.atelier-build-grid) { grid-template-columns:1fr; }
+  .atelier-records { min-height:190px; max-height:386px; }
+  .atelier-step-copy small { display:none; }
+  body[data-theme="atelier"] .step-tabs .btn-3d { padding:8px 10px; gap:8px; }
+}
+@media (max-width:820px) { body[data-theme="atelier"] .atelier-build-grid { grid-template-columns:1fr; } }
+@media (max-width:700px) { .atelier-topbar { flex-wrap:wrap; } .atelier-app-nav { order:3; margin:0 auto; } }
+@media (max-width:600px) {
+  body[data-theme="atelier"] { padding:14px; }
+  body[data-theme="atelier"] .card-3d { padding:17px; }
+  .atelier-topbar { padding:12px 14px!important; gap:10px; }
+  .atelier-brand { gap:8px; } .atelier-brand span { font-size:24px; } .atelier-brand img { width:32px; height:40px; }
+  .atelier-avatar { display:none; }
+  .atelier-app-nav { width:100%; justify-content:center; }
+  .atelier-app-nav a { flex:1; text-align:center; }
+  .atelier-welcome { align-items:flex-start; padding:24px 3px 20px; gap:14px; }
+  body[data-theme="atelier"] .atelier-welcome h1 { font-size:30px; }
+  .atelier-welcome-copy>p:last-child { display:none; }
+  .atelier-eyebrow { font-size:8px; letter-spacing:1.1px; max-width:160px; }
+  .atelier-day { width:145px; padding:8px 10px; }
+  .atelier-day input { font-size:11px!important; width:100%; }
+  .atelier-day label { font-size:8px; } .atelier-connection { font-size:9px; }
+  body[data-theme="atelier"] .step-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+  body[data-theme="atelier"] .step-tabs .btn-3d { min-height:49px; font-size:11px; }
+  .atelier-step-copy { font-size:11px; }
+  .atelier-panel-head { gap:8px; flex-wrap:wrap; }
+  .atelier-panel-head h2 { font-size:16px; }
+  .atelier-selection-toolbar { padding:13px; font-size:10px; }
+  .atelier-records { padding:0 13px; }
+  .atelier-connection-controls { grid-template-columns:1fr; }
+  #editorTab3 div[style*="grid-template-columns"],.settings-body-3d div[style*="grid-template-columns"] { grid-template-columns:minmax(0,1fr)!important; }
+  #editorTab3 input { min-width:0!important; }
+  #editorTab3 .input-3d,#editorTab3 .select-3d { max-width:100%; }
+  .atelier-footer { font-size:9px; flex-wrap:wrap; }
+  body[data-theme="atelier"] .modal-backdrop-3d { padding:6px; }
+  body[data-theme="atelier"] .settings-shell-3d { height:96dvh; width:100%; border-radius:12px; }
+  body[data-theme="atelier"] .settings-header-3d { padding:14px; }
+  .settings-header-3d h2 { font-size:16px!important; }
+  .settings-header-3d .cube-logo { display:none; }
+  .settings-header-3d .btn-3d { padding:7px 9px; font-size:10px; }
+  body[data-theme="atelier"] .settings-workspace-3d { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr); }
+  body[data-theme="atelier"] .settings-sidebar-3d { flex-direction:row; flex-wrap:nowrap; overflow-x:auto; padding:8px; border-right:0; border-bottom:1px solid #b8c9da25; }
+  body[data-theme="atelier"] .settings-nav-btn { white-space:nowrap; flex-shrink:0; width:auto; }
+  body[data-theme="atelier"] .settings-body-3d { padding:12px; }
+  .settings-sidebar-3d>div { display:none; }
+  body[data-theme="atelier"] .param-row-3d { grid-template-columns:1fr; }
+}
+@media (prefers-reduced-motion:reduce) { body[data-theme="atelier"] *,body[data-theme="atelier"] *::before,body[data-theme="atelier"] *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
+</style>
+
+
+<style id="atelier-motion-style">
+body[data-theme="atelier"] { background:#08172a; }
+#atelierLetterGlitch { position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none; background:radial-gradient(ellipse at 85% 12%,#19384e75,transparent 65%); }
+#atelierLetterGlitch canvas { display:block; width:100%; height:100%; opacity:.9; }
+#atelierLetterGlitch::after { content:""; position:absolute; inset:0; background:radial-gradient(ellipse at 48% 42%,#08172a65,transparent 75%),linear-gradient(180deg,#08172a15,#08172a50); }
+.atelier-shell { position:relative; z-index:1; }
+body[data-theme="atelier"] .step-tabs .atelier-specular { position:relative; isolation:isolate; overflow:visible; border-color:transparent; }
+.atelier-specular>span { position:relative; z-index:2; }
+.atelier-specular .specular-button__light { position:absolute; inset:-24px; z-index:1; display:block; width:calc(100% + 48px); height:calc(100% + 48px); pointer-events:none; }
+body[data-theme="atelier"] .step-tabs .atelier-specular:active { transform:scale(.97); }
+body[data-theme="atelier"] .step-tabs .atelier-specular[data-specular-renderer="static"] { border-color:#aebdca55; box-shadow:inset 0 1px #ffffff0d; }
+@media (max-width:600px) { .step-tabs { overflow:clip; overflow-clip-margin:6px; } }
+.atelier-environment-head { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+.atelier-environment-head h2 { margin:0; flex:1; min-width:0; }
+.atelier-environment-toggle { display:flex; align-items:center; gap:12px; width:100%; border:0; padding:0; background:none; color:inherit; text-align:left; cursor:pointer; font:inherit; min-height:40px; }
+.atelier-environment-title { flex:1; }
+.atelier-environment-title small { display:block; font-size:10px; font-weight:400; color:#afc0d1; margin-top:3px; }
+.atelier-menu-icon { display:flex; flex-direction:column; justify-content:center; gap:5px; width:34px; height:34px; flex-shrink:0; border:1px solid #e7ca9640; border-radius:9px; align-items:center; background:#e7ca9608; }
+.atelier-menu-icon i { width:14px; height:1px; background:#e7ca96; transform-origin:center; transition:transform .32s cubic-bezier(.22,1,.36,1); }
+.atelier-environment-toggle[aria-expanded="true"] .atelier-menu-icon i:first-child { transform:translateY(3px) rotate(45deg); }
+.atelier-environment-toggle[aria-expanded="true"] .atelier-menu-icon i:last-child { transform:translateY(-3px) rotate(-45deg); }
+.atelier-environment-reveal { overflow:hidden; }
+.atelier-environment-reveal[hidden] { display:none; }
+.atelier-environment-content { padding-top:18px; }
+.atelier-environment-content>p { font-size:12px; color:#afc0d1; margin:0 0 14px; }
+body[data-theme="atelier"] .atelier-environment-fields { display:grid; grid-template-columns:1fr; gap:10px; border:0; padding:0; background:transparent; margin-bottom:16px; }
+.atelier-environment-fields .field-group { margin:0; padding:13px; border:1px solid #b8c9da25; border-radius:11px; background:linear-gradient(145deg,#1c354b,#102235); box-shadow:inset 0 1px #ffffff08; }
+.atelier-environment-fields .field-label { font-size:11px!important; }
+.atelier-environment-fields .input-3d { font-size:11px!important; }
+.atelier-environment-card { align-self:start; }
+.atelier-script-panel { min-width:0; }
+body[data-theme="atelier"] .atelier-shell {
+  --atelier-glass-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='grain' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='12' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.08'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)'/%3E%3C/svg%3E");
+  --atelier-glass-tint:radial-gradient(ellipse at 0% 0%,#b2d8fa06,transparent 60%),linear-gradient(135deg,#dceaff07,#91b0d002 55%,#eed6a804);
+  --atelier-glass-inner-tint:radial-gradient(ellipse at 0% 0%,#b2d8fa03,transparent 60%),linear-gradient(135deg,#dceaff04,#081b2d08 55%,#eed6a802);
+}
+body[data-theme="atelier"] .atelier-shell :is(.card-3d,.atelier-day,.step-tabs) {
+  position:relative;
+  isolation:isolate;
+  background:var(--atelier-glass-grain),var(--atelier-glass-tint);
+  background-size:180px 180px,auto,auto;
+  background-blend-mode:soft-light,normal,normal;
+  border-color:#d6e8f15c;
+  box-shadow:0 18px 40px -24px #02081299,inset 0 1px #f1f8ff66,inset 1px 0 #cceaff2e,inset 0 -1px #f1d7a838;
+  -webkit-backdrop-filter:blur(2px) saturate(125%);
+  backdrop-filter:blur(2px) saturate(125%);
+}
+body[data-theme="atelier"] .atelier-shell :is(.subcard-3d,.atelier-paper,.atelier-pixel-card,.audit-batch-tab,.vtab-attr-card,.vtab-files-scroll),
+body[data-theme="atelier"] .atelier-environment-fields .field-group {
+  background:var(--atelier-glass-grain),var(--atelier-glass-inner-tint);
+  background-size:180px 180px,auto,auto;
+  background-blend-mode:soft-light,normal,normal;
+  border-color:#cce0ee33;
+  box-shadow:inset 0 1px #edf6ff14;
+}
+body[data-theme="atelier"] .atelier-shell .table-3d td { background:#081b2d0c; }
+body[data-theme="atelier"] .atelier-shell :is(.audit-batch-header,.audit-batch-body) { background:transparent; }
+body[data-theme="atelier"] .atelier-shell .audit-batch-header:hover { background:#e7ca9610; }
+body[data-theme="atelier"] .atelier-shell .audit-batch-tab.is-open { border-color:#e7ca9690; }
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  body[data-theme="atelier"] .atelier-shell :is(.card-3d,.atelier-day,.step-tabs) {
+    background:var(--atelier-glass-grain),var(--atelier-glass-tint),#102338eb;
+    background-size:180px 180px,auto,auto,auto;
+  }
+}
+.atelier-welcome { position:relative; z-index:4; flex-wrap:wrap; }
+.atelier-welcome-copy { flex:1; min-width:240px; }
+.atelier-welcome-tools { display:grid; grid-template-columns:270px 210px; gap:12px; align-items:stretch; flex-shrink:0; margin-left:auto; }
+.atelier-welcome-tools .atelier-day { width:auto; min-width:0; }
+body[data-theme="atelier"] .atelier-environment-compact { padding:12px 14px; border-radius:14px; min-height:92px; align-self:stretch; z-index:20; }
+.atelier-environment-compact .atelier-environment-head { display:block; }
+body[data-theme="atelier"] .atelier-environment-compact h2 { font-size:13px; }
+.atelier-environment-compact .atelier-environment-toggle { gap:10px; }
+.atelier-environment-compact .atelier-menu-icon { width:28px; height:28px; border-radius:8px; }
+.atelier-environment-compact .atelier-environment-title small { font-size:10px; }
+.atelier-environment-compact .atelier-environment-toggle::after { content:""; width:6px; height:6px; border-right:1px solid #d7c49f; border-bottom:1px solid #d7c49f; transform:rotate(45deg); flex-shrink:0; margin:0 2px 4px auto; transition:transform .25s; }
+.atelier-environment-compact .atelier-environment-toggle[aria-expanded="true"]::after { transform:rotate(225deg); margin-bottom:0; }
+body[data-theme="atelier"] .atelier-environment-compact #localCapcutBadge { max-width:100%; font-size:9px; line-height:1.4; white-space:normal; margin-top:6px; padding:3px 7px; }
+body[data-theme="atelier"] .atelier-environment-compact .atelier-environment-reveal { position:absolute; top:calc(100% + 10px); right:0; width:min(440px,calc(100vw - 44px)); border:1px solid #b8cfe15c; border-radius:14px; background:var(--atelier-glass-grain),linear-gradient(135deg,#233b52f5,#102237f5); background-size:180px 180px,auto; background-blend-mode:soft-light,normal; box-shadow:0 18px 48px #02081299,inset 0 1px #ffffff1f; z-index:20; }
+body[data-theme="atelier"] .atelier-environment-compact .atelier-environment-reveal[data-placement="top"] { top:auto; bottom:calc(100% + 10px); }
+.atelier-environment-compact .atelier-environment-content { padding:16px; max-height:min(560px,var(--atelier-environment-available-height,calc(100dvh - 270px))); overflow-y:auto; overscroll-behavior:contain; }
+.atelier-environment-compact .atelier-environment-actions .btn-3d { flex:1 1 180px; }
+@media (max-width:1100px) { .atelier-welcome-tools { grid-template-columns:220px 170px; } }
+@media (max-width:700px) {
+  .atelier-welcome { gap:16px; }
+  .atelier-welcome-copy { flex-basis:100%; min-width:0; }
+  .atelier-welcome-tools { width:100%; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:10px; }
+  body[data-theme="atelier"] .atelier-environment-compact { padding:10px; }
+  body[data-theme="atelier"] .atelier-environment-compact h2 { font-size:12px; }
+  .atelier-environment-compact .atelier-environment-toggle { gap:8px; }
+  .atelier-environment-compact .atelier-menu-icon { width:26px; height:26px; }
+  body[data-theme="atelier"] .atelier-environment-compact .atelier-environment-reveal { right:auto; left:0; }
+  .atelier-environment-compact .atelier-environment-content { max-height:min(460px,var(--atelier-environment-available-height,max(160px,calc(100dvh - 360px)))); }
+}
+.atelier-script-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
+.atelier-script-heading h2 { margin:0; font-size:17px; }
+.atelier-script-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; max-height:550px; overflow-y:auto; padding:3px 6px 6px 3px; scrollbar-gutter:stable; }
+body[data-theme="atelier"] .atelier-pixel-card { position:relative; isolation:isolate; overflow:hidden; padding:17px; border:1px solid #b8c9da30; border-radius:13px; background:linear-gradient(145deg,#142d43,#0b1f31); min-width:0; min-height:174px; transition:border-color .3s,box-shadow .3s; }
+body[data-theme="atelier"] .atelier-pixel-card:hover,body[data-theme="atelier"] .atelier-pixel-card:focus-visible { border-color:#e7ca9690; box-shadow:inset 0 1px #e7ca9610,0 0 20px -13px #e7ca9665; }
+.atelier-pixel-card canvas { position:absolute; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; }
+.atelier-pixel-card::after { content:""; position:absolute; inset:0; z-index:0; pointer-events:none; background:#10223518; }
+.atelier-pixel-card> :not(canvas) { position:relative; z-index:1; text-shadow:0 1px 2px #071725,0 0 5px #071725; }
+.atelier-pixel-card-head { display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-bottom:12px; }
+.atelier-pixel-index { color:#f0d5a5; font:600 11px/1.5 "Segoe UI",Arial,sans-serif; letter-spacing:.8px; }
+.atelier-pixel-card :is(h3,p) { background:#0d2234e6; border-radius:3px; box-shadow:0 0 7px 4px #0d2234bf; }
+body[data-theme="atelier"] .atelier-pixel-card h3 { color:#f8fafc; font-size:15px; line-height:1.45; font-weight:700; margin:0 0 10px; overflow-wrap:anywhere; }
+.atelier-pixel-card p { color:#e1e9f0; font-size:14px; line-height:1.65; margin:0; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.atelier-pixel-card-footer { display:flex; align-items:center; gap:6px; margin-top:15px; padding-top:10px; border-top:1px solid #b8c9da38; color:#cbdbe8; font-size:12px; line-height:1.55; font-weight:500; }
+.atelier-pixel-card .badge-3d { font-size:10.5px!important; }
+@media (max-width:1100px) { .atelier-script-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:700px) { .atelier-script-grid { grid-template-columns:1fr; max-height:none; padding-right:3px; } }
+@media (prefers-reduced-motion:reduce) { .atelier-pixel-card canvas { display:none; } }
+
+</style>
+<style id="atelier-checklist-style">
+.atelier-checklist-heading { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px; margin-bottom:18px; }
+.atelier-checklist-heading h2 { margin:0 0 6px; font-size:18px; }
+.atelier-checklist-heading p { margin:0; font-size:12px; color:var(--text-muted); }
+.atelier-checklist-heading>div { flex:1 1 260px; min-width:0; }
+.atelier-checklist-toolbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px; }
+.atelier-checklist-filters { display:flex; flex-wrap:wrap; gap:8px; }
+body[data-theme="atelier"] .atelier-checklist-filters [aria-pressed="true"] { background:#e7ca9618; border-color:#e7ca9670; color:#efd7aa; }
+#checklistVisibleCount { color:var(--text-muted); font-size:12px; white-space:nowrap; }
+body[data-theme="atelier"] .atelier-checklist-summary { margin-bottom:18px; border-radius:12px; }
+.atelier-checklist-summary>summary { cursor:pointer; color:#d8e4ee; font-size:12px; line-height:1.7; }
+.atelier-checklist-summary ul { margin:14px 0 0; padding-left:20px; display:grid; gap:8px; font-size:12px; color:var(--text-muted); }
+.atelier-checklist-summary p { border-top:1px solid var(--border-3d); padding-top:12px; margin:14px 0 0; font-size:11px; color:var(--text-muted); overflow-wrap:anywhere; }
+.atelier-shoot-list { display:grid; gap:20px; min-width:0; }
+body[data-theme="atelier"] #editorTab2 .atelier-shoot-card { padding:20px; border-radius:14px; min-width:0; }
+.atelier-shoot-card[hidden],.atelier-checklist-summary[hidden],#checklistFilterEmpty[hidden] { display:none; }
+.atelier-shoot-header { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px; }
+.atelier-shoot-identity { flex:1 1 320px; min-width:0; }
+.atelier-shoot-index { color:#e7ca96; font-size:10px; font-weight:600; letter-spacing:1px; text-transform:uppercase; }
+body[data-theme="atelier"] .atelier-shoot-identity h3 { margin:6px 0 12px; font-size:18px; line-height:1.45; color:#f0f5fa; overflow-wrap:anywhere; }
+.atelier-shoot-toggle { display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; min-height:28px; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.atelier-shoot-toggle-title { min-width:0; overflow-wrap:anywhere; }
+.atelier-shoot-toggle-state { display:inline-flex; align-items:center; gap:6px; flex-shrink:0; color:#afc0d1; font-size:11px; font-weight:400; line-height:1.5; }
+.atelier-shoot-toggle svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; transition:transform .25s; }
+.atelier-shoot-toggle[aria-expanded="true"] svg { transform:rotate(180deg); }
+.atelier-shoot-body { min-width:0; }
+.atelier-shoot-body[hidden] { display:none; }
+.atelier-shoot-body-inner { display:flow-root; min-width:0; }
+.atelier-shoot-facts { display:flex; flex-wrap:wrap; gap:6px 10px; color:#c8d6e2; font-size:12px; line-height:1.65; }
+.atelier-shoot-facts span { padding:3px 8px; border:1px solid #b8c9da24; border-radius:6px; overflow-wrap:anywhere; }
+.atelier-shoot-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:12px; }
+.atelier-shoot-stock { display:flex; flex-direction:column; align-items:flex-end; gap:5px; }
+.atelier-shoot-stock small { color:var(--text-muted); font-size:11px; }
+.atelier-shoot-source { margin-top:14px; color:var(--text-muted); font-size:11px; }
+.atelier-shoot-source>summary { cursor:pointer; width:fit-content; padding:4px 0; }
+.atelier-shoot-source dl { display:grid; grid-template-columns:90px minmax(0,1fr); gap:6px 12px; margin:10px 0 0; line-height:1.65; }
+.atelier-shoot-source dt { color:#9db1c2; }
+.atelier-shoot-source dd { margin:0; min-width:0; overflow-wrap:anywhere; color:#c8d6e2; }
+.atelier-shoot-scenes { min-width:0; border-top:1px solid #b8c9da28; margin-top:16px; padding-top:16px; }
+.atelier-scene-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:12px; }
+.atelier-scene-toolbar h4 { font-size:13px; margin:0; color:#dbe6ef; font-weight:600; }
+.atelier-scene-modes { display:flex; flex-wrap:wrap; gap:6px; }
+body[data-theme="atelier"] .atelier-scene-modes .btn-3d { min-height:36px; padding:7px 10px; font-size:11px; }
+body[data-theme="atelier"] .atelier-scene-modes [aria-pressed="true"] { color:#efd7aa; background:#e7ca9618; border-color:#e7ca9660; }
+.atelier-scene-grid { display:grid; grid-template-columns:minmax(0,1fr); align-items:stretch; gap:12px; min-width:0; max-height:520px; overflow:auto; scrollbar-gutter:stable; padding:5px 7px 5px 5px; }
+body[data-theme="atelier"] #editorTab2 .atelier-scene-tile { display:flex; flex-direction:column; align-items:stretch; gap:10px; width:100%; min-width:0; margin:0; padding:14px; border-radius:11px; color:var(--text-main); font:inherit; text-align:left; cursor:pointer; transition:border-color .18s,transform .18s; }
+body[data-theme="atelier"] #editorTab2 .atelier-scene-tile:hover { border-color:#e7ca9670; transform:translateY(-1px); }
+.atelier-scene-tile:focus-visible { outline-offset:1px!important; }
+.atelier-scene-tile-head { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:6px; color:#e7ca96; font-size:11px; font-weight:600; }
+.atelier-scene-tile-head .atelier-scene-time { color:#b6c9d9; font-weight:400; }
+.atelier-scene-title { color:#edf3f8; font-size:13px; line-height:1.6; font-weight:650; overflow-wrap:anywhere; }
+.atelier-scene-clause { color:#ccd9e4; font-size:12px; line-height:1.65; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.atelier-scene-description { color:#afc0d1; font-size:12px; line-height:1.65; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.atelier-scene-tile-footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-top:auto; border-top:1px solid #b8c9da22; padding-top:10px; font-size:10px; color:#b4c8d8; }
+.atelier-scene-tile-footer span:last-child { color:#e7ca96; }
+.atelier-scene-hint { margin:10px 0 0; font-size:11px; color:#9db1c2; }
+.atelier-beat-strip { position:relative; display:flex; gap:6px; min-width:0; width:100%; overflow-x:auto; margin-bottom:12px; padding:4px 3px 8px; }
+body[data-theme="atelier"] .atelier-beat-strip .btn-3d { flex:0 0 auto; min-height:36px; padding:7px 10px; font-size:11px; white-space:nowrap; }
+.atelier-scene-detail { min-width:0; }
+.atelier-scene-detail:focus { outline-offset:3px; }
+.atelier-scene-detail-heading { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px; }
+.atelier-scene-detail-heading h4 { margin:0; font-size:13px; color:#e7ca96; }
+.atelier-scene-navigation { display:flex; gap:8px; }
+.atelier-scene-navigation .btn-3d { min-width:40px; }
+.atelier-scene-detail-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0; }
+body[data-theme="atelier"] #editorTab2 .atelier-scene-pane { padding:16px; border-radius:11px; min-width:0; }
+.atelier-scene-pane h5 { font-size:11px; margin:0 0 10px; color:#afc0d1; font-weight:500; }
+.atelier-scene-pane blockquote { margin:0; color:#e7eef5; font-size:14px; line-height:1.8; overflow-wrap:anywhere; }
+.atelier-scene-pane p { margin:10px 0 0; font-size:13px; line-height:1.75; color:#c5d4e1; overflow-wrap:anywhere; }
+body[data-theme="atelier"] #editorTab2 .atelier-sentence-card { padding:14px; border-radius:11px; min-width:0; }
+.atelier-sentence-card blockquote { margin:12px 0 0; font-size:13px; line-height:1.75; color:#d2dfe9; overflow-wrap:anywhere; }
+.atelier-checklist-empty { padding:28px 16px; text-align:center; font-size:13px; line-height:1.8; color:var(--text-muted); }
+.atelier-checklist-empty p { margin:6px 0 0; }
+@media (min-width:720px) { .atelier-scene-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (min-width:820px) { .atelier-scene-detail-grid { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); } }
+@media (min-width:1180px) { .atelier-scene-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:600px) {
+  body[data-theme="atelier"] #editorTab2 .atelier-shoot-card { padding:14px; }
+  .atelier-shoot-identity { flex-basis:100%; }
+  .atelier-shoot-actions { width:100%; justify-content:space-between; }
+  .atelier-shoot-stock { align-items:flex-start; }
+  .atelier-scene-modes { width:100%; }
+  body[data-theme="atelier"] .atelier-scene-modes .btn-3d { flex:1; font-size:10px; padding:7px 6px; }
+  .atelier-scene-grid { max-height:560px; padding:4px 5px 4px 3px; }
+  .atelier-shoot-source dl { grid-template-columns:minmax(0,1fr); gap:3px; }
+  .atelier-shoot-source dd { margin-bottom:7px; }
+  .atelier-checklist-heading>button { width:100%; }
+}
+</style>
+<style id="atelier-broll-build-style">
+.atelier-flow-heading,.atelier-flow-subheading { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.atelier-flow-heading h2 { margin:0; font-size:21px; }
+.atelier-flow-heading .atelier-caption { margin:8px 0 0; }
+.atelier-flow-subheading { margin-bottom:16px; }
+.atelier-flow-subheading :is(h3,h4) { margin:0; font-size:14px; }
+.atelier-flow-subheading .atelier-caption { margin:6px 0 0; }
+.atelier-flow-step { display:block; margin-bottom:6px; color:var(--primary); font-size:10px; letter-spacing:1px; }
+.atelier-text-action { border:0; padding:4px 0; background:transparent; color:var(--primary); font:inherit; font-size:12px; cursor:pointer; text-align:left; }
+.atelier-text-action:hover { text-decoration:underline; text-underline-offset:4px; }
+.atelier-broll-workspace { min-width:0; }
+.atelier-broll-nav { display:flex; gap:6px; flex-wrap:wrap; margin:24px 0; padding-bottom:12px; border-bottom:1px solid var(--border-3d); }
+.atelier-broll-nav button { min-height:40px; padding:9px 20px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--text-muted); font:inherit; font-size:13px; cursor:pointer; }
+.atelier-broll-nav button[aria-selected="true"] { color:var(--primary); border-color:#e7ca9659; background:#e7ca9612; }
+.atelier-broll-pane,.atelier-broll-pane :is(section,div) { min-width:0; }
+.atelier-broll-pane[hidden],.atelier-library-more[hidden] { display:none; }
+.atelier-library-summary { display:flex; flex-wrap:wrap; gap:8px 24px; margin-bottom:20px; font-size:12px; color:var(--text-muted); }
+.atelier-library-summary strong { color:var(--text-main); font-size:15px; margin-right:4px; }
+.atelier-library-filters { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; align-items:end; }
+.atelier-library-filters :is(input,select),.atelier-upload-attributes :is(input,select),.atelier-taxonomy-add input { width:100%; min-width:0; }
+.atelier-library-results { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin:16px 0; color:var(--text-muted); font-size:12px; }
+.atelier-library-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+.atelier-library-card.subcard-3d { padding:18px; margin:0; min-width:0; border-radius:12px; display:flex; flex-direction:column; align-items:stretch; }
+.atelier-library-card h3 { margin:14px 0 8px; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
+.atelier-library-card-top { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.atelier-library-file-icon { display:grid; place-items:center; width:36px; height:36px; border:1px solid #e7ca9647; border-radius:8px; color:var(--primary); background:#e7ca960a; }
+.atelier-library-file-icon svg { width:19px; height:19px; stroke:currentColor; fill:none; stroke-width:1.4; stroke-linejoin:round; }
+.atelier-library-tags { display:flex; flex-wrap:wrap; gap:6px; color:var(--text-muted); font-size:11px; }
+.atelier-library-tags span { padding:3px 7px; border:1px solid var(--border-3d); border-radius:5px; max-width:100%; overflow-wrap:anywhere; }
+.atelier-library-filename { margin:12px 0 6px; color:var(--text-main); font-size:12px; line-height:1.7; overflow-wrap:anywhere; }
+.atelier-library-note { color:var(--text-muted); font-size:12px; line-height:1.7; margin:0 0 12px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.atelier-library-card .atelier-flow-details { margin-top:auto; padding-top:12px; border-top:1px solid var(--border-3d); }
+.atelier-library-more { display:block; margin:20px auto 0; }
+.atelier-flow-empty { grid-column:1/-1; padding:32px 16px; text-align:center; color:var(--text-muted); font-size:13px; line-height:1.8; }
+.atelier-flow-empty strong { display:block; color:var(--text-main); font-size:14px; }
+.atelier-flow-empty p { margin:8px 0 16px; }
+.atelier-flow-details { margin-top:16px; font-size:12px; min-width:0; }
+.atelier-flow-details>summary { color:var(--text-muted); cursor:pointer; line-height:1.7; }
+.atelier-flow-details[open]>summary { color:var(--primary); margin-bottom:12px; }
+.atelier-file-path { font-size:11px; color:var(--text-muted); line-height:1.8; overflow-wrap:anywhere; white-space:pre-wrap; margin:8px 0; }
+.atelier-file-properties { display:grid; grid-template-columns:90px minmax(0,1fr); gap:8px 12px; font-size:12px; line-height:1.7; margin:12px 0 0; }
+.atelier-file-properties dt { color:var(--text-muted); }
+.atelier-file-properties dd { margin:0; color:var(--text-main); overflow-wrap:anywhere; }
+.atelier-upload-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; align-items:start; }
+.atelier-upload-layout>.subcard-3d { margin:0; padding:20px; }
+.atelier-upload-field-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:0 12px; }
+.atelier-field-hint { margin:8px 0 0; font-size:11px; line-height:1.7; color:var(--text-muted); }
+#skuCountHint { float:right; font-size:10px; }
+.atelier-pick-videos { width:100%; margin-bottom:16px; }
+.atelier-upload-queue .vtab-attr-card { padding:12px; }
+.atelier-upload-queue .vtab-file-row { overflow-wrap:anywhere; }
+.atelier-upload-queue .vtab-note-textarea { width:100%; }
+.atelier-upload-actions { display:grid; gap:10px; }
+.atelier-upload-actions .btn-3d { width:100%; white-space:normal; overflow-wrap:anywhere; }
+.atelier-upload-progress .atelier-library-results { align-items:flex-start; }
+.atelier-upload-progress #uploadProgressText { flex:1; min-width:0; line-height:1.7; }
+.atelier-taxonomy-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+.atelier-taxonomy-grid>.subcard-3d { padding:18px; margin:0; }
+.atelier-taxonomy-grid h4 { margin:0 0 12px; font-size:14px; overflow-wrap:anywhere; }
+.atelier-taxonomy-grid .btn-3d { white-space:normal; overflow-wrap:anywhere; }
+.atelier-taxonomy-grid .atelier-flow-subheading { margin-bottom:4px; }
+.atelier-taxonomy-add { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:end; }
+.atelier-taxonomy-add>.btn-3d { min-height:40px; }
+.atelier-taxonomy-chips { margin-top:14px; }
+.atelier-taxonomy-chip { display:inline-flex; align-items:stretch; border:1px solid var(--border-3d); border-radius:7px; max-width:100%; background:#e7ca9608; }
+.atelier-taxonomy-chip button { padding:7px 9px; border:0; background:transparent; color:var(--text-main); font:inherit; font-size:12px; cursor:pointer; overflow-wrap:anywhere; min-width:0; text-align:left; }
+.atelier-taxonomy-chip button:last-child { border-left:1px solid var(--border-3d); color:var(--danger-wall); flex-shrink:0; }
+.atelier-taxonomy-maintenance { border-top:1px solid var(--border-3d); padding-top:16px; margin-top:24px; }
+#customTaxonomyGroupsBox:not(:empty) { margin-top:16px; }
+.atelier-record-excerpt { font-size:12px; }
+.atelier-record-title { font-size:14px; }
+.atelier-record small { font-size:11px; }
+body[data-theme="atelier"] .atelier-build-grid { align-items:stretch; }
+.atelier-build-grid .atelier-records-card { display:flex; flex-direction:column; }
+.atelier-records-card .atelier-paper { display:flex; flex-direction:column; flex:1; min-height:0; }
+.atelier-records-card .atelier-selection-toolbar { flex-shrink:0; }
+.atelier-records-card .atelier-records { height:386px; min-height:0; max-height:386px; flex:0 0 386px; }
+.atelier-record-source { display:block; color:var(--warning-wall); font-size:11px; line-height:1.7; margin-top:8px; }
+.atelier-record-source[data-state="available"] { color:var(--success-wall); }
+.atelier-build-readiness.subcard-3d { padding:14px; margin-top:16px; font-size:12px; line-height:1.7; }
+.atelier-build-readiness h3 { margin:0 0 10px; font-size:13px; }
+.atelier-readiness-counts { display:flex; flex-wrap:wrap; gap:6px 14px; margin-bottom:8px; }
+.atelier-readiness-counts strong { color:var(--primary); }
+.atelier-build-readiness p { color:var(--text-muted); margin:8px 0; }
+.atelier-build-readiness[data-warning="true"] { border-color:#d8b67a66; }
+.atelier-readiness-links { display:flex; gap:16px; flex-wrap:wrap; }
+.atelier-history-maintenance { align-self:center; color:var(--text-muted); font-size:12px; }
+.atelier-history-maintenance>summary { cursor:pointer; }
+.atelier-history-maintenance>.subcard-3d { padding:14px; margin:12px 0 0; max-width:300px; }
+body[data-theme="atelier"] .atelier-shell .audit-batch-header { width:100%; border:0; border-radius:0; box-shadow:none; font:inherit; color:var(--text-main); text-align:left; }
+.atelier-audit-heading { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.atelier-audit-heading strong { font-size:14px; font-weight:600; }
+.atelier-audit-heading small { color:var(--text-muted); font-size:11px; line-height:1.6; }
+.atelier-audit-badges { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; border-top:1px solid var(--border-3d); }
+.atelier-handoff-card.subcard-3d { padding:18px; margin:0 0 14px; border-radius:12px; min-width:0; }
+.atelier-handoff-card h3 { margin:0; font-size:15px; overflow-wrap:anywhere; }
+.atelier-handoff-card .atelier-caption { margin:7px 0 0; font-size:12px; line-height:1.7; }
+.atelier-handoff-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:16px 0; }
+.atelier-handoff-metrics div { border-left:1px solid var(--border-3d); padding-left:12px; }
+.atelier-handoff-metrics dt { color:var(--text-muted); font-size:11px; margin-bottom:4px; }
+.atelier-handoff-metrics dd { margin:0; font-size:14px; overflow-wrap:anywhere; }
+.atelier-handoff-warning { border:1px solid #d9b87745; border-radius:9px; background:#d9b8770a; padding:12px; margin:12px 0; color:var(--warning-wall); font-size:12px; line-height:1.8; overflow-wrap:anywhere; }
+.atelier-handoff-warning .btn-3d { margin-top:10px; font-size:12px; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.atelier-handoff-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:16px; }
+.atelier-handoff-actions .btn-3d { max-width:100%; white-space:normal; font-size:12px; }
+.atelier-handoff-note { color:var(--text-muted); font-size:11px; line-height:1.7; margin:10px 0 0; }
+.atelier-timeline-grid { list-style:none; display:grid; grid-template-columns:minmax(0,1fr); gap:12px; max-height:560px; overflow-y:auto; scrollbar-gutter:stable; padding:4px 5px; margin:14px 0; }
+.atelier-timeline-grid>.subcard-3d { padding:14px; margin:0; min-width:0; }
+.atelier-timeline-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; color:var(--primary); font-size:12px; }
+.atelier-timeline-heading span { color:var(--text-muted); font-size:11px; }
+.atelier-timeline-grid .atelier-file-properties { grid-template-columns:80px minmax(0,1fr); font-size:11px; }
+.atelier-timeline-clause { margin:12px 0 0; padding-top:12px; border-top:1px solid var(--border-3d); font-size:12px; line-height:1.8; color:var(--text-main); overflow-wrap:anywhere; }
+.atelier-audit-logs.subcard-3d { padding:14px; margin:14px 0 0; }
+.atelier-audit-logs pre { max-height:240px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text-muted); font-size:11px; line-height:1.8; margin:12px 0 0; }
+.atelier-audit-source { color:var(--text-muted); font-size:11px; overflow-wrap:anywhere; margin:12px 0; }
+@media (min-width:600px) {
+  .atelier-library-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .atelier-upload-field-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .atelier-handoff-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media (min-width:700px) {
+  .atelier-library-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .atelier-taxonomy-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .atelier-taxonomy-products { grid-column:1/-1; }
+}
+@media (min-width:1000px) {
+  .atelier-upload-layout { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); }
+  .atelier-timeline-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .atelier-build-grid .atelier-records-card { contain:size; min-height:600px; }
+  .atelier-records-card .atelier-records { height:0; max-height:none; flex:1; }
+}
+@media (min-width:1180px) {
+  .atelier-library-grid,.atelier-taxonomy-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .atelier-library-filters { grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:999px) { body[data-theme="atelier"] .atelier-build-grid { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:600px) {
+  .atelier-broll-nav { margin:18px 0; gap:4px; }
+  .atelier-broll-nav button { padding:8px 12px; }
+  .atelier-upload-layout>.subcard-3d { padding:14px; }
+  .atelier-file-properties { grid-template-columns:minmax(0,1fr); gap:4px; }
+  .atelier-file-properties dd { margin-bottom:8px; }
+  .atelier-timeline-grid .atelier-file-properties { grid-template-columns:minmax(0,1fr); }
+  .atelier-handoff-card.subcard-3d { padding:14px; }
+  body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:10px; }
+  .atelier-selection-footer { flex-wrap:wrap; }
+}
+</style>
+<style id="atelier-sku-safety-style">
+.atelier-taxonomy-chip .atelier-sku-archive { color:var(--text-muted); font-size:11px; }
+.atelier-sku-archives { margin-top:18px; border-top:1px solid var(--border-3d); padding-top:14px; }
+.atelier-sku-archives summary { color:var(--primary); cursor:pointer; font-size:13px; }
+.atelier-sku-archive-list { display:grid; gap:10px; margin-top:14px; }
+.atelier-sku-archive-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px; border:1px solid var(--border-3d); border-radius:10px; }
+.atelier-sku-archive-row > span { min-width:0; overflow-wrap:anywhere; }
+.atelier-sku-archive-row small { display:block; color:var(--text-muted); margin-top:4px; }
+.atelier-sku-archive-row button { flex-shrink:0; }
+.atelier-sku-dialog { width:min(560px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; box-sizing:border-box; padding:26px; margin:auto; border:1px solid #e7ca9660; border-radius:20px; background:linear-gradient(145deg,#1a3142ee,#0b1d2cee); color:var(--text-main); box-shadow:0 24px 90px #0008,inset 0 1px 0 #ffffff14; backdrop-filter:blur(16px); }
+.atelier-sku-dialog::backdrop { background:#020b15b0; backdrop-filter:blur(4px); }
+.atelier-sku-dialog h2 { font-size:22px; margin:4px 0 12px; }
+.atelier-sku-dialog p { line-height:1.65; }
+.atelier-sku-dialog .atelier-sku-name { color:var(--primary); font-size:15px; overflow-wrap:anywhere; }
+.atelier-sku-impact { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:20px 0; }
+.atelier-sku-impact > div { padding:14px; border:1px solid var(--border-3d); border-radius:12px; background:#ffffff04; }
+.atelier-sku-impact dt { color:var(--text-muted); font-size:12px; }
+.atelier-sku-impact dd { margin:6px 0 0; font-weight:700; font-size:19px; }
+.atelier-sku-preserved { padding:12px 14px; border:1px solid #a8d8cb40; border-radius:10px; color:#c5e9dd; font-size:13px; }
+.atelier-sku-dialog .field-label { display:block; margin-top:20px; }
+.atelier-sku-dialog .input-3d { width:100%; box-sizing:border-box; }
+.atelier-sku-dialog-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; margin-top:20px; }
+.atelier-sku-dialog-error { color:#ffb2bc; font-size:13px; }
+@media(max-width:480px) { .atelier-sku-dialog { padding:20px; } .atelier-sku-dialog-actions .btn-3d { flex:1; } .atelier-sku-archive-row { align-items:flex-start; flex-wrap:wrap; } }
+</style>
+<link rel="stylesheet" href="/editor-assets/studio_brand_shine.css">
+
+<link rel="stylesheet" href="/editor-assets/studio_cursor.css">
+
+<link rel="stylesheet" href="/editor-assets/editor_workflow.css">
+<link rel="stylesheet" href="/editor-assets/editor_workstation.css">
+<link rel="stylesheet" href="/editor-assets/editor_presentation_preview.css">
+<link rel="stylesheet" href="/sunnytool/editor_web.css"><link rel="stylesheet" href="/sunnytool/studio_neko.css"></head>
+<body data-theme="atelier" data-studio-cursor="editor" data-web-editor-shell="true"><div id="sunnyEditorShell">
+<div id="atelierLetterGlitch" aria-hidden="true"><canvas></canvas></div>
+
+
+<a class="atelier-skip" href="#editorWorkspace">Đi đến khu vực dựng</a>
+<div class="atelier-shell">
+  <header class="card-3d atelier-topbar">
+    <a class="atelier-brand" href="/editor" aria-label="Sunny Gems · Editor"><img src="/editor-assets/sunny_gems_logo.png" alt=""><span class="studio-brand-shine">Sunny Gems</span></a>
+    <nav class="atelier-app-nav" aria-label="Chuyển ứng dụng"><a href="/content">Content</a><a href="/editor" aria-current="page">Editor Studio</a></nav>
+    <div class="atelier-header-actions">
+      <button class="btn-3d" title="Tải lại hồ sơ và dữ liệu NAS" aria-label="Tải lại dữ liệu" disabled aria-disabled="true"><svg class="atelier-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/></path><path d="M6.1 6.1A8 8 0 0 1 19.7 10M4.3 14A8 8 0 0 0 17.9 17.9"/></path></svg></button>
+      <button class="btn-3d" id="topSettingsBtn" aria-haspopup="dialog" aria-label="Cấu hình Studio" title="Cấu hình Studio" disabled aria-disabled="true"><svg class="atelier-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-.7 3-2 .9-2.6-.9L2 9l2.1 2v2L2 15l1.7 3 2.6-.9 2 .9.7 3h6l.7-3 2-.9 2.6.9 1.7-3-2.1-2v-2l2.1-2-1.7-3-2.6.9-2-.9L15 3Z"/></path><circle cx="12" cy="12" r="3"/></circle></svg><span class="atelier-settings-label">Cấu hình</span></button>
+      <span class="atelier-avatar" aria-label="Không gian Editor">SG</span>
+    </div>
+  </header>
+  <section class="atelier-welcome" aria-labelledby="atelierPageTitle">
+    <div class="atelier-welcome-copy"><p class="atelier-eyebrow">Sunny Gems / Production workspace</p><h1 id="atelierPageTitle">Phòng <em>dựng.</em></h1><p>Từ câu chuyện đến thước phim. Mọi thứ trong một nhịp.</p></div>
+    <div class="atelier-welcome-tools">
+      <div class="card-3d atelier-environment-card atelier-environment-compact">
+        <div class="atelier-environment-head">
+          <h2><button type="button" id="atelierEnvironmentToggle" class="atelier-environment-toggle" title="Kiểm tra và liên kết PC đang sử dụng" aria-expanded="false" aria-controls="atelierEnvironmentBody"><span class="atelier-menu-icon" aria-hidden="true"><i></i><i></i></span><span class="atelier-environment-title">Máy trạm của tôi<small id="wsSubtitle">Kiểm tra · Cài đặt · Cập nhật</small></span></button></h2>
+          <span class="badge-3d badge-stock" id="wsBadge">Đang kiểm tra kết nối…</span>
+        </div>
+        <div id="atelierEnvironmentBody" class="atelier-environment-reveal" role="region" aria-labelledby="atelierEnvironmentToggle" data-motion-state="closed" hidden inert><div class="atelier-environment-content">
+          <p id="wsMessage" role="status"></p>
+          <button type="button" id="wsPrimary" class="btn-3d btn-primary-3d ws-primary">Kiểm tra &amp; liên kết PC</button>
+          <div id="wsDetails"></div><div id="wsPairing" hidden></div>
+          <section class="ws-updates"><h3>Phiên bản máy trạm</h3><p id="wsVersionText" class="atelier-caption">Đang đọc nguồn phát hành…</p><div class="ws-actions"><button type="button" id="wsReleaseCheck" class="btn-3d" disabled aria-disabled="true">Kiểm tra GitHub</button><button type="button" id="wsUpdate" class="btn-3d btn-primary-3d" disabled>Cập nhật máy này</button></div></section>
+          <details id="wsAdmin" hidden><summary>Quản trị nguồn phát hành · máy chủ</summary><label for="wsRepo">Repository GitHub</label><input class="input-3d mono" id="wsRepo" autocomplete="off" disabled aria-disabled="true"><button type="button" id="wsRepoSave" class="btn-3d" disabled aria-disabled="true">Lưu nguồn phát hành</button><p class="atelier-caption">Repo private dùng đăng nhập GitHub CLI trên máy chủ; không lưu token trong trình duyệt.</p><div id="wsServerUpdate"></div></details>
+          <details class="ws-server-details"><summary>CapCut trên máy chủ · không phải PC đã ghép đôi</summary>
+          <span class="badge-3d badge-stock" id="localCapcutBadge">Đang kiểm tra…</span>
+          <p>Ứng dụng và đường dẫn dưới đây thuộc máy chủ đang chạy Editor.</p>
+        <div class="atelier-environment-fields">
+          <div class="field-group">
+            <label class="field-label" for="realCapcutExe">Đường dẫn CapCut.exe thực tế</label>
+            <input class="input-3d mono" id="realCapcutExe" value="Đang kiểm tra..." readonly disabled aria-disabled="true">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="realDraftsDir">Thư mục nháp CapCut thực tế (com.lveditor.draft)</label>
+            <input class="input-3d mono" id="realDraftsDir" value="Đang kiểm tra..." readonly disabled aria-disabled="true">
+          </div>
+          <div class="field-group" style="margin-bottom:0;">
+            <label class="field-label" for="realInstallerPath">Bộ cài đặt dự phòng phát hiện được</label>
+            <input class="input-3d mono" id="realInstallerPath" value="Đang kiểm tra..." readonly disabled aria-disabled="true">
+          </div>
+        </div>
+
+        <div class="atelier-environment-actions" style="display:flex; flex-wrap:wrap; gap:10px;">
+          <button class="btn-3d btn-primary-3d" disabled aria-disabled="true">
+            ⚙️ Kiểm tra / Tự động cài CapCut PC
+          </button>
+          <button class="btn-3d btn-secondary-3d" disabled aria-disabled="true">
+            📂 Mở thư mục com.lveditor.draft thật
+          </button>
+        </div>
+          </details>
+        </div></div>
+      </div>
+      <div class="atelier-day"><label for="shootDateInput">Ngày làm việc</label><input class="input-3d mono" type="date" id="shootDateInput" aria-describedby="editorDateMode" disabled aria-disabled="true"><button type="button" class="atelier-date-mode" id="editorDateMode" disabled>Hôm nay · Tự động</button><span class="atelier-connection" id="atelierConnection" role="status" data-state="loading">Đang tải dữ liệu NAS…</span></div>
+    </div>
+  </section>
+  <nav class="step-tabs" role="tablist" aria-label="Các khu vực Editor"><button class="btn-3d" role="tab" id="tabBtn1" aria-controls="editorTab1" aria-selected="false" disabled aria-disabled="true"><span class="atelier-step-number">01</span><span class="atelier-step-copy">Hồ sơ &amp; nguồn<small>Kịch bản · audio · video</small></span></button><button class="btn-3d" role="tab" id="tabBtn2" aria-controls="editorTab2" aria-selected="false" disabled aria-disabled="true"><span class="atelier-step-number">02</span><span class="atelier-step-copy">Gợi ý cảnh quay<small>Tùy chọn · không chặn dựng</small></span></button><button class="btn-3d" role="tab" id="tabBtn3" aria-controls="editorTab3" aria-selected="false" disabled aria-disabled="true"><span class="atelier-step-number">03</span><span class="atelier-step-copy">Thư viện<small>SKU · biến thể · thuộc tính</small></span></button><button class="btn-3d" role="tab" id="tabBtn4" aria-controls="editorTab4" aria-selected="false" disabled aria-disabled="true"><span class="atelier-step-number">04</span><span class="atelier-step-copy">Dựng & bàn giao<small>CapCut & nhật ký</small></span></button></nav>
+  <button type="button" id="wsHandoffNotice" class="btn-3d" hidden disabled aria-disabled="true"></button>
+  <section id="wsTasks" class="card-3d ws-task-panel" hidden><h2>Tác vụ máy trạm của tôi</h2><ol id="wsTaskList"></ol></section>
+  <main id="editorWorkspace" tabindex="-1">
+
+
+
+<section class="view-panel active" id="editorTab1">
+  <div id="sourceProfilesRoot" class="source-app sw-profiles-layout">
+    <aside class="sw-panel sw-profile-sidebar" aria-labelledby="swProfilesHeading">
+      <div class="sw-between"><h2 id="swProfilesHeading">Hồ sơ trong ngày</h2><span class="badge-3d badge-stock" id="realContentsBadge">Đang tải…</span></div>
+      <p class="sw-small">Chọn bài để xem kịch bản, nghe audio và chuẩn bị nguồn.</p>
+      <label class="sw-field"><span>Tìm hồ sơ</span><input id="swProfileSearch" type="search" placeholder="Tên bài hoặc lời thoại…" autocomplete="off" disabled aria-disabled="true"></label>
+      <div id="realNasContentsContainer" class="sw-profile-list" role="group" aria-label="Chọn hồ sơ trong ngày"><div class="sw-empty">Đang tải hồ sơ từ NAS…</div></div>
+      <p id="swProfileCount" class="sw-small" role="status" aria-live="polite"></p>
+    </aside>
+    <div class="sw-profile-main">
+      <section id="sourceProfileDetail" class="sw-panel sw-profile-detail" tabindex="-1" aria-label="Chi tiết hồ sơ đang chọn"></section>
+      <div id="sourceWorkspaceRoot"></div>
+    </div>
+  </div>
+</section>
+
+
+
+
+<section class="view-panel" id="editorTab2">
+  <div class="card-3d atelier-checklist-panel">
+    <div class="atelier-checklist-heading">
+      <div>
+        <h2>Gợi ý cảnh quay · <span id="scanDateTitle">—</span></h2>
+        <p>Chưa biết quay gì? Tham khảo ý tưởng theo câu thoại, góc máy và hành động.</p>
+        <p class="atelier-caption"><strong>Tùy chọn.</strong> Không cần quay đủ các cảnh này để dựng. Gợi ý không tự đổi sản phẩm, giỏ video hay nhãn nguồn.</p>
+      </div>
+      <button class="btn-3d btn-primary-3d" id="btnEditorRunScan" title="Tạo ý tưởng tham khảo từ kịch bản, không thêm yêu cầu nguồn bắt buộc" disabled aria-disabled="true">✦ Tạo / làm mới gợi ý</button>
+    </div>
+    <div class="atelier-checklist-toolbar">
+      <label class="sw-suggestion-picker">Kịch bản<select id="editorSuggestionContent" class="select-3d" disabled aria-disabled="true"><option value="">Tất cả hồ sơ</option></select></label>
+      <div class="atelier-checklist-filters" role="group" aria-label="Lọc gợi ý theo nguồn tham khảo">
+        <button class="btn-3d" id="fltAll" aria-pressed="true" disabled aria-disabled="true">Tất cả</button>
+        <button class="btn-3d" id="fltNeed" aria-pressed="false" disabled aria-disabled="true">Chưa có nguồn tham khảo</button>
+        <button class="btn-3d" id="fltStock" aria-pressed="false" disabled aria-disabled="true">Có nguồn tham khảo</button>
+      </div>
+      <span id="checklistVisibleCount" role="status" aria-live="polite">Đang tải gợi ý…</span>
+    </div>
+    <details id="editorDailySummaryBanner" class="subcard-3d atelier-checklist-summary" hidden></details>
+    <div id="checklistTable">
+      <div id="checklistTbody" class="atelier-shoot-list" role="list" aria-label="Kịch bản và cảnh quay gợi ý">
+        <div class="atelier-checklist-empty" role="listitem">Đang đọc gợi ý từ NAS…</div>
+      </div>
+      <p id="checklistFilterEmpty" class="atelier-checklist-empty" role="status" hidden>Không có kịch bản phù hợp bộ lọc này.</p>
+    </div>
+  </div>
+</section>
+
+
+
+
+<section class="view-panel" id="editorTab3">
+  <div class="card-3d atelier-broll-workspace">
+    <div class="atelier-flow-heading">
+      <div><p class="atelier-eyebrow">Nguồn hình cho mỗi câu chuyện</p><h2>Kho B-roll</h2><p class="atelier-caption">Tìm nguồn đã có, bổ sung video và quản lý thuộc tính ở cùng một nơi.</p></div>
+      <span class="badge-3d" id="realMetaCountBadge">Đang tải kho…</span>
+    </div>
+    <div class="atelier-broll-nav" role="tablist" aria-label="Công việc trong kho B-roll">
+      <button type="button" id="brollPaneTab-library" role="tab" aria-selected="true" aria-controls="brollPane-library" disabled aria-disabled="true">Thư viện</button>
+      <button type="button" id="brollPaneTab-upload" role="tab" aria-selected="false" aria-controls="brollPane-upload" tabindex="-1" disabled aria-disabled="true">Tải lên</button>
+      <button type="button" id="brollPaneTab-taxonomy" role="tab" aria-selected="false" aria-controls="brollPane-taxonomy" tabindex="-1" disabled aria-disabled="true">Danh mục</button>
+    </div>
+    <section id="brollPane-library" class="atelier-broll-pane" role="tabpanel" aria-labelledby="brollPaneTab-library">
+      <div id="brollLibrarySummary" class="atelier-library-summary" aria-live="polite">Đang đọc danh sách video từ NAS…</div>
+      <div class="atelier-library-filters">
+        <div class="atelier-library-search"><label class="field-label" for="brollLibrarySearch">Tìm trong kho</label><input type="search" id="brollLibrarySearch" class="input-3d" placeholder="Tên tệp, sản phẩm hoặc mô tả…" disabled aria-disabled="true"></div>
+        <div><label class="field-label" for="brollLibrarySku">Sản phẩm / SKU</label><select id="brollLibrarySku" class="select-3d" disabled aria-disabled="true"><option value="">Tất cả sản phẩm</option></select></div>
+        <div><label class="field-label" for="brollLibraryColor">Màu sắc</label><select id="brollLibraryColor" class="select-3d" disabled aria-disabled="true"><option value="">Tất cả màu</option></select></div>
+        <div><label class="field-label" for="brollLibraryVariant">Biến thể</label><select id="brollLibraryVariant" class="select-3d" disabled aria-disabled="true"><option value="">Tất cả biến thể</option></select></div>
+      </div>
+      <div class="atelier-library-results"><span id="brollLibraryResultCount" role="status">Đang tải…</span><button type="button" class="atelier-text-action" disabled aria-disabled="true">Xóa bộ lọc</button></div>
+      <div id="realMetaItemsContainer" class="atelier-library-grid" role="list" aria-label="Video B-roll trên NAS"><div class="atelier-flow-empty">Đang tải thư viện…</div></div>
+      <button type="button" class="btn-3d atelier-library-more" id="brollLibraryMore" hidden disabled aria-disabled="true">Xem thêm video</button>
+    </section>
+    <section id="brollPane-upload" class="atelier-broll-pane" role="tabpanel" aria-labelledby="brollPaneTab-upload" hidden>
+      <div class="atelier-upload-layout">
+        <section class="subcard-3d atelier-upload-attributes" id="cardStep3A" aria-labelledby="brollAttributesTitle">
+          <div class="atelier-flow-subheading"><div><span class="atelier-flow-step">01 · Phân loại</span><h3 id="brollAttributesTitle">Thông tin nguồn hình</h3></div><button type="button" class="atelier-text-action" disabled aria-disabled="true">Sửa danh mục</button></div>
+          <div class="field-group"><label class="field-label" for="skuSelect">Sản phẩm / SKU <span id="skuCountHint"></span></label><select class="select-3d" id="skuSelect" disabled aria-disabled="true"></select><p class="atelier-field-hint">Chưa có sản phẩm? Thêm tại tab Danh mục trước khi chọn video.</p></div>
+          <div class="atelier-upload-field-grid">
+            <div class="field-group"><label class="field-label" for="colorSelect" id="lblGroupColors">Màu sắc</label><select class="select-3d" id="colorSelect" disabled aria-disabled="true"></select></div>
+            <div class="field-group"><label class="field-label" for="variantSelect" id="lblGroupVariants">Biến thể / Hạng</label><select class="select-3d" id="variantSelect" disabled aria-disabled="true"></select></div>
+            <div class="field-group"><label class="field-label" for="otherSelect" id="lblGroupOthers">Thuộc tính khác / Tình trạng</label><select class="select-3d" id="otherSelect" disabled aria-disabled="true"></select></div>
+            <div class="field-group"><label class="field-label" for="uploadModeSelect">Cách gắn mô tả</label><select class="select-3d" id="uploadModeSelect" disabled aria-disabled="true"><option value="cluster">Dùng chung cho cả nhóm</option><option value="individual">Riêng từng video</option></select></div>
+          </div>
+          <div id="customTaxonomyUploadFields" class="atelier-upload-field-grid"></div>
+          <div class="field-group"><label class="field-label" for="brollDescInput">Góc máy / mô tả cảnh quay</label><input class="input-3d" id="brollDescInput" placeholder="Ví dụ: Cận mặt đá, ánh sáng tự nhiên…" disabled aria-disabled="true"></div>
+          <details class="atelier-flow-details"><summary>Đường dẫn lưu trên NAS</summary><p class="mono atelier-file-path" id="nasPathPreview"></p></details>
+        </section>
+        <section class="subcard-3d atelier-upload-queue" aria-labelledby="brollUploadTitle">
+          <div class="atelier-flow-subheading"><div><span class="atelier-flow-step">02 · Chọn &amp; tải lên</span><h3 id="brollUploadTitle">Video chờ tải</h3></div><span class="badge-3d" id="uploadStateBadge">Chưa chọn file</span></div>
+          <p class="atelier-caption">Mỗi bộ thuộc tính tạo một nhóm riêng. Video chỉ được gửi lên NAS khi anh bấm Tải lên.</p>
+          <input type="file" id="realBrollInput" multiple accept=".mp4,.mov,.mkv,.avi,.webm,.m4v" hidden disabled aria-disabled="true">
+          <input type="file" id="appendTabBrollInput" multiple accept=".mp4,.mov,.mkv,.avi,.webm,.m4v" hidden disabled aria-disabled="true">
+          <button type="button" id="btnPickBrollVideos" class="btn-3d btn-secondary-3d atelier-pick-videos" disabled>+ Chọn video từ máy</button>
+          <div class="broll-variant-tabs-bar" id="brollVariantTabsBar" style="display:none;" role="tablist" aria-label="Các nhóm video B-roll"></div>
+          <div class="subcard-3d" id="realSelectedFilesBox"><div class="atelier-flow-empty">Chọn sản phẩm và thuộc tính, sau đó thêm video vào hàng chờ.</div></div>
+          <div id="brollUploadProgress" class="atelier-upload-progress" aria-live="polite" hidden><div class="track-3d"><div class="fill-3d" id="uploadProgressFill" style="width:0%;"></div></div><div class="atelier-library-results"><span id="uploadProgressText">Chưa có video trong hàng chờ.</span><span class="mono" id="uploadPercentText">0%</span></div></div>
+          <div class="atelier-upload-actions">
+            <button type="button" class="btn-3d btn-primary-3d" id="btnUploadBrollReal" disabled>Tải nhóm đang chọn lên NAS</button>
+            <button type="button" class="btn-3d btn-success-3d" id="btnUploadAllBrollTabs" style="display:none;" disabled aria-disabled="true">Tải tất cả nhóm chờ</button>
+            <button type="button" class="btn-3d btn-success-3d" id="resumeBtn" style="display:none;" disabled aria-disabled="true">Tiếp tục tải đang dở</button>
+          </div>
+        </section>
+      </div>
+    </section>
+    <section id="brollPane-taxonomy" class="atelier-broll-pane" role="tabpanel" aria-labelledby="brollPaneTab-taxonomy" hidden>
+      <div class="atelier-flow-subheading"><div><h3>Danh mục dùng chung</h3><p class="atelier-caption">Thêm hoặc sửa lựa chọn tại đây; chọn thuộc tính của video trong tab Tải lên.</p></div><button type="button" class="btn-3d btn-secondary-3d" disabled aria-disabled="true">+ Nhóm thuộc tính</button></div>
+      <div class="atelier-taxonomy-grid">
+        <section class="subcard-3d atelier-taxonomy-products"><h4>Sản phẩm / SKU</h4><div class="atelier-taxonomy-add"><div><label class="field-label" for="newSkuInput">Tên sản phẩm mới</label><input class="input-3d" id="newSkuInput" placeholder="Nhập tên sản phẩm…" disabled aria-disabled="true"></div><button type="button" class="btn-3d btn-primary-3d" disabled aria-disabled="true">+ Thêm</button></div><p class="atelier-field-hint">Ngừng sử dụng chỉ ẩn SKU khỏi tải lên và dựng mới, giữ nguyên toàn bộ tệp trên NAS.</p><div id="skuChipsContainer" class="chip-grid atelier-taxonomy-chips"></div><details class="atelier-sku-archives"><summary id="archivedSkuSummary">SKU đã ngừng sử dụng</summary><div id="archivedSkuList" class="atelier-sku-archive-list"></div></details></section>
+        <section class="subcard-3d"><div class="atelier-flow-subheading"><h4 data-taxonomy-label="colors">Màu sắc</h4><button type="button" class="atelier-text-action" disabled aria-disabled="true">Đổi tên</button></div><div class="atelier-taxonomy-add"><div><label class="field-label" for="newColorInput">Thêm giá trị</label><input class="input-3d" id="newColorInput" placeholder="Tên màu…" disabled aria-disabled="true"></div><button type="button" class="btn-3d" disabled aria-disabled="true">+ Thêm</button></div><div id="colorChipsContainer" class="chip-grid atelier-taxonomy-chips"></div></section>
+        <section class="subcard-3d"><div class="atelier-flow-subheading"><h4 data-taxonomy-label="variants">Biến thể / Hạng</h4><button type="button" class="atelier-text-action" disabled aria-disabled="true">Đổi tên</button></div><div class="atelier-taxonomy-add"><div><label class="field-label" for="newVariantInput">Thêm giá trị</label><input class="input-3d" id="newVariantInput" placeholder="Tên biến thể…" disabled aria-disabled="true"></div><button type="button" class="btn-3d" disabled aria-disabled="true">+ Thêm</button></div><div id="variantChipsContainer" class="chip-grid atelier-taxonomy-chips"></div></section>
+        <section class="subcard-3d"><div class="atelier-flow-subheading"><h4 data-taxonomy-label="others">Thuộc tính khác / Tình trạng</h4><button type="button" class="atelier-text-action" disabled aria-disabled="true">Đổi tên</button></div><div class="atelier-taxonomy-add"><div><label class="field-label" for="newOtherInput">Thêm giá trị</label><input class="input-3d" id="newOtherInput" placeholder="Tên thuộc tính…" disabled aria-disabled="true"></div><button type="button" class="btn-3d" disabled aria-disabled="true">+ Thêm</button></div><div id="otherChipsContainer" class="chip-grid atelier-taxonomy-chips"></div></section>
+      </div>
+      <div id="customTaxonomyGroupsBox" class="atelier-taxonomy-grid"></div>
+      <details class="atelier-flow-details atelier-taxonomy-maintenance"><summary>Quản lý nâng cao</summary><p class="atelier-caption">Các thao tác tại đây thay đổi danh mục dùng chung trên NAS.</p><button type="button" class="btn-3d" disabled aria-disabled="true">Xóa toàn bộ thuộc tính</button></details>
+    </section>
+  </div>
+</section>
+
+
+
+
+<section class="view-panel" id="editorTab4">
+<div class="grid-2 atelier-build-grid"><div class="card-3d atelier-records-card">
+  <div class="atelier-panel-head"><div><p class="atelier-eyebrow">Từ Content đến khung hình</p><h2>Chọn hồ sơ để dựng</h2></div><span class="badge-3d" id="atelierRecordCount">Đang tải…</span></div>
+  <p class="atelier-caption">Chọn hồ sơ có audio, rồi xem đối chiếu B-roll trước khi dựng.</p>
+  <div class="atelier-paper"><div class="atelier-selection-toolbar"><label><input type="checkbox" id="atelierSelectAll" disabled>Chọn tất cả hồ sơ có audio</label><span id="atelierReadyCount">—</span></div><div id="realBuildPacketsBox" class="atelier-records"><div class="atelier-empty">Đang tải hồ sơ từ NAS…</div></div></div>
+  <div class="atelier-selection-footer" aria-live="polite"><span id="atelierSelectedCount">Chưa chọn hồ sơ</span><span id="atelierSelectedDuration">Tổng audio: —</span></div>
+</div><div class="card-3d atelier-build-card">
+  <div class="atelier-panel-head"><div><p class="atelier-eyebrow">Nhịp dựng của bạn</p><h2>Cấu hình bản dựng</h2></div><button class="btn-3d" disabled aria-disabled="true"><svg class="atelier-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-.7 3-2 .9-2.6-.9L2 9l2.1 2v2L2 15l1.7 3 2.6-.9 2 .9.7 3h6l.7-3 2-.9 2.6.9 1.7-3-2.1-2v-2l2.1-2-1.7-3-2.6.9-2-.9L15 3Z"/></path><circle cx="12" cy="12" r="3"/></circle></svg> Tinh chỉnh</button></div>
+  <p class="atelier-caption">Ghép kịch bản, audio và B-roll thành dự án CapCut.</p>
+      
+      <div class="subcard-3d" style="margin-bottom:10px; padding:10px 12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+          <span style="font-size:12px; font-weight:800; color:var(--primary);" id="step4ActiveCfgTitle">Cấu hình đang áp dụng</span>
+          <button class="btn-3d" style="padding:3px 9px; font-size:11px;" disabled aria-disabled="true">Nhịp 3–5s / câu</button>
+        </div>
+        <details class="atelier-config-details"><summary>Thông số cấu hình đang áp dụng</summary><div id="step4ActiveCfgChips" style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px; line-height:1.45;">
+          Đang tải thông số cấu hình từ jobs.sqlite3...
+        </div></details><div class="atelier-build-facts"><span>Kho B-roll <b id="atelierBrollCount">—</b></span><span>Sản phẩm <b id="atelierSkuCount">—</b></span></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+          <div>
+            <label class="field-label" for="buildMinShotInput" style="font-size:10.5px;">Nhịp ngắn nhất (s)</label>
+            <input type="number" step="0.1" min="0.3" max="10" class="input-3d mono" style="padding:6px 9px; font-size:12.5px;" id="buildMinShotInput" value="2.8" disabled aria-disabled="true">
+          </div>
+          <div>
+            <label class="field-label" for="buildTargetShotInput" style="font-size:10.5px;">Nhịp mục tiêu (s)</label>
+            <input type="number" step="0.1" min="0.3" max="10" class="input-3d mono" style="padding:6px 9px; font-size:12.5px;" id="buildTargetShotInput" value="3.8" disabled aria-disabled="true">
+          </div>
+          <div>
+            <label class="field-label" for="buildMaxShotInput" style="font-size:10.5px;">Nhịp dài nhất (s)</label>
+            <input type="number" step="0.1" min="0.3" max="10" class="input-3d mono" style="padding:6px 9px; font-size:12.5px;" id="buildMaxShotInput" value="5.0" disabled aria-disabled="true">
+          </div>
+        </div>
+        <div class="atelier-build-toggles" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-3d);">
+          <label class="toggle-pill-3d" style="padding:5px 10px; font-size:11.5px;" title="Sản phẩm được khóa theo xác nhận của bài; thiếu nguồn đúng sẽ dùng khung chờ">
+            <input type="checkbox" id="strictSkuMatchChk" checked disabled>
+            <span>Chỉ dùng B-roll đúng SKU</span>
+          </label>
+          <label class="toggle-pill-3d" style="padding:5px 10px; font-size:11.5px;" title="Tự cắt khoảng nghỉ dài (>0.42s) & căn chữ sát nhịp nói bằng FFmpeg + Groq Whisper/AudioLab">
+            <input type="checkbox" id="smartAudioTrimChk" disabled aria-disabled="true">
+            <span>Lọc khoảng lặng &amp; căn chữ thông minh</span>
+          </label>
+        </div>
+      </div>
+
+      <details class="atelier-paths"><summary>Đường dẫn lưu &amp; bàn giao</summary><div class="subcard-3d mono" id="realBuildPathsBox" style="font-size:11px; line-height:1.8;"></div></details>
+
+      <section id="atelierBuildReadiness" class="subcard-3d atelier-build-readiness" aria-label="Đối chiếu nguồn trước khi dựng" aria-live="polite"></section>
+      <div class="atelier-build-actions" style="gap:10px;">
+        <button class="btn-3d btn-primary-3d" id="btnBuildRealCapcut" disabled aria-disabled="true">
+          Dựng dự án CapCut →
+        </button>
+        <button class="btn-3d btn-secondary-3d" disabled aria-disabled="true">
+          Mở thư mục CapCut máy chủ
+        </button>
+      </div>
+    </div></div>
+<section id="workflowTaskPanel" class="card-3d workflow-task-panel" aria-label="Tiến độ dựng hồ sơ" hidden></section>
+  <p id="workflowConnectionStatus" role="status"></p>
+  <section id="workflowTransfer" class="card-3d workflow-transfer" aria-label="Nhận bản sửa từ PC" hidden><p id="workflowTransferStatus" role="status"></p><button type="button" id="workflowTransferCancel" class="btn-3d" disabled aria-disabled="true">Hủy tải gói</button></section>
+  <input type="file" id="workflowZipInput" accept=".zip,application/zip" hidden disabled aria-disabled="true">
+<details class="card-3d atelier-resources"><summary>Chuyển cảnh &amp; nguồn B-roll</summary><div class="atelier-resource-content"><div class="atelier-flow-subheading"><h3>Chuyển cảnh cho bản dựng</h3><button type="button" class="atelier-text-action" disabled aria-disabled="true">Mở thư viện B-roll →</button></div><p class="atelier-caption">Các chuyển cảnh đang chọn sẽ được dùng cho lô dựng mới.</p><div class="chip-grid" id="transitionPoolGrid"></div></div></details>
+  
+  <div class="card-3d" style="margin-top:18px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+      <div>
+        <h2 style="font-size:17px;">Kết quả &amp; bàn giao</h2>
+        <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+          Tải draft về PC riêng, chỉnh trong CapCut rồi gửi ZIP bản sửa lên NAS; mỗi lần nhận giữ lại phiên bản trước.
+        </p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn-3d" id="btnToggleAllAuditTabs" style="padding:6px 12px; font-size:12px;" title="Mở rộng hoặc thu gọn toàn bộ các lượt dựng bên dưới" disabled aria-disabled="true">
+          📂 Mở tất cả chi tiết
+        </button>
+        <details class="atelier-history-maintenance"><summary>Quản lý lịch sử</summary><div class="subcard-3d"><p class="atelier-caption">Xem trước danh sách nháp máy chủ chưa sửa. Giữ nguyên NAS, B-roll và lịch sử dựng.</p><button type="button" class="btn-3d" disabled aria-disabled="true">Xem nháp có thể cất</button></div></details>
+        <button class="btn-3d" style="padding:6px 12px; font-size:12px;" disabled aria-disabled="true">
+          Tải lại kết quả
+        </button>
+      </div>
+    </div>
+    <div id="buildAuditHistoryBox">
+      <div class="subcard-3d" style="font-size:12.5px; opacity:0.8;">Chưa có lượt dựng nào được ghi nhận hoặc đang tải nhật ký...</div>
+    </div>
+  </div>
+</section>
+
+
+  </main>
+  <details class="atelier-connection-details"><summary>Kết nối NAS &amp; thông tin kỹ thuật</summary><div class="atelier-connection-controls"><div><label class="field-label" for="editorProjectRoot">Thư mục dự án trên NAS</label><input class="input-3d mono" id="editorProjectRoot" value="" placeholder="Dùng đường dẫn NAS đã cấu hình trên máy chủ" disabled aria-disabled="true"></div><button class="btn-3d" disabled aria-disabled="true"><svg class="atelier-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/></path><path d="M6.1 6.1A8 8 0 0 1 19.7 10M4.3 14A8 8 0 0 0 17.9 17.9"/></path></svg> Kết nối lại</button></div><p id="liveHeaderSummary" role="status">Đang đọc dữ liệu từ NAS…</p></details>
+  <footer class="atelier-footer"><span>SUNNY GEMS · Kịch bản → B-roll → CapCut</span><span id="themeNamePill" class="theme-current-pill">Atelier</span></footer>
+</div>
+
+
+
+<div class="modal-backdrop-3d" id="settingsModalOverlay">
+  <div class="settings-shell-3d" role="dialog" aria-modal="true" aria-labelledby="atelierSettingsTitle" tabindex="-1">
+    <div class="settings-header-3d">
+      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+        <div class="cube-logo" style="width:42px; height:42px; font-size:21px; border-radius:14px;" title="Sunny Gems">
+          <img src="data:image/png;base64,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" alt="Sunny Gems" /></img>
+        </div>
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <h2 id="atelierSettingsTitle" style="font-size:18px;">Cấu hình Studio</h2>
+            <span class="badge-3d badge-stock" id="stgDirtyBadge">🟢 Đã lưu</span>
+          </div>
+          <div style="font-size:11.5px; color:var(--text-muted);" id="stgHeaderSub">
+            Áp dụng cho lô dựng mới. Giữ nguyên dự án cũ.
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button class="btn-3d" disabled aria-disabled="true">Tải lại</button>
+        <button class="btn-3d btn-primary-3d" id="btnSaveSettingsMain" disabled aria-disabled="true">Lưu cấu hình</button>
+        <button class="btn-3d" disabled aria-disabled="true">✖ Đóng</button>
+      </div>
+    </div>
+
+    <div class="settings-workspace-3d">
+      
+      <aside class="settings-sidebar-3d">
+        <button class="btn-3d settings-nav-btn btn-primary-3d" id="stgNav_auto" disabled aria-disabled="true">⚡ 1. Preset &amp; AUTO</button>
+        <button class="btn-3d settings-nav-btn" id="stgNav_transitions" disabled aria-disabled="true">🎞️ 2. Chuyển cảnh</button>
+        <button class="btn-3d settings-nav-btn" id="stgNav_voice" disabled aria-disabled="true">🎙️ 3. Giọng nói (2 Lớp)</button>
+        <button class="btn-3d settings-nav-btn" id="stgNav_image" disabled aria-disabled="true">✨ 4. Hình ảnh &amp; Làn da</button>
+        <button class="btn-3d settings-nav-btn" id="stgNav_creative" disabled aria-disabled="true">🎨 5. Sáng tạo thêm</button>
+        <button class="btn-3d settings-nav-btn" id="stgNav_presentation" disabled aria-disabled="true">🔤 6. Chữ &amp; Thương hiệu</button>
+        <button class="btn-3d settings-nav-btn" id="stgNav_audio" disabled aria-disabled="true">🔊 8. Phối âm &amp; Fade</button>
+        <button class="btn-3d settings-nav-btn" id="stgNav_system" disabled aria-disabled="true">🔌 9. Kết nối &amp; Hệ thống</button>
+      </aside>
+
+      
+      <main class="settings-body-3d" id="settingsMainBody">
+        
+        <div class="stg-pane active" id="stgPane_auto"></div>
+        
+        <div class="stg-pane" id="stgPane_transitions"></div>
+        
+        <div class="stg-pane" id="stgPane_voice"></div>
+        
+        <div class="stg-pane" id="stgPane_image"></div>
+        
+        <div class="stg-pane" id="stgPane_creative"></div>
+        
+        <div class="stg-pane" id="stgPane_presentation"></div>
+        
+        <div class="stg-pane" id="stgPane_audio"></div>
+        
+        <div class="stg-pane" id="stgPane_system"></div>
+      </main>
+      <aside class="settings-preview-3d" id="stgPresentationPreview" aria-labelledby="stgPreviewHeading" hidden>
+        <div class="settings-preview-head"><h3 id="stgPreviewHeading">Xem trước trực tiếp</h3><button type="button" class="btn-3d" id="stgPreviewExpand" aria-expanded="false" disabled aria-disabled="true">Phóng lớn</button></div>
+        <p class="preview-disclaimer">Đã hiệu chuẩn bố cục tĩnh bằng 5 frame Arial · cỡ 8/12 · 1080 × 1920. Font mặc định, font khác và hoạt ảnh vẫn cần đối chiếu trong CapCut.</p>
+        <div class="settings-preview-controls"><select class="select-3d" id="stgPreviewLayer" aria-label="Lớp đang chỉnh" disabled aria-disabled="true"><option value="captions">Phụ đề</option><option value="logo">Logo</option></select></div>
+        <div class="settings-preview-controls"><label><input type="checkbox" id="stgPreviewAll" checked disabled aria-disabled="true"> Xem tổng thể</label><label><input type="checkbox" id="stgPreviewGuides" checked disabled aria-disabled="true"> Đường căn</label></div>
+        <p id="stgPreviewLayerStatus" class="preview-status" role="status"></p>
+        <div class="settings-preview-stage"><canvas id="stgPreviewCanvas" width="1080" height="1920" tabindex="0" aria-label="Xem trước video dọc. Kéo lớp đã chọn để đổi vị trí; dùng phím mũi tên để căn chỉnh."></canvas></div>
+        <p class="preview-hint">Kéo chữ/logo để đặt vị trí. Phím mũi tên: 1%; giữ Shift: 5%. Khung nét đứt là vùng tham chiếu, không xuất vào video.</p>
+        <div class="settings-preview-fields"><label>X (%)<input class="input-3d mono" type="number" min="-100" max="100" step="0.1" id="stgPreviewX" disabled aria-disabled="true"></label><label>Y (%)<input class="input-3d mono" type="number" min="-100" max="100" step="0.1" id="stgPreviewY" disabled aria-disabled="true"></label></div>
+        <div class="settings-preview-align"><button type="button" class="btn-3d" data-preview-align="top" disabled aria-disabled="true">Đặt trên</button><button type="button" class="btn-3d" data-preview-align="middle" disabled aria-disabled="true">Giữa khung</button><button type="button" class="btn-3d" data-preview-align="bottom" disabled aria-disabled="true">Đặt dưới</button><button type="button" class="btn-3d" data-preview-align="horizontal" disabled aria-disabled="true">Giữa ngang</button><button type="button" class="btn-3d" data-preview-align="vertical" disabled aria-disabled="true">Giữa dọc</button><button type="button" class="btn-3d" data-preview-align="reset" disabled aria-disabled="true">Vị trí ban đầu</button></div>
+        <label class="preview-label" for="stgPreviewSample">Nội dung xem thử · không sửa kịch bản</label><textarea class="input-3d" id="stgPreviewSample" rows="3" maxlength="1000" disabled aria-disabled="true"></textarea>
+        <div class="settings-preview-controls" id="stgPreviewCaptionControls" hidden><button type="button" class="btn-3d" id="stgPreviewPrevious" disabled aria-disabled="true">← Câu</button><span id="stgPreviewCaptionIndex"></span><button type="button" class="btn-3d" id="stgPreviewNext" disabled aria-disabled="true">Câu →</button></div>
+        <p id="stgPreviewFontStatus" class="preview-hint"></p><p id="stgPreviewWarnings" class="preview-warning" role="status"></p>
+        <label class="preview-label" for="stgPreviewBackground">Nền kiểm tra độ dễ đọc</label><select class="select-3d" id="stgPreviewBackground" disabled aria-disabled="true"><option value="dark">Nền tối</option><option value="light">Nền sáng</option></select>
+        <div class="preview-source-actions"><button type="button" class="btn-3d" id="stgPreviewPickImage" disabled aria-disabled="true">Chọn ảnh từ máy</button><button type="button" class="btn-3d" id="stgPreviewClearImage" disabled aria-disabled="true">Bỏ ảnh nền</button><input type="file" accept="image/png,image/jpeg,image/webp" id="stgPreviewImageFile" hidden disabled aria-disabled="true"></div>
+        <p id="stgPreviewAssetStatus" role="status"></p>
+        <details><summary>Độ chính xác &amp; phạm vi xem trước</summary><p>Font có tài nguyên sẽ được tải từ cache CapCut hoặc font cài trên PC này. Khi thiếu font, khung dùng Arial và hiện thông báo.</p><p>Phụ đề là câu mẫu, chưa phải timestamp lời đọc. Hoạt ảnh và sticker riêng của CapCut được kiểm tra trong CapCut, không giả lập thành hiệu ứng khác.</p><p>Ảnh B-roll là khung hình gốc, chưa áp bộ lọc/phơi sáng. Chỉnh ở đây chỉ thay bản nháp cấu hình; bấm Lưu cấu hình mới áp dụng cho lượt dựng mới.</p></details>
+      </aside>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal-backdrop-3d" id="importZoomOverlay" style="z-index:1900;">
+  <div class="card-3d" style="max-width:92vw; max-height:90vh; overflow:auto; text-align:center;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <b id="importZoomTitle" class="mono">Ảnh đối chiếu thông số</b>
+      <button class="btn-3d" disabled aria-disabled="true">✖ Đóng</button>
+    </div>
+    <img id="importZoomImg" src="" alt="CapCut Screenshot" style="max-width:86vw; max-height:76vh; border-radius:12px; border:2px solid var(--border-3d);">
+  </div>
+</div>
+
+<div class="toast-3d" id="toastBox"></div>
+
+<dialog id="atelierSkuDialog" class="atelier-sku-dialog" aria-labelledby="atelierSkuDialogTitle" aria-describedby="atelierSkuDialogDescription">
+  <form>
+    <p class="atelier-kicker">QUẢN LÝ NGUỒN · KHÔNG XÓA TỆP</p>
+    <h2 id="atelierSkuDialogTitle">Xác nhận trạng thái SKU</h2>
+    <p id="atelierSkuDialogName" class="atelier-sku-name"></p>
+    <p id="atelierSkuDialogDescription" class="atelier-caption"></p>
+    <dl class="atelier-sku-impact"><div><dt>Video được giữ lại</dt><dd id="atelierSkuVideoCount">—</dd></div><div><dt>Tổng tệp được giữ lại</dt><dd id="atelierSkuFileCount">—</dd></div><div><dt>Dung lượng nguồn</dt><dd id="atelierSkuSize">—</dd></div><div><dt>Lô nguồn liên quan</dt><dd id="atelierSkuBatchCount">—</dd></div></dl>
+    <p class="atelier-sku-preserved">Giữ nguyên thư mục, video, tệp phụ và nhãn nguồn trên NAS. Bản dựng đã tạo không bị xóa. Xóa tệp vĩnh viễn không nằm trong thao tác này.</p>
+    <label class="field-label" for="atelierSkuConfirmCode" id="atelierSkuConfirmLabel">Nhập lại mã SKU để xác nhận</label>
+    <input id="atelierSkuConfirmCode" class="input-3d mono" autocomplete="off" spellcheck="false" required aria-describedby="atelierSkuDialogExpiry atelierSkuDialogError" disabled aria-disabled="true">
+    <p id="atelierSkuDialogExpiry" class="atelier-field-hint">Xác nhận có hiệu lực 5 phút. Nguồn thay đổi sẽ cần xem lại.</p>
+    <p id="atelierSkuDialogError" class="atelier-sku-dialog-error" role="alert"></p>
+    <div class="atelier-sku-dialog-actions"><button type="button" id="atelierSkuCancel" class="btn-3d" disabled aria-disabled="true">Hủy</button><button type="submit" id="atelierSkuApply" class="btn-3d btn-primary-3d" disabled>Xác nhận</button></div>
+  </form>
+</dialog>
+
+
+<dialog class="workflow-dialog" id="workflowDialog" aria-labelledby="workflowDialogTitle" aria-describedby="workflowDialogStatus"><h2 id="workflowDialogTitle"></h2><div id="workflowDialogBody"></div><p id="workflowDialogStatus" class="workflow-dialog-status" role="status"></p><div class="workflow-dialog-actions"><button type="button" id="workflowDialogCancel" class="btn-3d" disabled aria-disabled="true">Quay lại</button><button type="button" id="workflowDialogConfirm" class="btn-3d btn-primary-3d" disabled aria-disabled="true"></button></div></dialog>
+
+
+
+
+
+<link rel="stylesheet" href="/editor-assets/studio_product_scope.css">
+
+<link rel="stylesheet" href="/editor-assets/source_workspace.css">
+
+<link rel="stylesheet" href="/editor-assets/editor_settings_workspace.css">
+
+</div><script src="/sunnytool/editor_web.js" defer></script><script src="/sunnytool/neko.js" defer></script><script src="/sunnytool/studio_neko.js" defer></script></body>
+</html>

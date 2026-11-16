@@ -59,7 +59,7 @@ def handle_local_editor(studio, handler, *, post=False) -> bool:
             "ok": True,
             "environment": check_capcut_environment(),
             "dependencies": {
-                name: bool(shutil.which(name)) for name in ("ffmpeg", "ffprobe", "gh")
+                name: bool(shutil.which(name)) for name in ("ffmpeg", "ffprobe")
             },
             "runtime": runtime_status(studio),
         }

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic_core import PydanticCustomError
 
 
 class PresentationModel(BaseModel):
@@ -51,6 +52,9 @@ class TextAnimationSettings(PresentationModel):
 
 
 class TextShadowSettings(PresentationModel):
+    color: str | None = Field(
+        default=None, pattern=r"^#[0-9a-fA-F]{6}$", exclude_if=lambda v: v is None
+    )
     opacity_percent: float = Field(default=100, ge=0, le=100)
     blur: float = Field(default=15, ge=0, le=100)
     distance: float = Field(default=5, ge=0, le=100)
@@ -140,6 +144,9 @@ class PresentationSettings(PresentationModel):
             raise ValueError("Mỗi lớp sticker cần mã riêng, không trùng")
         if self.title.enabled and not self.title.text.strip():
             raise ValueError("Bật tiêu đề cần nhập nội dung chữ")
-        if self.logo.enabled and not (self.logo.path and self.logo.sha256):
-            raise ValueError("Bật logo cần chọn và xác minh file ảnh")
+        if self.logo.enabled and not (self.logo.path.strip() and self.logo.sha256):
+            raise PydanticCustomError(
+                "logo_unverified",
+                "Logo đang bật nhưng chưa có ảnh đã xác minh. Vào Nhãn dán → Logo để chọn ảnh và xác minh, hoặc tắt Logo nếu không dùng.",
+            )
         return self

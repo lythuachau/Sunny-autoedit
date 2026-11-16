@@ -1,0 +1,16 @@
+body[data-web-editor-shell] #editorTab1,body[data-web-editor-shell] #editorTab2,body[data-web-editor-shell] #editorTab3 { display:none!important; }
+body[data-web-editor-shell] #editorTab4 { display:block!important; }
+body[data-web-editor-shell] .step-tabs,body[data-web-editor-shell] [role="tabpanel"] { opacity:.52; }
+body[data-web-editor-shell] .atelier-environment-card { opacity:1; }
+body[data-web-editor-shell] .atelier-environment-reveal:not([hidden]) { overflow:visible; }
+.sunny-web-actions { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0; }
+.sunny-web-actions a { text-align:center;text-decoration:none; }
+.sunny-web-note { font-size:11px;line-height:1.65;color:#b9c9d8; }
+#sunnyEditorFrame { position:fixed;inset:0;width:100%;height:100%;border:0;background:#071828;z-index:5; }
+body.sunny-editor-connected { overflow:hidden; }
+body.sunny-editor-connected>.sunny-neko-controls { position:fixed;right:12px;bottom:8px;z-index:20; }
+.sunny-web-dialog { width:min(720px,90vw);max-height:85vh;overflow:auto;border:1px solid #6b8298;border-radius:18px;padding:24px;background:#10283b;color:#e4edf5; }
+.sunny-web-dialog::backdrop { background:#03101ec4;backdrop-filter:blur(6px); }
+.sunny-web-dialog textarea { width:100%;min-height:300px;margin:16px 0;padding:12px;box-sizing:border-box;background:#061c2b;color:#e4edf5; }
+.sunny-web-dialog .btn-3d { margin:6px 8px 0 0; }
+@media(max-width:520px) { .sunny-web-actions {grid-template-columns:1fr;} }

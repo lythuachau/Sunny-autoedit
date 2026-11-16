@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from sunny_workstation import VERSION
 from sunny_workstation.common import atomic_json, extract_archive, read_json
+from sunny_workstation.nas_releases import NasReleases
 from sunny_workstation.updater import validate_release
 
 
@@ -25,6 +26,9 @@ class ServerUpdates:
         self.label = "Editor trên PC này" if self.kind == "editor" else "máy Content"
         self.root = hub.root / "server_updates"
         self.root.mkdir(exist_ok=True)
+        self.releases = (
+            NasReleases(self.root) if self.kind == "editor" else hub.releases
+        )
         self.state_file = self.root / "state.json"
         self.active_file = hub.studio.store_root / "server_active.json"
         self.lock = threading.Lock()
@@ -59,14 +63,14 @@ class ServerUpdates:
                 raise ValueError("Máy chủ đang chuẩn bị hoặc chuyển phiên bản.")
             self.save(
                 "preparing",
-                f"Đang tải và kiểm tra {self.label} từ GitHub; bản đang chạy vẫn phục vụ bình thường.",
+                f"Đang tải và kiểm tra {self.label} từ {'NAS' if self.kind == 'editor' else 'GitHub'}; bản đang chạy vẫn phục vụ bình thường.",
             )
             threading.Thread(target=self._prepare, daemon=True).start()
         return {"ok": True, "update": self.status()}
 
     def _prepare(self):
         try:
-            release = self.hub.releases.check(kind=self.kind)
+            release = self.releases.check(kind=self.kind)
             if tuple(map(int, release["version"].split("."))) <= tuple(
                 map(int, VERSION.split("."))
             ):
@@ -76,13 +80,13 @@ class ServerUpdates:
                     version=VERSION,
                 )
                 return
-            self.hub.releases.stage(release)
+            self.releases.stage(release)
             destination = (
                 self.root / "versions" / (release["version"] + "-" + uuid4().hex[:12])
             )
             destination.parent.mkdir(exist_ok=True)
             extract_archive(
-                self.hub.releases.asset_path(release["sha256"]), destination, code=True
+                self.releases.asset_path(release["sha256"]), destination, code=True
             )
             validate_release(destination, kind=self.kind, version=release["version"])
             python = destination / ".venv/Scripts/python.exe"

@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import NamedTuple
 
@@ -164,7 +165,18 @@ def docker_ready() -> bool:
         return False
 
 
+def web_report() -> dict:
+    value = local_json(8791, "/healthz")
+    if value.get("application") != "SunnyTool Portal" or value.get("ok") is not True:
+        raise ValueError(
+            "Port 8791 is not the expected web gateway; existing service preserved."
+        )
+    return {"runtime": "docker", "port": 8791}
+
+
 def ensure_web(deployment: HostDeployment) -> dict:
+    if listening("127.0.0.1", 8791):
+        return web_report()
     if not docker_ready():
         launch(
             [str(DOCKER / "Docker Desktop.exe")],
@@ -193,6 +205,8 @@ def ensure_web(deployment: HostDeployment) -> dict:
                 "up",
                 "-d",
                 "--no-build",
+                "--no-deps",
+                "web",
             ],
             cwd=deployment.portal,
             env=environment,
@@ -204,16 +218,7 @@ def ensure_web(deployment: HostDeployment) -> dict:
             creationflags=HIDDEN,
         )
 
-    def report():
-        value = local_json(8791, "/healthz")
-        if (
-            value.get("application") != "SunnyTool Portal"
-            or value.get("ok") is not True
-        ):
-            raise ValueError("Docker web did not report the expected application.")
-        return {"runtime": "docker", "port": 8791}
-
-    return wait_for(report, 20)
+    return wait_for(web_report, 20)
 
 
 def ensure_edge(deployment: HostDeployment) -> dict:
@@ -267,13 +272,183 @@ def run(deployment: HostDeployment) -> dict:
     return result
 
 
+def write_status(path: Path, value: dict) -> None:
+    temporary = path.with_suffix(".next")
+    temporary.write_text(json.dumps(value, indent=2), encoding="utf-8")
+    temporary.replace(path)
+
+
+def probe_host() -> dict:
+    endpoints = (
+        (
+            "content",
+            8781,
+            "/api/health",
+            {"application": "SunnyTool", "mode": "content-host", "ok": True},
+        ),
+        (
+            "editor",
+            8782,
+            "/api/health",
+            {"application": "SunnyTool", "mode": "editor-local", "ok": True},
+        ),
+        (
+            "launcher",
+            8784,
+            "/health",
+            {
+                "application": "SunnyTool",
+                "mode": "editor-local",
+                "launcher": True,
+                "runtime_schema": 1,
+            },
+        ),
+        ("web", 8791, "/healthz", {"application": "SunnyTool Portal", "ok": True}),
+        ("https", None, "/healthz", {"application": "SunnyTool Portal", "ok": True}),
+    )
+    components = {}
+    for name, port, path, expected in endpoints:
+        try:
+            if port is None:
+                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                with opener.open(
+                    "https://barotool.indevs.in" + path, timeout=3
+                ) as response:
+                    value = json.load(response)
+            else:
+                value = local_json(port, path)
+            if not isinstance(value, dict) or any(
+                value.get(key) != item for key, item in expected.items()
+            ):
+                raise ValueError(
+                    "Unexpected service identity; existing listener preserved."
+                )
+            components[name] = {"ok": True}
+        except (OSError, ValueError) as error:
+            components[name] = {"ok": False, "error": str(error)}
+    return components
+
+
+def recover_once(deployment: HostDeployment, config_path: Path) -> dict:
+    command = [
+        str(deployment.workspace / ".venv/Scripts/pythonw.exe"),
+        "-E",
+        "-B",
+        str(Path(__file__).resolve()),
+        "--config",
+        str(config_path),
+    ]
+    started = time.time()
+    with (deployment.runtime / "recovery-bootstrap.log").open("ab") as output:
+        try:
+            result = subprocess.run(
+                command,
+                cwd=deployment.workspace,
+                stdin=subprocess.DEVNULL,
+                stdout=output,
+                stderr=subprocess.STDOUT,
+                timeout=720,
+                check=False,
+                creationflags=HIDDEN,
+            )
+            return {
+                "started_at": started,
+                "finished_at": time.time(),
+                "returncode": result.returncode,
+            }
+        except (OSError, subprocess.TimeoutExpired) as error:
+            LOGGER.exception("Recovery bootstrap requires inspection")
+            return {
+                "started_at": started,
+                "finished_at": time.time(),
+                "returncode": -1,
+                "error": str(error),
+            }
+
+
+def watch(deployment: HostDeployment, config_path: Path, interval: int) -> int:
+    failures = 0
+    retry_at = 0.0
+    last_recovery = None
+    previous = None
+    status_path = deployment.runtime / "recovery-status.json"
+    while True:
+        try:
+            paused = (deployment.runtime / "recovery-paused.flag").exists()
+            components = probe_host()
+            healthy = all(item["ok"] for item in components.values())
+            state = {
+                "schema": 1,
+                "pid": os.getpid(),
+                "checked_at": time.time(),
+                "interval_seconds": interval,
+                "paused": paused,
+                "ok": healthy,
+                "repairing": False,
+                "components": components,
+            }
+            if not paused and not healthy and time.time() >= retry_at:
+                state["repairing"] = True
+                write_status(status_path, state)
+                LOGGER.warning(
+                    "Recovering unavailable components: %s",
+                    ", ".join(
+                        name for name, item in components.items() if not item["ok"]
+                    ),
+                )
+                last_recovery = recover_once(deployment, config_path)
+                state["components"] = probe_host()
+                state["ok"] = all(item["ok"] for item in state["components"].values())
+                state["repairing"] = False
+                failures = failures + 1 if not state["ok"] else 0
+                retry_at = (
+                    time.time() + min(300, interval * 2 ** min(failures - 1, 3))
+                    if failures
+                    else 0.0
+                )
+            elif healthy:
+                failures = 0
+                retry_at = 0.0
+            state.update(
+                checked_at=time.time(), retry_at=retry_at, last_recovery=last_recovery
+            )
+            write_status(status_path, state)
+            current = (
+                paused,
+                tuple((name, item["ok"]) for name, item in state["components"].items()),
+            )
+            if current != previous:
+                LOGGER.info("Recovery state: paused=%s healthy=%s", paused, state["ok"])
+                previous = current
+        except Exception:
+            LOGGER.exception("Recovery check failed; keeping existing services running")
+        time.sleep(interval)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--watch", action="store_true")
+    parser.add_argument("--interval", type=int, default=60)
     args = parser.parse_args(argv)
+    if not 30 <= args.interval <= 3600:
+        parser.error("--interval must be between 30 and 3600 seconds")
     deployment = read_config(args.config)
-    logging.basicConfig(filename=deployment.runtime / "startup.log", level=logging.INFO)
-    with (deployment.runtime / "startup.lock").open("a+b") as lock:
+    log_name = "recovery.log" if args.watch else "startup.log"
+    logging.basicConfig(
+        handlers=[
+            RotatingFileHandler(
+                deployment.runtime / log_name,
+                maxBytes=2 * 1024**2,
+                backupCount=3,
+                encoding="utf-8",
+            )
+        ],
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+    )
+    lock_name = "recovery.lock" if args.watch else "startup.lock"
+    with (deployment.runtime / lock_name).open("a+b") as lock:
         if not lock.tell():
             lock.write(b"0")
             lock.flush()
@@ -281,12 +456,15 @@ def main(argv: list[str] | None = None) -> int:
         try:
             msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError:
-            LOGGER.info("Windows host startup is already in progress")
+            LOGGER.info(
+                "Windows host %s is already running",
+                "watchdog" if args.watch else "startup",
+            )
             return 0
+        if args.watch:
+            return watch(deployment, args.config.resolve(strict=True), args.interval)
         result = run(deployment)
-        temporary = deployment.runtime / "startup-status.next"
-        temporary.write_text(json.dumps(result, indent=2), encoding="utf-8")
-        temporary.replace(deployment.runtime / "startup-status.json")
+        write_status(deployment.runtime / "startup-status.json", result)
         return int(any(not item["ok"] for item in result["components"].values()))
 
 

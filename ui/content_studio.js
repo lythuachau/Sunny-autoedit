@@ -311,7 +311,7 @@ async function checkDraftScriptTikTok() {
   const script = $('singleScriptTextarea').value;
   if (!script.trim()) { message('formMessage', 'Nhập kịch bản cần rà soát.', 'error'); $('singleScriptTextarea').focus(); return; }
   setBusy(true);
-  $('btnCheckDraftQuick').textContent = 'Đang rà soát…';
+  $('btnCheckDraftQuick').textContent = 'Đang kiểm tra…';
   try {
     const data = await request('/api/content/check-tiktok-draft', {script, title: $('singleTitleInput').value.trim() || 'Bài đang soạn'});
     studio.audit = data.audit;
@@ -320,11 +320,11 @@ async function checkDraftScriptTikTok() {
     renderAudit(true);
     showToast('Đã rà soát riêng bài đang mở. Chưa ghi nội dung lên NAS.');
   } catch (error) { message('formMessage', error.message, 'error'); }
-  finally { setBusy(false); $('btnCheckDraftQuick').textContent = 'Rà soát bài này'; }
+  finally { setBusy(false); $('btnCheckDraftQuick').textContent = 'Check sơ vi phạm'; }
 }
 function renderAudit(reveal = false) {
   if (!studio.audit) {
-    $('draftQuickCheckBox').innerHTML = '<div class="risk-empty"><div class="glyph" aria-hidden="true"><svg class="icon"><use href="#i-gem"/></svg></div><h3>Thêm một góc nhìn trước khi lưu</h3><p class="small muted" style="margin-top:8px">Nhập kịch bản rồi chọn “Rà soát bài này” để xem từ ngữ cần cân nhắc.</p></div>';
+    $('draftQuickCheckBox').innerHTML = '<div class="risk-empty"><div class="glyph" aria-hidden="true"><svg class="icon"><use href="#i-gem"/></svg></div><h3>Chỉ quét sơ tham khảo vi phạm</h3><p class="small muted" style="margin-top:8px">Nhập kịch bản rồi chọn “Check sơ vi phạm” để xem từ ngữ cần cân nhắc.</p></div>';
     document.dispatchEvent(new CustomEvent('studio:auditrender'));
     return;
   }

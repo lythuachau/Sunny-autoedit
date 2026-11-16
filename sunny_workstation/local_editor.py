@@ -14,7 +14,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 from .common import exclusive, read_json
@@ -23,7 +23,12 @@ EDITOR_URL = "http://127.0.0.1:8782/editor"
 LAUNCHER_URL = "http://127.0.0.1:8784"
 OPEN_URI = "sunny-editor://open"
 UPDATE_URI = "sunny-editor://update"
-LAUNCH_URLS = {OPEN_URI: EDITOR_URL, UPDATE_URI: EDITOR_URL + "#sunny-update"}
+CONNECT_URI = "sunny-editor://connect"
+LAUNCH_URLS = {
+    OPEN_URI: EDITOR_URL,
+    UPDATE_URI: EDITOR_URL + "#sunny-update",
+    CONNECT_URI: None,
+}
 PORTAL_ORIGIN = "https://barotool.indevs.in"
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -69,7 +74,7 @@ def allowed_origin(value: str) -> bool:
 
 def validate_uri(value: str) -> str:
     if value not in LAUNCH_URLS:
-        raise LocalEditorError("Only SunnyTool open and update links are supported.")
+        raise LocalEditorError("Only SunnyTool open, connect and update links are supported.")
     return value
 
 
@@ -540,6 +545,10 @@ def ensure_launcher(home: Path) -> None:
 
 
 def handler_for(home: Path):
+    from .web_bridge import BridgeBroker
+
+    bridge = BridgeBroker(home, lambda: start_editor(home))
+
     class LauncherHandler(BaseHTTPRequestHandler):
         server_version = "SunnyLauncher"
         sys_version = ""
@@ -558,7 +567,12 @@ def handler_for(home: Path):
             if allowed_origin(origin):
                 self.send_header("Access-Control-Allow-Origin", origin)
                 self.send_header("Vary", "Origin")
-                self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+                self.send_header(
+                    "Access-Control-Allow-Methods",
+                    "GET, POST, OPTIONS"
+                    if origin == PORTAL_ORIGIN and self.path.startswith("/bridge/")
+                    else "GET, OPTIONS",
+                )
                 self.send_header("Access-Control-Allow-Headers", "Content-Type")
                 self.send_header("Access-Control-Allow-Private-Network", "true")
             self.end_headers()
@@ -581,11 +595,28 @@ def handler_for(home: Path):
         def do_GET(self):
             if not self.valid_request():
                 return
+            parsed = urlsplit(self.path)
+            if parsed.path == "/bridge/session":
+                if self.headers.get("Origin") != PORTAL_ORIGIN:
+                    self.respond(403, {"error": "Invalid bridge origin."})
+                    return
+                try:
+                    fields = parse_qs(
+                        parsed.query, strict_parsing=True, max_num_fields=1
+                    )
+                    if set(fields) != {"nonce"} or len(fields["nonce"]) != 1:
+                        raise ValueError("Invalid connection session.")
+                    self.respond(200, bridge.session(fields["nonce"][0]))
+                except ValueError:
+                    self.respond(400, {"error": "Invalid connection session."})
+                return
             if self.path != "/health":
                 self.respond(404, {"error": "Not found."})
                 return
             try:
-                self.respond(200, launcher_status(home))
+                self.respond(
+                    200, launcher_status(home) | {"web_bridge": bridge.status()}
+                )
             except (OSError, ValueError, LocalEditorError):
                 self.respond(
                     503,
@@ -594,11 +625,53 @@ def handler_for(home: Path):
                     },
                 )
 
+        def do_POST(self):
+            if not self.valid_request():
+                return
+            if (
+                self.path != "/bridge/authorize"
+                or self.headers.get("Origin") != PORTAL_ORIGIN
+            ):
+                self.respond(403, {"error": "Invalid bridge request."})
+                return
+            try:
+                if (
+                    self.headers.get("Transfer-Encoding")
+                    or len(self.headers.get_all("Content-Length", [])) != 1
+                    or self.headers.get_content_type() != "application/json"
+                ):
+                    raise ValueError("Invalid request body.")
+                length = int(self.headers["Content-Length"])
+                if not 1 <= length <= 256:
+                    raise ValueError("Invalid request size.")
+                self.connection.settimeout(5)
+                data = json.loads(self.rfile.read(length))
+                if not isinstance(data, dict) or set(data) != {"nonce"}:
+                    raise ValueError("Invalid connection session.")
+                self.respond(202, bridge.authorize(data["nonce"]))
+            except (ValueError, OSError) as error:
+                self.respond(400, {"error": str(error)})
+
         def do_OPTIONS(self):
             if self.valid_request():
                 if (
                     self.path == "/health"
                     and self.headers.get("Access-Control-Request-Method") == "GET"
+                ) or (
+                    self.headers.get("Origin") == PORTAL_ORIGIN
+                    and self.headers.get("Access-Control-Request-Method")
+                    == (
+                        {"/bridge/session": "GET", "/bridge/authorize": "POST"}.get(
+                            urlsplit(self.path).path
+                        )
+                    )
+                    and set(
+                        self.headers.get("Access-Control-Request-Headers", "")
+                        .lower()
+                        .replace(" ", "")
+                        .split(",")
+                    )
+                    <= {"", "content-type"}
                 ):
                     self.respond(200, {})
                 else:
@@ -637,7 +710,7 @@ def main(argv: list[str] | None = None) -> int:
         "command",
         nargs="?",
         default="open",
-        choices=("open", "serve", "status", "update"),
+        choices=("open", "serve", "autostart", "status", "update"),
     )
     parser.add_argument("--home", type=Path)
     parser.add_argument("--uri")
@@ -655,6 +728,9 @@ def main(argv: list[str] | None = None) -> int:
         home = home_path(args.home)
         if args.command == "serve":
             serve(home)
+        elif args.command == "autostart":
+            home.mkdir(parents=True, exist_ok=True)
+            ensure_launcher(home)
         elif args.command == "status":
             status = launcher_status(home)
             if status["state"] == "running":
@@ -673,7 +749,8 @@ def main(argv: list[str] | None = None) -> int:
             home.mkdir(parents=True, exist_ok=True)
             ensure_launcher(home)
             start_editor(home)
-            if not webbrowser.open(LAUNCH_URLS[args.uri or OPEN_URI]):
+            target_url = LAUNCH_URLS[args.uri or OPEN_URI]
+            if target_url and not webbrowser.open(target_url):
                 raise LocalEditorError(
                     "Editor is running. Open http://127.0.0.1:8782/editor in your browser."
                 )

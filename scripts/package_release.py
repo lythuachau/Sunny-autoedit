@@ -34,14 +34,27 @@ def release_files(root: Path, kind: str):
             "server.py",
             "content_proxy.py",
             "index.html",
+            "editor.html",
+            "editor_shell.py",
+            "editor_web.js",
+            "editor_web.css",
             "app.js",
             "styles.css",
             "config.json",
             "prompts.json",
             "logo.png",
             ".replit",
+            "neko.js",
+            "studio_neko.js",
+            "studio_neko.css",
+            "neko_LICENSE.txt",
+            "neko_GPL-3.0.txt",
         }
-        return [root / "sunny_portal" / name for name in sorted(names)]
+        return (
+            [root / "sunny_portal" / name for name in sorted(names)]
+            + sorted((root / "sunny_portal/editor-assets").rglob("*.css"))
+            + sorted((root / "sunny_portal/editor-assets").rglob("*.png"))
+        )
     sources = [root / "sunny_workstation"]
     if kind in {"server", "editor"}:
         sources += [
@@ -63,7 +76,10 @@ def release_files(root: Path, kind: str):
             if (
                 not path.is_file()
                 or any(part in EXCLUDED for part in path.relative_to(root).parts)
-                or path.suffix not in suffixes
+                or (
+                    path.suffix not in suffixes
+                    and path.name not in {"neko_LICENSE.txt", "neko_GPL-3.0.txt"}
+                )
             ):
                 continue
             if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
@@ -150,12 +166,12 @@ def prepare_portal(root: Path):
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     from core.jewelry.support_prompts import support_prompt
-
     from sunny_workstation import VERSION
 
     folder = root / "sunny_portal"
     configuration = json.loads((folder / "config.json").read_text(encoding="utf-8"))
     configuration["version"] = VERSION
+    configuration["editor_release"]["version"] = VERSION
     (folder / "config.json").write_text(
         json.dumps(configuration, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
@@ -164,6 +180,9 @@ def prepare_portal(root: Path):
         json.dumps(prompts, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     (folder / "logo.png").write_bytes((root / "ui/sunny_gems_logo.png").read_bytes())
+    from sunny_portal.editor_shell import build
+
+    build(root / "ui", folder)
 
 
 if __name__ == "__main__":

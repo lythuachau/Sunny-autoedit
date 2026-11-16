@@ -329,6 +329,13 @@ def proxy_content(handler) -> None:
                     .replace("\r", "\n")
                     .replace('<script src="/ui/studio_runtime.js"></script>', "")
                 )
+                if response.status == 200 and path in {"/", "/content", "/index.html"}:
+                    html = html.replace(
+                        "</head>",
+                        '<link rel="stylesheet" href="/sunnytool/studio_neko.css"><script src="/sunnytool/neko.js" defer></script><script src="/sunnytool/studio_neko.js" defer></script>'
+                        + "</head>",
+                        1,
+                    )
                 transformed = html.encode()
                 policy = content_policy(html)
         handler.send_response(response.status)

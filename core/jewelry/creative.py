@@ -46,7 +46,7 @@ def creative_for(configuration) -> CreativeSettings | None:
     )
 
 
-def validate_creative(configuration, library, shot_count: int | None = None) -> None:
+def validate_creative_materials(configuration, library) -> None:
     creative = creative_for(configuration)
     if creative is None:
         return
@@ -57,7 +57,19 @@ def validate_creative(configuration, library, shot_count: int | None = None) -> 
         and creative.color_filter.resource_id not in material_options("filter", library)
     ):
         raise ValueError("Bộ lọc đã chọn chưa có ánh xạ CapCut trong repo")
-    if creative.color_filter.enabled and creative.color_filter.scope:
+    if creative.effects.enabled:
+        mapped = material_options("effects2", library)
+        missing = set(creative.effects.resource_ids) - mapped.keys()
+        if missing:
+            raise ValueError(
+                "Hiệu ứng đã chọn chưa có ánh xạ CapCut: " + ", ".join(sorted(missing))
+            )
+
+
+def validate_creative(configuration, library, shot_count: int | None = None) -> None:
+    validate_creative_materials(configuration, library)
+    creative = creative_for(configuration)
+    if creative and creative.color_filter.enabled and creative.color_filter.scope:
         if shot_count is None or shot_count <= 0:
             raise ValueError("Chưa có số cảnh để xác định phạm vi bộ lọc màu")
         if not any(
@@ -65,13 +77,6 @@ def validate_creative(configuration, library, shot_count: int | None = None) -> 
         ):
             raise ValueError(
                 "Phạm vi bộ lọc không có cảnh nào trong video này; chỉnh lại nhóm cảnh trước khi dựng"
-            )
-    if creative.effects.enabled:
-        mapped = material_options("effects2", library)
-        missing = set(creative.effects.resource_ids) - mapped.keys()
-        if missing:
-            raise ValueError(
-                "Hiệu ứng đã chọn chưa có ánh xạ CapCut: " + ", ".join(sorted(missing))
             )
 
 

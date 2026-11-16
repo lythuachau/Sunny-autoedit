@@ -17,7 +17,7 @@ from typing import Literal
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 from uuid import uuid4
 
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from draft_ai_agent.config import AgentSettings
 
@@ -174,7 +174,7 @@ class StudioWebServer:
                 self.end_headers()
                 self.wfile.write(body)
 
-            def _send_html(self, html_path: Path):
+            def _send_html(self, html_path: Path, *, embed_nonce: str = ""):
                 html = html_path.read_text(encoding="utf-8")
                 if studio.mode == "editor-local":
                     html = html.replace('/ui/editor_workstation.js', '/ui/editor_local.js')
@@ -184,12 +184,17 @@ class StudioWebServer:
                     html = html.replace('Máy chủ đã cài CapCut', 'PC này đã cài CapCut').replace('Máy chủ chưa cài CapCut', 'PC này chưa cài CapCut')
                 if html_path.name.endswith("3d_studio.html"):
                     html = html.replace("</body>", '<script src="/ui/studio_runtime.js"></script></body>')
+                if embed_nonce:
+                    html = html.replace("</body>", '<script id="sunnyEditorEmbed" data-nonce="' + embed_nonce + '" src="/ui/editor_embed.js"></script></body>')
                 body = html.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", "no-store")
-                if studio.mode != "both":
+                if embed_nonce:
+                    self.send_header("Content-Security-Policy", "frame-ancestors https://barotool.indevs.in; object-src 'none'; base-uri 'self'")
+                    self.send_header("Referrer-Policy", "no-referrer")
+                elif studio.mode != "both":
                     self.send_header("X-Frame-Options", "DENY")
                 if html_path.parent.name == "sunny_portal":
                     from sunny_portal.server import CSP
@@ -473,7 +478,7 @@ class StudioWebServer:
                         "/ui/editor_settings_workspace.js", "/ui/editor_settings_workspace.css",
                         "/ui/studio_product_scope.js", "/ui/studio_product_scope.css",
                         "/ui/source_workspace.js", "/ui/source_workspace.css", "/ui/source_hash_worker.js",
-                        "/ui/editor_local.js", "/ui/studio_runtime.js",
+                        "/ui/editor_local.js", "/ui/studio_runtime.js", "/ui/editor_embed.js",
                     ):
                         self._send_file(studio.workspace / "ui" / Path(path).name)
                     elif path in ("/content_studio.js", "/ui/content_studio.js"):
@@ -564,6 +569,9 @@ class StudioWebServer:
                     self._send_json(400, {"error": str(exc)})
 
             def do_POST(self):
+                if urlsplit(self.path).path == "/editor/embed":
+                    self._serve_editor_embed()
+                    return
                 try:
                     self._check_runtime_access(post=True)
                     from .studio_runtime import allows_request
@@ -588,6 +596,36 @@ class StudioWebServer:
                     if not exempt:
                         with updates.lock:
                             updates.active_requests -= 1
+
+            def _serve_editor_embed(self):
+                from sunny_workstation.web_bridge import ORIGIN, consume_grant
+                from .studio_runtime import editor_home
+
+                try:
+                    if (
+                        studio.mode != "editor-local"
+                        or not ip_address(self.client_address[0]).is_loopback
+                        or len(self.headers.get_all("Host", [])) != 1
+                        or self.headers.get("Host") != f"127.0.0.1:{studio.actual_port}"
+                        or len(self.headers.get_all("Origin", [])) != 1
+                        or self.headers.get("Origin") != ORIGIN
+                        or self.headers.get("Transfer-Encoding")
+                        or len(self.headers.get_all("Content-Length", [])) != 1
+                        or self.headers.get_content_type() != "application/x-www-form-urlencoded"
+                        or urlsplit(self.path).query
+                    ):
+                        raise ValueError("Kết nối khung Editor yêu cầu xác nhận từ SunnyTool trên PC này.")
+                    length = int(self.headers["Content-Length"])
+                    if not 1 <= length <= 256:
+                        raise ValueError("Xác nhận kết nối không hợp lệ.")
+                    self.connection.settimeout(5)
+                    fields = parse_qs(self.rfile.read(length).decode("ascii"), strict_parsing=True, max_num_fields=1)
+                    if set(fields) != {"grant"} or len(fields["grant"]) != 1:
+                        raise ValueError("Xác nhận kết nối không hợp lệ.")
+                    nonce = consume_grant(editor_home(), fields["grant"][0], instance=getattr(studio, "instance", os.environ.get("SUNNY_SERVER_INSTANCE", "")), port=studio.actual_port)
+                    self._send_html(studio.workspace / "ui/editor_3d_studio.html", embed_nonce=nonce)
+                except (OSError, ValueError) as error:
+                    self._send_json(403, {"ok": False, "error": str(error)})
 
             def _do_POST(self):
                 parsed = urlsplit(self.path)
@@ -857,6 +895,13 @@ class StudioWebServer:
                     self._send_json(
                         409, {"error": str(exc), "code": "CONTENT_CONFLICT"}
                     )
+                except ValidationError as exc:
+                    issue = exc.errors(include_url=False, include_input=False)[0]
+                    self._send_json(400, {
+                        "error": issue["msg"].removeprefix("Value error, "),
+                        "code": "LOGO_UNVERIFIED" if issue["type"] == "logo_unverified" else "VALIDATION_ERROR",
+                        "field": ".".join(str(part) for part in issue["loc"]),
+                    })
                 except Exception as exc:  # noqa: BLE001
                     self._send_json(400, {"error": str(exc)})
 
@@ -928,8 +973,10 @@ class StudioWebServer:
 
     def _load_build_history(self, proj: ProjectT) -> list[dict]:
         from .build_history import load_history
+        from .source_catalog import SourceCatalog
 
-        return load_history(self, proj)
+        with SourceCatalog(proj, self.store_root).read():
+            return load_history(self, proj)
 
     def _append_build_history(self, proj: ProjectT, entry: dict) -> None:
         from .build_history import save_history, save_local_history
@@ -983,17 +1030,21 @@ class StudioWebServer:
             ]
         scan_data = proj.load_daily_scan(production_date)
         raw_index = proj.broll_metadata_index()
-        self.sources.ensure(proj, raw_index)
         meta_idx = self.presentation_preview.broll_index(raw_index, proj.broll)
         broll_batches_today = proj.list_broll_batches(production_date)
         cfg = self.settings.load()
         prefs = self._load_form_preferences()
         ckpt = load_broll_upload_checkpoint(self.checkpoint_path)
         from .product_scope import apply_scope_to_scan, library_index, scope_state
+        from .source_catalog import SourceCatalog
 
-        product_scope = scope_state(proj, day_packets, meta_idx)
-        scan_data = apply_scope_to_scan(proj, scan_data, day_packets, product_scope)
-        meta_idx = library_index(proj, meta_idx, product_scope)
+        with SourceCatalog(proj, self.store_root).transaction():
+            self.sources.ensure(proj, raw_index)
+            product_scope = scope_state(proj, day_packets, meta_idx)
+            scan_data = apply_scope_to_scan(proj, scan_data, day_packets, product_scope)
+            meta_idx = library_index(proj, meta_idx, product_scope)
+            source_workspace = self.sources.state(proj, product_scope["inventory"])
+        build_history = self._load_build_history(proj)
         return {
             "ok": True,
             "role": self.role,
@@ -1010,7 +1061,7 @@ class StudioWebServer:
             "tiktok_policy_reference": list(TIKTOK_POLICY_CATEGORIES),
             "metadata_index": meta_idx,
             "product_scope": product_scope,
-            "source_workspace": self.sources.state(proj, product_scope["inventory"]),
+            "source_workspace": source_workspace,
             "broll_batches_today": broll_batches_today,
             "capcut_env": check_capcut_environment(proj.root),
             "transitions": self._curated_transitions(cfg),
@@ -1020,7 +1071,7 @@ class StudioWebServer:
                 "smart_audio_trim": bool(prefs.get("smart_audio_trim", False)),
             },
             "checkpoint": ckpt,
-            "build_history": self._load_build_history(proj),
+            "build_history": build_history,
             "jobs": [j.model_dump() for j in self.jobs.list()[:25]],
         }
 
@@ -1670,11 +1721,11 @@ class StudioWebServer:
                 if dedup_rids:
                     cfg.automation.transitions.resource_ids = dedup_rids
                     _log(
-                        f"Áp dụng Cấu hình v{cfg.version} (+tùy chọn nhanh 4B): {len(dedup_rids)} hiệu ứng chuyển cảnh & nhịp B-roll ({min_s:.1f}s – {max_s:.1f}s / câu, mục tiêu {tgt_s:.1f}s)."
+                        f"Áp dụng cấu hình đã lưu (+tùy chọn nhanh 4B): {len(dedup_rids)} hiệu ứng chuyển cảnh & nhịp B-roll ({min_s:.1f}s – {max_s:.1f}s / câu, mục tiêu {tgt_s:.1f}s)."
                     )
             else:
                 _log(
-                    f"Đồng bộ trực tiếp Cấu hình v{cfg.version} mới nhất từ DB: {len(cfg.automation.transitions.resource_ids)} chuyển cảnh & nhịp B-roll ({min_s:.1f}s – {max_s:.1f}s / câu)."
+                    f"Áp dụng cấu hình đã lưu trên PC này: {len(cfg.automation.transitions.resource_ids)} chuyển cảnh & nhịp B-roll ({min_s:.1f}s – {max_s:.1f}s / câu)."
                 )
             _log(
                 f"Chế độ vận hành: Khớp SKU = {'🔒 Khóa sản phẩm đã xác nhận; thiếu dùng khung chờ'} · "
@@ -2384,10 +2435,13 @@ class StudioWebServer:
             raise ValueError("Dữ liệu cấu hình gửi lên không hợp lệ")
         expected_version = int(data.get("expected_version", raw_cfg.get("version", 0)))
         validated = StudioConfiguration.model_validate(raw_cfg)
+        presentation = validated.automation.presentation if validated.automation else None
+        if presentation and presentation.logo.enabled:
+            validate_logo(presentation.logo.path, presentation.logo.sha256)
         saved = self.settings.save(validated, expected_version=expected_version)
         return {
             "ok": True,
-            "message": f"Đã lưu cấu hình v{saved.version} thành công cho các lô dựng mới (dự án cũ không bị thay đổi)!",
+            "message": "Đã lưu cấu hình cho các lượt dựng mới. Dự án cũ giữ nguyên.",
             "settings": self.get_settings_full(),
             "curated_transitions": self._curated_transitions(saved),
         }

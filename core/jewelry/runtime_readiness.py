@@ -31,7 +31,7 @@ class RuntimeReadiness:
 
         try:
             kind = "editor" if self.studio.mode == "editor-local" else "server"
-            release = workstation_hub(self.studio).releases.check(kind=kind)
+            release = workstation_hub(self.studio).updates.releases.check(kind=kind)
             result = {"state": "verified", "latest_version": release["version"]}
         except (
             OSError,
@@ -43,8 +43,12 @@ class RuntimeReadiness:
         ):
             result = {
                 "state": "unverified",
-                "code": "GITHUB_RELEASE_CHECK_FAILED",
-                "message": "Kiểm tra quyền đọc bản phát hành GitHub trên máy chạy dịch vụ.",
+                "code": "NAS_RELEASE_CHECK_FAILED"
+                if self.studio.mode == "editor-local"
+                else "GITHUB_RELEASE_CHECK_FAILED",
+                "message": "Kiểm tra kho cập nhật NAS qua web nội bộ; không cần đăng nhập GitHub."
+                if self.studio.mode == "editor-local"
+                else "Kiểm tra quyền đọc bản phát hành GitHub trên máy chạy dịch vụ.",
             }
         with self.lock:
             self.result = result

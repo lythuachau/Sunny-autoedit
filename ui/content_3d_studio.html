@@ -218,22 +218,22 @@ summary { cursor: var(--studio-pointer, pointer); }
 .grainient-background[data-state=ready] canvas { opacity: 1; }
 .grainient-background::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg,#04102512,#04102500 45%,#04102530); }
 .shell { width: 100%; max-width: 1392px; padding: 0 32px; margin: 24px auto 0; }
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 78px; padding: 12px 22px; border: 1px solid #b3c9e142; border-radius: 18px; background: linear-gradient(125deg,#20364de8,#0b1a2de8); box-shadow: var(--shadow-card); backdrop-filter: blur(14px); }
-.brand { display: flex; align-items: center; gap: 12px; color: #f4ead5; text-decoration: none; }
-.brand img { object-fit: contain; flex-shrink: 0; width: 44px; height: 44px; }
-.wordmark { display: block; font: 27px/1.1 Georgia,"Times New Roman",serif; letter-spacing: -.6px; white-space: nowrap; }
-.workspace-switch { display: flex; gap: 4px; align-items: center; padding: 5px; border: 1px solid #a5bdd226; background: #07132373; border-radius: 100px; box-shadow: inset 0 2px 4px #0003; }
-.workspace-current,.switch-editor { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 16px; border-radius: 100px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.workspace-current { color: #f5e4bf; background: linear-gradient(135deg,#bba47735,#d0bb8a12); border: 1px solid #e7ca9640; box-shadow: 0 2px 5px #0003; }
-.switch-editor { color: var(--muted); text-decoration: none; }
-.switch-editor:hover { color: var(--gold); background: #ffffff08; }
-.switch-editor .icon { width: 14px; height: 14px; }
-.topbar-actions { display: flex; align-items: center; gap: 8px; }
+.topbar { position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 20px; min-height: 78px; padding: 11px 22px; border: 1px solid #b3c9e142; border-top-color: #d6e3ed59; border-radius: 18px; background: linear-gradient(115deg,#20364de8,#0b1a2de8); box-shadow: 0 8px 28px #0003,inset 0 1px 0 #ffffff08; backdrop-filter: blur(14px); }
+.brand { display: inline-flex; align-items: center; gap: 11px; min-height: 44px; min-width: 0; width: max-content; color: #f4ead5; text-decoration: none; }
+.brand img { object-fit: contain; flex-shrink: 0; width: 42px; height: 42px; }
+.wordmark,.brand-wordmark { display: block; font: 26px/1.1 Georgia,"Times New Roman",serif; letter-spacing: -.6px; white-space: nowrap; }
+.workspace-switch { display: flex; align-items: center; justify-self: center; gap: 4px; padding: 4px; max-width: 100%; border: 1px solid #a5bdd230; border-radius: 14px; background: #07132380; box-shadow: inset 0 2px 5px #0003; }
+.workspace-switch > :is(a,span) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 10px 14px; border: 1px solid transparent; border-radius: 10px; font: 600 12px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif; color: #b9c8d8; text-decoration: none; white-space: nowrap; transition: color .18s,background .18s,border-color .18s; }
+.workspace-switch > [aria-current="page"] { color: #f5e4bf; border-color: #e7ca9659; background: linear-gradient(120deg,#d1b57c2b,#b89a6012); box-shadow: inset 0 1px 0 #fff1,0 2px 5px #0002; }
+.workspace-switch a:hover { color: #f5e4bf; background: #e7ca9612; border-color: #e7ca9640; }
+.workspace-switch a:focus-visible { outline: 2px solid #e7ca96; outline-offset: 3px; }
+.workspace-switch .workspace-icon { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.topbar-actions { display: flex; align-items: center; justify-content: flex-end; justify-self: end; gap: 8px; }
 .icon-button,.motion-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 12px; border: 1px solid #aec5de30; background: #a2bfdf0a; color: #d0ddec; flex-shrink: 0; }
 .icon-button.refresh-button { width: auto; gap: 8px; padding: 0 12px; font-size: 12px; font-weight: 600; }
 .icon-button:hover:not(:disabled),.motion-toggle:hover:not(:disabled) { background: #bfd5ec14; border-color: #e7ca9680; color: var(--gold-hover); }
 .motion-toggle[aria-pressed=false] { color: var(--gold); background: var(--gold-soft); border-color: #e7ca9650; }
-.avatar { width: 42px; height: 42px; border: 1px solid #e7ca9670; border-radius: 50%; background: linear-gradient(135deg,#cfb78a,#8c734e); color: #142237; font-weight: 700; font-size: 11px; box-shadow: inset 0 1px 0 #fff7,0 3px 8px #0003; }
+.avatar { width: 40px; height: 40px; border: 1px solid #e7ca9670; border-radius: 50%; background: linear-gradient(135deg,#cfb78a,#8c734e); color: #142237; font-weight: 700; font-size: 11px; box-shadow: inset 0 1px 0 #fff7,0 3px 8px #0003; }
 .welcome { display: flex; align-items: center; justify-content: space-between; position: relative; gap: 24px; padding: 16px 8px; }
 .welcome-copy { position: relative; z-index: 1; }
 .welcome h1 { margin: 8px 0 0; font: 39px/1.14 "Roboto Serif",Cambria,"Times New Roman",serif; font-optical-sizing: none; font-variation-settings: "wght" 400, "opsz" 36; letter-spacing: -1px; color: #f2f5fa; }
@@ -333,6 +333,8 @@ summary { cursor: var(--studio-pointer, pointer); }
 .tts-studio .field-hint,.tts-studio .muted { color: #647588; }
 .tts-studio .field-hint { font-size: 11px; line-height: 1.7; }
 .tts-studio a { color: #80602b; }
+.tts-connection-actions { margin: 14px 0; }
+.tts-connection-actions .btn:hover:not(:disabled) { color: #2b4058; }
 .tts-connection { margin: 14px 0; padding: 12px; border: 1px solid #d6c598; border-radius: 9px; background: #fbf8ef; }
 .tts-connection summary,.tts-options summary { font-size: 12px; font-weight: 600; }
 .tts-connection label { margin-top: 12px; }
@@ -393,8 +395,7 @@ summary { cursor: var(--studio-pointer, pointer); }
 .risk-empty h3 { font-size: 16px; }
 .risk-empty p { max-width: 34ch; margin-left: auto !important; margin-right: auto !important; line-height: 1.8; }
 .review-disclaimer { padding: 16px 22px 19px; border-top: 1px solid #a6c2c42e; border-radius: 0 0 var(--card-radius) var(--card-radius); background: #061a2d40; font-size: 11px; }
-.risk-note { font-size: 11px; color: #bbccda; line-height: 1.85; }
-.policy-guide { margin-top: 12px; padding-top: 12px; border-top: 1px solid #a2c1c42e; color: #bdd1dc; font-size: 12px; }
+.policy-guide { color: #bdd1dc; font-size: 12px; }
 .policy-guide summary { font-weight: 600; }
 .policy-guide p { margin-top: 9px; }
 .violation { padding: 16px 0; margin-top: 12px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -487,8 +488,13 @@ body[data-ui-motion=still] :where(.btn,.tab,.icon-button,.motion-toggle,.shortcu
 }
 @media (max-width:1100px) {
   .shell { padding: 0 24px; }
-  .topbar { gap: 14px; }
-  .workspace-current,.switch-editor { padding: 8px 12px; }
+  .topbar { gap: 12px; padding-inline: 16px; }
+  .brand { gap: 9px; }
+  .brand img { width: 40px; height: 40px; }
+  .wordmark { font-size: 23px; }
+  .workspace-switch > :is(a,span) { padding-inline: 12px; }
+  .topbar .refresh-button { width: 44px; padding: 0; }
+  .refresh-label { display: none; }
   .welcome h1 { font-size: 35px; }
   .compose-layout { grid-template-columns: minmax(0,1.55fr) minmax(0,1fr); gap: 18px; }
   .card-heading { padding: 22px 20px; }
@@ -499,8 +505,6 @@ body[data-ui-motion=still] :where(.btn,.tab,.icon-button,.motion-toggle,.shortcu
 }
 @media (max-width:800px) {
   .shell { margin-top: 16px; padding: 0 18px; }
-  .topbar { min-height: 74px; padding: 12px 16px; }
-  .workspace-switch { display: none; }
   .welcome h1 { font-size: 32px; }
   .welcome-date { min-width: 176px; padding: 12px; }
   .compose-layout { grid-template-columns: minmax(0,1fr); }
@@ -509,6 +513,12 @@ body[data-ui-motion=still] :where(.btn,.tab,.icon-button,.motion-toggle,.shortcu
   .record { grid-template-columns: 48px minmax(0,1fr); gap: 14px; padding: 20px; }
   .gem-thumb { width: 48px; height: 58px; }
   .record-actions { grid-column: 2; border-left: 0; padding-left: 0; }
+}
+@media (max-width:680px) {
+  .topbar { grid-template-columns: minmax(0,1fr) auto; gap: 10px; padding: 12px 16px; }
+  .workspace-switch { grid-column: 1/-1; grid-row: 2; width: 100%; }
+  .workspace-switch > :is(a,span) { flex: 1; }
+  .topbar-actions { grid-column: 2; grid-row: 1; }
 }
 @media (max-width:560px) {
   :root { --card-radius: 16px; --motion-distance: 8px; }
@@ -666,7 +676,7 @@ body[data-ui-motion=still] :where(.btn,.tab,.icon-button,.motion-toggle,.shortcu
   <div class="shell app">
     <header class="topbar app-header">
       <a class="brand" href="#mainContent" aria-label="Sunny Gems Content Studio"><img src="/sunny_gems_logo.png" alt="" width="44" height="44"><span class="wordmark"><span class="brand-name shiny-text studio-brand-shine">Sunny Gems</span></span></a>
-      <div class="workspace-switch" aria-label="Không gian làm việc"><span class="workspace-current"><span class="tiny-dot"></span>Content Studio</span><a class="switch-editor" href="/editor" target="_blank" rel="noopener">Editor <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+      <nav class="workspace-switch" aria-label="Chuyển ứng dụng"><span class="workspace-current" aria-current="page"><svg class="workspace-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>Content</span><a class="switch-editor" href="/editor"><svg class="workspace-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4M17 9h4m-4 6h4"/></svg>Editor Studio</a></nav>
       <div class="topbar-actions">
         <button type="button" class="motion-toggle" id="toggleBackgroundMotion" aria-label="Hiệu ứng chuyển động" aria-describedby="backgroundInteractionHint" aria-pressed="false" title="Đang dùng nền navy tĩnh" disabled hidden><svg class="icon" aria-hidden="true"><use id="backgroundMotionIcon" href="#i-play"/></svg></button>
         <button id="btnRefresh" class="icon-button refresh-button" type="button" aria-label="Tải lại hồ sơ" title="Tải lại hồ sơ"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="refresh-label">Tải lại</span></button>
@@ -705,7 +715,9 @@ body[data-ui-motion=still] :where(.btn,.tab,.icon-button,.motion-toggle,.shortcu
               <details id="ttsStudio" class="tts-studio" aria-labelledby="ttsTitle">
                 <summary class="tts-heading"><h3 id="ttsTitle"><svg class="icon" aria-hidden="true"><use href="#i-audio"/></svg>Tạo giọng đọc<svg class="icon tts-caret" aria-hidden="true"><use href="#i-arrow"/></svg></h3><span id="ttsConnectionBadge" class="tts-status">Đang kiểm tra</span></summary>
                 <p class="field-hint">Biến kịch bản đang soạn thành audio. Chọn giọng, nghe mẫu rồi xác nhận trước khi dùng credit Vibi.</p>
-                <details id="ttsConnectionDetails" class="tts-connection"><summary>Kết nối Vibi</summary><div id="ttsKeySettings" hidden><label for="ttsApiKey">API key Vibi</label><input id="ttsApiKey" type="password" autocomplete="new-password" spellcheck="false" maxlength="2048" placeholder="Nhập khóa tại đây, không gửi trong chat" disabled><p class="field-hint">Khóa lưu trong Windows Credential Manager của máy Content, không lưu vào trình duyệt hoặc hồ sơ NAS. Các máy trong LAN dùng chung kết nối này.</p><button id="btnTtsConnect" class="btn" type="button" disabled>Lưu khóa &amp; kết nối</button><a class="field-hint" href="https://vibi.pro/docs" target="_blank" rel="noopener noreferrer">Lấy API key và xem tài liệu Vibi ↗</a></div><p id="ttsLanConnectionHint" class="field-hint">Tạo giọng đọc qua LAN bằng tài khoản Vibi của máy Content. Cấu hình khóa tại http://127.0.0.1:8781/ trên máy chủ; mỗi lượt tạo vẫn cần xác nhận credit.</p><div class="row" style="margin-top:10px"><button id="btnTtsReload" class="btn quiet" type="button">Tải lại giọng</button></div></details>
+                <div class="row tts-connection-actions"><button id="btnTtsReload" class="btn" type="button" title="Cập nhật kết nối và tải lại danh sách giọng Vibi" disabled>Kết nối Vibi</button></div>
+                <details id="ttsConnectionDetails" class="tts-connection" hidden><summary>Cấu hình khóa Vibi</summary><div id="ttsKeySettings" hidden><label for="ttsApiKey">API key Vibi</label><input id="ttsApiKey" type="password" autocomplete="new-password" spellcheck="false" maxlength="2048" placeholder="Nhập khóa tại đây, không gửi trong chat" disabled><p class="field-hint">Khóa lưu trong Windows Credential Manager của máy Content, không lưu vào trình duyệt hoặc hồ sơ NAS. Các máy trong LAN dùng chung kết nối này.</p><button id="btnTtsConnect" class="btn" type="button" disabled>Lưu khóa &amp; kết nối</button><a class="field-hint" href="https://vibi.pro/docs" target="_blank" rel="noopener noreferrer">Lấy API key và xem tài liệu Vibi ↗</a></div></details>
+                <p id="ttsLanConnectionHint" class="field-hint" hidden>Tạo giọng đọc qua LAN bằng tài khoản Vibi của máy Content. Cấu hình khóa tại http://127.0.0.1:8781/ trên máy chủ; mỗi lượt tạo vẫn cần xác nhận credit.</p>
                 <div id="ttsMessage" class="notice" role="status" hidden></div>
                 <fieldset id="ttsControls" disabled><legend class="sr-only">Chọn dịch vụ và mẫu giọng đọc</legend>
                   <div class="tts-grid"><div><label for="ttsProvider">Dịch vụ giọng</label><select id="ttsProvider"><option value="elevenlabs">ElevenLabs</option><option value="minimax">MiniMax</option><option value="capcut">CapCut</option></select></div><div><label for="ttsModel">Model</label><select id="ttsModel"><option value="">Kết nối để tải model</option></select></div></div>
@@ -722,14 +734,14 @@ body[data-ui-motion=still] :where(.btn,.tab,.icon-button,.motion-toggle,.shortcu
                 <details id="ttsRecentDetails" class="tts-options"><summary>Lượt tạo gần đây trên máy</summary><p class="field-hint">Khôi phục lượt cũ để nghe hoặc gắn audio, không gửi thêm yêu cầu tạo giọng.</p><label for="ttsRecentTasks" class="sr-only">Chọn lượt tạo audio đã có</label><select id="ttsRecentTasks" style="margin-top:10px"><option value="">Mở để tải danh sách</option></select><button id="btnTtsRestore" class="btn quiet" type="button" style="margin-top:8px" disabled>Khôi phục lượt</button></details>
               </details>
             </div>
-            <footer class="composer-footer"><div class="draft-hint"><span class="tiny-dot"></span><span id="draftSaveStatus" role="status">Bản nháp chỉ lưu trên trình duyệt này.</span></div><div class="form-buttons form-actions"><button id="btnSaveDraft" class="btn ghost" type="button">Lưu nháp</button><button id="btnCheckDraftQuick" class="btn" type="button">Rà soát bài này</button><button id="btnSubmitSingle" class="btn primary" type="submit">Lưu kịch bản lên NAS</button></div></footer>
+            <footer class="composer-footer"><div class="draft-hint"><span class="tiny-dot"></span><span id="draftSaveStatus" role="status">Bản nháp chỉ lưu trên trình duyệt này.</span></div><div class="form-buttons form-actions"><button id="btnSaveDraft" class="btn ghost" type="button">Lưu nháp</button><button id="btnCheckDraftQuick" class="btn" type="button">Check sơ vi phạm</button><button id="btnSubmitSingle" class="btn primary" type="submit">Lưu kịch bản lên NAS</button></div></footer>
             <input id="singleTxtInput" type="file" accept=".txt,text/plain" hidden><input id="singleAudioInput" type="file" accept=".wav,.mp3,.m4a,.aac,.flac,.ogg,.mp4,.mov,.mkv,.webm" hidden>
           </form>
           <aside class="review-column" aria-label="Rà soát và công cụ nhanh">
             <section class="panel review-card risk-panel" aria-label="Rà soát kịch bản đang mở">
               <header class="card-heading"><div class="heading-label"><span class="section-icon teal"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span><div><span class="eyebrow">CHỈ BÀI ĐANG MỞ</span><h2>Rà soát nội dung</h2></div></div></header>
               <div id="draftQuickCheckBox" class="review-body risk-results" aria-live="polite"></div>
-              <footer class="review-disclaimer"><p class="risk-note">Đối chiếu bộ quy tắc cục bộ, không phải phê duyệt của TikTok. Người phụ trách vẫn cần đọc duyệt trước khi đăng.</p><details class="policy-guide"><summary>Phạm vi rà soát</summary><p>Phát hiện từ khóa và mẫu câu liên quan đến cam kết công dụng, mê tín, quảng cáo và điều hướng mua hàng. Điểm số chỉ mang tính tham khảo; ngữ cảnh, hình ảnh và chính sách hiện hành cần được xem xét riêng.</p></details></footer>
+              <footer class="review-disclaimer"><details class="policy-guide"><summary>Phạm vi rà soát</summary><p>Phát hiện từ khóa và mẫu câu liên quan đến cam kết công dụng, mê tín, quảng cáo và điều hướng mua hàng. Điểm số chỉ mang tính tham khảo; ngữ cảnh, hình ảnh và chính sách hiện hành cần được xem xét riêng.</p></details></footer>
             </section>
             <section class="panel shortcuts"><div class="mini-heading"><h2>Lối tắt cho hôm nay</h2><span class="small muted">Làm việc liền mạch</span></div><button type="button" class="shortcut" data-open-tab="records" data-record-filter="pending_audio"><span class="shortcut-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg></span><span>Hồ sơ đang chờ audio<small>Tiếp nối những bài đã soạn</small></span><span id="pendingAudioCount" class="shortcut-count">0</span><svg class="icon arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button><button type="button" class="shortcut" data-open-tab="batch"><span class="shortcut-icon lavender"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></span><span>Nhập nhiều kịch bản<small>Ghép TXT và audio theo tên</small></span><svg class="icon arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button><div class="handoff-note"><span class="handoff-icon"><svg class="icon" aria-hidden="true"><use href="#i-gem"/></svg></span><p>Một quy trình, cùng một nhịp.<br><strong>Kịch bản → Audio → Editor</strong></p></div></section>
           </aside>
