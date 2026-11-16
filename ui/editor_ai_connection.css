@@ -14,6 +14,9 @@
 .ai-connection .field-label { display: block; margin-top: 12px; }
 .ai-connection-model { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .ai-connection-model select { flex: 1 1 210px; min-width: 0; }
+.ai-connection .ai-connection-feedback { min-height: 1.7em; margin: 0 0 10px; overflow-wrap: anywhere; }
+.ai-connection-feedback[data-state="success"] { color: var(--success) !important; }
+.ai-connection-feedback[data-state="error"] { color: var(--danger-wall) !important; }
 .ai-connection-challenge { margin: 12px 0; padding: 12px; border: 1px solid var(--border-3d); border-radius: 10px; }
 .ai-connection-challenge a { color: var(--gold, #e9ce97); overflow-wrap: anywhere; }
 .ai-connection-code { display: block; margin-top: 8px; font-size: 21px; font-weight: 700; letter-spacing: 2px; user-select: all; }

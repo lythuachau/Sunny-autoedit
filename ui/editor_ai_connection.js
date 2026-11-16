@@ -8,6 +8,7 @@
   let data = null;
   let busy = false;
   let error = '';
+  let modelFeedback = null;
   let timer = 0;
   let generation = 0;
   let statusSequence = 0;
@@ -63,6 +64,7 @@
       const next = await request('status');
       if (version !== generation || sequence !== statusSequence || busy) return;
       const changed = JSON.stringify(data) !== JSON.stringify(next) || error;
+      if (data?.settings.api_model !== next.settings.api_model) modelFeedback = null;
       data = next;
       error = '';
       if (changed) render();
@@ -72,10 +74,18 @@
       }
     } catch (reason) {
       if (version !== generation || sequence !== statusSequence || busy) return;
+      modelFeedback = null;
       error = reason.message || 'Chưa tải được kết nối AI của PC này.';
       render();
     }
     schedule();
+  }
+
+  function renderModelFeedback() {
+    const message = target?.querySelector('#aiConnectionModelFeedback');
+    if (!message) return;
+    message.textContent = modelFeedback?.message || '';
+    message.dataset.state = modelFeedback?.state || '';
   }
 
   function render() {
@@ -85,6 +95,7 @@
     const api = data?.api || {};
     const models = api.credential_accepted ? api.details?.models || [] : [];
     const modelReady = api.credential_accepted && models.length > 0;
+    const selectedModel = modelFeedback?.model ?? settings.api_model;
     const login = codex.login || {};
     const challengeURL = ['https://auth.openai.com/codex/device', 'https://chatgpt.com/codex/device'].includes(login.verification_url?.replace(/\/$/, '')) ? login.verification_url : '';
     const pending = activeLogin(login);
@@ -128,10 +139,11 @@
             <div class="ai-connection-model">
               <select class="input-3d mono" id="aiConnectionModel"${busy || !modelReady ? ' disabled' : ''}>
                 <option value="">${!api.credential_accepted ? 'Xác thực API để tải danh sách model' : !models.length ? 'Chưa có model đọc ảnh được hỗ trợ' : 'Chọn model đọc ảnh'}</option>
-                ${models.map(model => `<option value="${esc(model)}"${model === settings.api_model ? ' selected' : ''}>${esc(model)}</option>`).join('')}
+                ${models.map(model => `<option value="${esc(model)}"${model === selectedModel ? ' selected' : ''}>${esc(model)}</option>`).join('')}
               </select>
-              <button type="button" class="btn-3d" data-ai-action="save-model"${busy || !modelReady ? ' disabled' : ''}>Lưu model</button>
+              <button type="button" class="btn-3d" data-ai-action="save-model" aria-describedby="aiConnectionModelFeedback"${busy || !modelReady ? ' disabled' : ''}>${modelFeedback?.state === 'saving' ? 'Đang lưu…' : 'Lưu model'}</button>
             </div>
+            <p id="aiConnectionModelFeedback" class="ai-connection-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
             ${settings.api_model && !models.includes(settings.api_model) ? `<p>Model đã lưu: ${esc(settings.api_model)}. Kiểm tra API và chọn lại nếu model này không còn trong danh sách.</p>` : ''}
             <p>Danh sách lấy từ API của tài khoản và lọc theo <a href="https://developers.openai.com/api/docs/guides/images-vision" target="_blank" rel="noopener noreferrer">danh mục đọc ảnh OpenAI</a>; không cần nhập tên model. Không hiện model âm thanh, embedding hoặc tạo ảnh. Chưa gửi ảnh kiểm thử hoặc xác minh hạn mức phân tích. Khi phân tích, API dùng cách tính phí riêng của OpenAI Platform.</p>
           </div>
@@ -140,9 +152,10 @@
         <p class="ai-connection-error" role="status">${esc(error)}</p>
         <div class="ai-connection-actions"><button type="button" class="btn-3d" data-ai-action="refresh"${disabled}>${busy ? 'Đang xử lý…' : 'Tải lại trạng thái'}</button></div>
       </section>`;
+    renderModelFeedback();
   }
 
-  async function perform(action, body = {}) {
+  async function perform(action, body = {}, modelToSave = '') {
     if (busy) return;
     const focused = document.activeElement;
     const focusAction = focused?.dataset.aiAction;
@@ -151,15 +164,20 @@
     statusSequence += 1;
     clearTimeout(timer);
     error = '';
+    modelFeedback = modelToSave ? {state:'saving', model:modelToSave, message:'Đang lưu model…'} : null;
     const version = generation;
     render();
     try {
       const next = await request(action, body);
       if (version !== generation) return;
+      if (modelToSave && next.settings?.api_model !== modelToSave) throw new Error('Chưa xác nhận model đã lưu. Tải lại trạng thái để kiểm tra trước khi thử lại.');
       data = next;
+      if (modelToSave) modelFeedback = {state:'success', model:modelToSave, message:`Đã lưu model ${modelToSave} trên PC này.`};
     } catch (reason) {
       if (version !== generation) return;
-      error = reason.message || 'Chưa hoàn tất thao tác AI.';
+      const message = reason.message || 'Chưa hoàn tất thao tác AI.';
+      if (modelToSave) modelFeedback = {state:'error', model:modelToSave, message};
+      else error = message;
     } finally {
       if (version === generation) {
         busy = false;
@@ -175,6 +193,8 @@
     const button = event.target.closest('[data-ai-action]');
     if (!button || button.disabled || busy) return;
     const action = button.dataset.aiAction;
+    modelFeedback = null;
+    renderModelFeedback();
     if (action === 'refresh') { await refresh(); return; }
     if (action === 'copy-install') {
       try { await navigator.clipboard.writeText('npm install -g @openai/codex'); window.showToast?.('Đã chép lệnh cài Codex chính thức.'); }
@@ -193,8 +213,12 @@
       if (window.confirm('Xóa khóa OpenAI đã lưu trong Windows của PC này? Khóa từ môi trường, nếu có, vẫn giữ nguyên.')) await perform(action);
     } else if (action === 'save-model') {
       const model = document.getElementById('aiConnectionModel').value;
-      if (!model) { error = 'Chọn một model đọc ảnh trong danh sách trước khi lưu.'; render(); return; }
-      await perform('settings', {...data.settings, api_model:model});
+      if (!model) {
+        modelFeedback = {state:'error', model:'', message:'Chọn một model đọc ảnh trong danh sách trước khi lưu.'};
+        renderModelFeedback();
+        return;
+      }
+      await perform('settings', {...data.settings, api_model:model}, model);
     } else if (action === 'login') {
       await perform(action, {confirmed:true});
     } else if (action === 'cancel') {
@@ -204,13 +228,21 @@
     }
   }
 
+  function onChange(event) {
+    if (event.target.id !== 'aiConnectionModel') return;
+    modelFeedback = null;
+    renderModelFeedback();
+  }
+
   function mount(element) {
     pause();
     target = element;
     data = null;
     error = '';
+    modelFeedback = null;
     busy = false;
     target.addEventListener('click', onClick);
+    target.addEventListener('change', onChange);
     target.addEventListener('keydown', event => {
       if (!event.target.matches('[role="radio"]') || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
       const choices = [...target.querySelectorAll('[role="radio"]:not(:disabled)')];
