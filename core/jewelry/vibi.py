@@ -613,6 +613,16 @@ class VibiSpeech:
             ).fetchall()
         return {"ok": True, "tasks": [self._public(row) for row in rows]}
 
+    def has_active_tasks(self) -> bool:
+        with self._connection() as connection:
+            return (
+                connection.execute(
+                    "SELECT 1 FROM tasks WHERE state IN "
+                    "('queued','running','pending','processing','submitting','downloading','unknown') LIMIT 1"
+                ).fetchone()
+                is not None
+            )
+
     def _public(self, row) -> dict:
         info = json.loads(row["info"])
         state = row["state"]

@@ -137,6 +137,12 @@ class ServerUpdates:
             state = read_json(self.state_file, {})
             if state.get("state") != "ready":
                 raise ValueError("Chuẩn bị và kiểm tra bản máy chủ trước khi chuyển.")
+            if tuple(map(int, state["version"].split("."))) <= tuple(
+                map(int, VERSION.split("."))
+            ):
+                raise ValueError(
+                    "Gói đã chuẩn bị không mới hơn bản đang chạy. Chọn kiểm tra bản mới trước khi cập nhật."
+                )
             self.maintenance = True
             try:
                 if self.active_requests:
@@ -161,20 +167,7 @@ class ServerUpdates:
                         raise ValueError(
                             "Còn tác vụ máy trạm; chờ hoàn tất trước khi cập nhật máy chủ."
                         )
-                speech = self.hub.studio.speech.recent()
-                if any(
-                    t.get("status")
-                    in {
-                        "queued",
-                        "running",
-                        "pending",
-                        "processing",
-                        "submitting",
-                        "downloading",
-                        "unknown",
-                    }
-                    for t in speech.get("tasks", [])
-                ):
+                if self.hub.studio.speech.has_active_tasks():
                     raise ValueError(
                         "Còn tác vụ giọng đọc; chờ hoàn tất trước khi chuyển."
                     )
