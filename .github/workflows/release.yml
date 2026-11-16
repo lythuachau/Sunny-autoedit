@@ -50,6 +50,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --check ui/editor_local.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --check ui/editor_ai_connection.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --check ui/studio_runtime.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --check ui/source_workspace.js

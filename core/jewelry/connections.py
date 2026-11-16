@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
@@ -14,7 +15,54 @@ SERVICE_CHECKS = {
     "GROQ_API_KEY": ("Groq", "https://api.groq.com/openai/v1/models"),
     "AUDIOLAB_KEY": ("AudioLab", "https://audiolab.tools/v1/usage"),
     "VIBI_API_KEY": ("Vibi", "https://api.vibi.pro/v1/auth/me"),
+    "OPENAI_API_KEY": ("OpenAI", "https://api.openai.com/v1/models"),
 }
+
+VISION_MODEL_FAMILIES = {
+    "gpt-6-astra",
+    "gpt-6.1-sol",
+    "gpt-6.1-terra",
+    "gpt-6-luna",
+    "gpt-5.6-sol",
+    "gpt-5.6-terra",
+    "gpt-5.6-luna",
+    "gpt-5.5",
+    "gpt-5.4",
+    "gpt-5.4-mini",
+    "gpt-5.4-nano",
+    "gpt-5.2",
+    "gpt-5.1",
+    "gpt-5",
+    "gpt-5-mini",
+    "gpt-5-nano",
+    "gpt-4.1",
+    "gpt-4.1-mini",
+    "gpt-4.1-nano",
+    "gpt-4o",
+    "gpt-4o-mini",
+    "o1",
+    "o1-pro",
+    "o3",
+    "o4-mini",
+}
+VISION_CATALOG_URL = "https://developers.openai.com/api/docs/guides/images-vision"
+
+
+def available_vision_models(models: list[dict]) -> list[str]:
+    today = datetime.now(UTC).date().isoformat()
+    return sorted(
+        {
+            model["id"]
+            for model in models
+            if re.sub(r"-\d{4}-\d{2}-\d{2}$", "", model["id"]) in VISION_MODEL_FAMILIES
+            and (
+                model.get("shutdown_date") is None
+                or isinstance(model["shutdown_date"], str)
+                and re.fullmatch(r"\d{4}-\d{2}-\d{2}", model["shutdown_date"])
+                and model["shutdown_date"] > today
+            )
+        }
+    )
 
 
 @dataclass(frozen=True)
@@ -153,6 +201,29 @@ def check_connection(name: str) -> ConnectionResult:
         return result(
             "invalid_response",
             "Phản hồi thiếu cấu trúc dữ liệu dự kiến; chưa xác minh kết nối.",
+        )
+    if name == "OPENAI_API_KEY":
+        models = body.get("data")
+        if (
+            not isinstance(models, list)
+            or len(models) > 2000
+            or any(
+                not isinstance(model, dict)
+                or not isinstance(model.get("id"), str)
+                or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,160}", model["id"])
+                for model in models
+            )
+        ):
+            return result("invalid_response", "OpenAI chưa trả danh sách model hợp lệ.")
+        return result(
+            "connected",
+            "OpenAI chấp nhận khóa. Đã tải các model tài khoản được liệt kê và lọc theo danh mục đọc ảnh của SunnyTool. Chưa gửi ảnh hoặc kiểm tra hạn mức phân tích.",
+            credential_accepted=True,
+            details={
+                "models": available_vision_models(models),
+                "visible_model_count": len(models),
+                "catalog_reference": VISION_CATALOG_URL,
+            },
         )
     if name == "GROQ_API_KEY":
         models = body.get("data")

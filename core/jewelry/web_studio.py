@@ -21,6 +21,7 @@ from pydantic import Field, ValidationError
 
 from draft_ai_agent.config import AgentSettings
 
+from .ai_connections import AIConnections
 from .animations import animation_options
 from .automation import AutomationSettings, PacingSettings
 from .build_runtime import (
@@ -133,6 +134,7 @@ class StudioWebServer:
         self.default_project_root = project_root
         self.jobs = JewelryJobs(self.store_root)
         self.settings = ConfigurationStore(self.store_root)
+        self.ai_connections = AIConnections(self.store_root)
         self.lock = threading.RLock()
         self.sku_confirmations: dict[str, dict] = {}
         self.speech = VibiSpeech(self.store_root / "vibi_speech")
@@ -341,6 +343,9 @@ class StudioWebServer:
                     if path in {"/api/health", "/api/runtime", "/api/editor/server-health"}:
                         self._send_json(200, runtime_status(studio))
                         return
+                    from .ai_connection_http import handle_ai_connection
+                    if handle_ai_connection(studio, self):
+                        return
                     if path.startswith("/api/editor/local/"):
                         from .local_editor_http import handle_local_editor
                         if handle_local_editor(studio, self):
@@ -476,6 +481,7 @@ class StudioWebServer:
                         "/ui/editor_preview_model.js", "/ui/editor_preview_canvas.js",
                         "/ui/editor_presentation_preview.js", "/ui/editor_presentation_preview.css",
                         "/ui/editor_settings_workspace.js", "/ui/editor_settings_workspace.css",
+                        "/ui/editor_ai_connection.js", "/ui/editor_ai_connection.css",
                         "/ui/studio_product_scope.js", "/ui/studio_product_scope.css",
                         "/ui/source_workspace.js", "/ui/source_workspace.css", "/ui/source_hash_worker.js",
                         "/ui/editor_local.js", "/ui/studio_runtime.js", "/ui/editor_embed.js",
@@ -637,6 +643,9 @@ class StudioWebServer:
                         return
                     if studio.mode == "editor-local":
                         self._check_editor_origin()
+                    from .ai_connection_http import handle_ai_connection
+                    if handle_ai_connection(studio, self, post=True):
+                        return
                     if path.startswith("/api/editor/local/"):
                         from .local_editor_http import handle_local_editor
                         if handle_local_editor(studio, self, post=True):
@@ -745,6 +754,12 @@ class StudioWebServer:
                         record = store.save_intent(command) if isinstance(command, IntentCommand) else store.save_identity(command)
                         self._send_json(200, {"ok": True, "record": record})
                         return
+                    if (
+                        path.startswith("/api/settings/credentials/")
+                        and isinstance(data, dict)
+                        and str(data.get("provider") or "").strip() == "OPENAI_API_KEY"
+                    ):
+                        raise ValueError("Quản lý OpenAI trong khung AI đọc hình video tại Thiết lập → Hệ thống của Editor localhost trên PC này.")
                     if (
                         path.startswith("/api/settings/credentials/")
                         and isinstance(data, dict)
@@ -2149,6 +2164,8 @@ class StudioWebServer:
         store = CredentialStore()
         rows = []
         for code, label in PROVIDERS.items():
+            if code == "OPENAI_API_KEY":
+                continue
             has_win = False
             try:
                 has_win = bool(store.read(code))

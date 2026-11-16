@@ -4307,6 +4307,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   }
 
   function closeSettingsModal() {
+    window.SunnyAIConnection?.pause();
     window.SunnyPresentationPreview?.pause();
     document.getElementById('settingsModalOverlay').classList.remove('open');
     document.querySelector('.atelier-shell').inert = false;
@@ -4332,6 +4333,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   }
 
   function switchSettingsTab(tabKey) {
+    window.SunnyAIConnection?.pause();
     tabKey = STG_TABS.includes(tabKey) ? tabKey : 'auto';
     STG.activeTab = tabKey;
     STG_TABS.forEach(k => {
@@ -5841,6 +5843,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     const prefs = (STG.serverData && STG.serverData.preferences) || {};
 
     pane.innerHTML = `
+      <div id="aiConnectionSettings"></div>
       <div class="card-3d" style="margin-bottom:14px;">
         <h3 style="font-size:16px; margin-bottom:6px;">🔐 Kho Khóa Dịch Vụ Âm Thanh (Windows Credential Manager)</h3>
         <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">
@@ -5909,6 +5912,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
         </div>
       </div>
     `;
+    window.SunnyAIConnection?.mount(document.getElementById('aiConnectionSettings'));
   }
 
   async function saveCredentialUI(provider) {
@@ -6775,5 +6779,7 @@ const link = gl => {
 <script src="/ui/source_workspace.js"></script>
 <link rel="stylesheet" href="/ui/editor_settings_workspace.css">
 <script src="/ui/editor_settings_workspace.js"></script>
+<link rel="stylesheet" href="/ui/editor_ai_connection.css">
+<script src="/ui/editor_ai_connection.js"></script>
 </body>
 </html>

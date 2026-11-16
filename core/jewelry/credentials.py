@@ -4,7 +4,12 @@ import ctypes
 import os
 from ctypes import wintypes
 
-PROVIDERS = {"GROQ_API_KEY": "Groq", "AUDIOLAB_KEY": "AudioLab", "VIBI_API_KEY": "Vibi"}
+PROVIDERS = {
+    "GROQ_API_KEY": "Groq",
+    "AUDIOLAB_KEY": "AudioLab",
+    "VIBI_API_KEY": "Vibi",
+    "OPENAI_API_KEY": "OpenAI",
+}
 
 
 class CredentialError(RuntimeError):
@@ -79,7 +84,11 @@ class CredentialStore:
     def write(self, name: str, value: str) -> None:
         target = self._target(name)
         value = value.strip()
-        prefix = {"GROQ_API_KEY": "gsk_", "AUDIOLAB_KEY": "al_"}.get(name, "")
+        prefix = {
+            "GROQ_API_KEY": "gsk_",
+            "AUDIOLAB_KEY": "al_",
+            "OPENAI_API_KEY": "sk-",
+        }.get(name, "")
         if (
             not value.startswith(prefix)
             or not value.isascii()

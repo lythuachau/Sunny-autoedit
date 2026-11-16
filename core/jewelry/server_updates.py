@@ -171,6 +171,10 @@ class ServerUpdates:
                     raise ValueError(
                         "Còn tác vụ giọng đọc; chờ hoàn tất trước khi chuyển."
                     )
+                if self.hub.studio.ai_connections.has_active_login():
+                    raise ValueError(
+                        "Còn lượt đăng nhập Codex; hoàn tất hoặc hủy trước khi cập nhật Editor."
+                    )
                 workspace = Path(state["workspace"]).resolve()
                 if not workspace.is_relative_to((self.root / "versions").resolve()):
                     raise ValueError("Bản máy chủ nằm ngoài thư mục phiên bản.")

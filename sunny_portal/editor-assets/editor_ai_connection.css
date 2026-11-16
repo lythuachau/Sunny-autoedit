@@ -1,0 +1,22 @@
+.ai-connection { margin-bottom: 14px; }
+.ai-connection h3 { margin: 0 0 6px; font-size: 16px; }
+.ai-connection p { margin: 6px 0 12px; color: var(--text-muted); font-size: 12px; line-height: 1.7; }
+.ai-connection-options, .ai-connection-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ai-connection-options { margin: 14px 0; }
+.ai-connection-options button { display: flex; flex: 1 1 170px; flex-direction: column; align-items: flex-start; text-align: left; }
+.ai-connection-options small { display: block; margin-top: 4px; font-size: 11px; font-weight: 400; }
+.ai-connection-panel { padding: 14px; border: 1px solid var(--border-3d); border-radius: 12px; min-width: 0; }
+.ai-connection-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.ai-connection-status .badge-3d { padding: 3px 8px; font-size: 11px; }
+.ai-connection-key { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.ai-connection-key input { flex: 1 1 220px; min-width: 0; }
+.ai-connection-actions button, .ai-connection-actions a { font-size: 12px; text-decoration: none; }
+.ai-connection .field-label { display: block; margin-top: 12px; }
+.ai-connection-model { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.ai-connection-model select { flex: 1 1 210px; min-width: 0; }
+.ai-connection-challenge { margin: 12px 0; padding: 12px; border: 1px solid var(--border-3d); border-radius: 10px; }
+.ai-connection-challenge a { color: var(--gold, #e9ce97); overflow-wrap: anywhere; }
+.ai-connection-code { display: block; margin-top: 8px; font-size: 21px; font-weight: 700; letter-spacing: 2px; user-select: all; }
+.ai-connection-note { margin-top: 12px !important; margin-bottom: 0 !important; }
+.ai-connection-error { color: var(--danger-wall) !important; }
+.ai-connection button:disabled { opacity: .55; cursor: wait; }
