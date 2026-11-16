@@ -135,6 +135,11 @@ $child = $null
 $editorProcess = $null
 $activated = $false
 $oldActive = $null
+$startupTaskName = 'SunnyToolLauncher-' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$startupDescription = 'SunnyTool user launcher: ' + $homePath
+$oldStartupTask = $null
+$startupChanged = $false
+$startupFallback = $false
 $oldDispatch = $null
 $dispatchPath = Join-Path $homePath 'data\agent_jobs\server_active.json'
 $dispatchArchived = $false
@@ -314,18 +319,17 @@ except Exception as error:
     [IO.File]::WriteAllText($wrapper, $wrapperText, [Text.UTF8Encoding]::new($false))
     $bootstrapPython = Assert-ChildPath $destination (Join-Path $destination '.venv\Scripts\pythonw.exe')
     if (-not (Test-Path -LiteralPath $bootstrapPython -PathType Leaf)) { throw 'The installed Python windowed executable is missing.' }
-    Push-Location -LiteralPath $destination
-    try { Invoke-Python $venvPython @('-E', '-B', '-c', 'import sys; from pathlib import Path; from sunny_workstation.local_editor import ensure_launcher; ensure_launcher(Path(sys.argv[1]))', $homePath) }
-    finally { Pop-Location }
     if (-not $SkipRegistration) {
+        $existingTask = Get-ScheduledTask -TaskName $startupTaskName -ErrorAction SilentlyContinue
+        if ($existingTask) {
+            if ($existingTask.Description -ne $startupDescription) { throw 'A different installation owns the SunnyToolLauncher task; it was preserved.' }
+            $oldStartupTask = Export-ScheduledTask -TaskName $startupTaskName
+        }
         $protocol = 'HKCU:\Software\Classes\sunny-editor'
         New-Item -Path "$protocol\shell\open\command" -Force | Out-Null
         Set-Item -Path $protocol -Value 'URL:SunnyTool local Editor'
         New-ItemProperty -Path $protocol -Name 'URL Protocol' -Value '' -PropertyType String -Force | Out-Null
         Set-Item -Path "$protocol\shell\open\command" -Value ('"{0}" -E -B "{1}" --uri "%1"' -f $bootstrapPython, $wrapper)
-        $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-        New-Item -Path $run -Force | Out-Null
-        New-ItemProperty -Path $run -Name 'SunnyToolLauncher' -Value ('"{0}" -E -B "{1}" --serve' -f $bootstrapPython, $wrapper) -PropertyType String -Force | Out-Null
         $shell = New-Object -ComObject WScript.Shell
         foreach ($folder in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('DesktopDirectory'))) {
             if (-not $folder) { continue }
@@ -336,10 +340,61 @@ except Exception as error:
             $shortcut.WindowStyle = 7
             $shortcut.Save()
         }
+        $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+        $action = New-ScheduledTaskAction -Execute $bootstrapPython -Argument ('-E -B "{0}" --serve' -f $wrapper) -WorkingDirectory $homePath
+        $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+        $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+        try {
+            Register-ScheduledTask -TaskName $startupTaskName -Description $startupDescription -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force -ErrorAction Stop | Out-Null
+            $startupChanged = $true
+            Start-ScheduledTask -TaskName $startupTaskName -ErrorAction Stop
+        }
+        catch {
+            if ($_.CategoryInfo.Category -ne [Management.Automation.ErrorCategory]::PermissionDenied -and ($_.Exception.HResult -band 65535) -ne 5) { throw }
+            $startupFallback = $true
+            $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+            New-Item -Path $run -Force | Out-Null
+            New-ItemProperty -Path $run -Name 'SunnyToolLauncher' -Value ('"{0}" -E -B "{1}" --serve' -f $bootstrapPython, $wrapper) -PropertyType String -Force | Out-Null
+            Write-Warning 'Task Scheduler permission was denied. User-logon startup is registered in HKCU instead; no administrative permission or system policy was changed. After a remote SSH installation, use the desktop shortcut in the signed-in Windows session or sign in again.'
+        }
+        if (-not $startupFallback) {
+            $launcherReady = $false
+            for ($attempt = 0; $attempt -lt 40; $attempt++) {
+                Start-Sleep -Milliseconds 500
+                try {
+                    $report = Invoke-RestMethod -Uri 'http://127.0.0.1:8784/health' -TimeoutSec 1 -MaximumRedirection 0
+                    if ($report.application -eq 'SunnyTool' -and $report.launcher -eq $true -and $report.runtime_schema -eq 1 -and $report.mode -eq 'editor-local' -and $report.version -eq $manifest.version) { $launcherReady = $true; break }
+                }
+                catch { }
+            }
+            if (-not $launcherReady) { throw 'Launcher did not start in the interactive Windows session. Sign in as the selected Windows user and retry; active.json will be restored.' }
+        }
     }
+    Push-Location -LiteralPath $destination
+    try { Invoke-Python $venvPython @('-E', '-B', '-c', 'import sys; from pathlib import Path; from sunny_workstation.local_editor import ensure_launcher; ensure_launcher(Path(sys.argv[1]))', $homePath) }
+    finally { Pop-Location }
+    if (-not $SkipRegistration -and -not $startupFallback) {
+        $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+        $oldRun = Get-ItemProperty -LiteralPath $run -Name 'SunnyToolLauncher' -ErrorAction SilentlyContinue
+        if ($oldRun -and $oldRun.SunnyToolLauncher.Contains($wrapper)) {
+            Remove-ItemProperty -LiteralPath $run -Name 'SunnyToolLauncher'
+        }
+    }
+    Write-JsonAtomic (Join-Path $homePath 'startup.json') @{ mode = $(if ($SkipRegistration) { 'manual' } elseif ($startupFallback) { 'user-run' } else { 'interactive-task' }); version = $manifest.version }
     Write-Output "Installed SunnyTool Editor $($manifest.version). Launcher is ready. Open SunnyTool Editor from the desktop or Start Menu to start http://127.0.0.1:8782/editor"
 }
 catch {
+    if ($startupChanged) {
+        try {
+            $task = Get-ScheduledTask -TaskName $startupTaskName -ErrorAction SilentlyContinue
+            if ($task -and $task.Description -eq $startupDescription) {
+                if ($oldStartupTask) { Register-ScheduledTask -TaskName $startupTaskName -Xml $oldStartupTask -Force | Out-Null }
+                else { Unregister-ScheduledTask -TaskName $startupTaskName -Confirm:$false }
+            }
+        }
+        catch { Write-Warning 'Inspect the SunnyToolLauncher user task; unrelated tasks were preserved.' }
+    }
     if ($activated) {
         if ($child) {
             try {
