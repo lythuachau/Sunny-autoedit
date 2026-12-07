@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -64,4 +64,18 @@ jobs:
           python -B scripts/package_release.py --output dist
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B -c "from pathlib import Path; import tempfile; from core.jewelry.draft import ensure_native_template; from sunny_workstation.common import extract_archive; from sunny_workstation.updater import validate_release; p=Path(tempfile.mkdtemp()); ensure_native_template(p/'template'); [(extract_archive(Path('dist')/('sunny-'+k+'.zip'),p/k,code=True),validate_release(p/k,kind=k)) for k in ('workstation','server','editor')]"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Publish GitHub Release assets on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag >$null 2>&1
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag dist/sunny-editor.zip dist/sunny-portal.zip dist/sunny-server.zip dist/sunny-workstation.zip --clobber
+          } else {
+            gh release create $tag dist/sunny-editor.zip dist/sunny-portal.zip dist/sunny-server.zip dist/sunny-workstation.zip --title "SunnyTool $tag" --generate-notes --latest
+          }
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
