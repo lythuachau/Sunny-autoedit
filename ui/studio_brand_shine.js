@@ -7,7 +7,7 @@
     let phase = 0;
     let frame = 0;
     let previousTime = null;
-    const enabled = () => document.body.dataset.uiMotion !== 'still' && !document.hidden && !reducedMotion.matches && !forcedColors.matches;
+    const enabled = () => document.body.dataset.uiMotion !== 'still' && document.documentElement.dataset.wbActive !== '1' && !document.hidden && !reducedMotion.matches && !forcedColors.matches;
     const stop = () => {
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
@@ -29,6 +29,7 @@
       if (!frame) frame = requestAnimationFrame(paint);
     };
     new MutationObserver(synchronize).observe(document.body, { attributes: true, attributeFilter: ['data-ui-motion'] });
+    new MutationObserver(synchronize).observe(document.documentElement, { attributes: true, attributeFilter: ['data-wb-active'] });
     document.addEventListener('visibilitychange', synchronize);
     reducedMotion.addEventListener('change', synchronize);
     forcedColors.addEventListener('change', synchronize);

@@ -11,8 +11,17 @@ SKIN_PARAMETERS = {
     "smooth": "smooth",
     "whitening": "whitening",
     "blemish": "acne_removal",
+    "remove": "acne_removal",
     "wrinkle": "wrinkle_removal",
+    "face_lift": "face_lift",
+    "even": "even",
+    "plump": "plump",
+    "dewrinkle": "dewrinkle",
+    "bright_eye": "bright_eye",
+    "dark_circle": "dark_circle",
+    "white_teeth": "white_teeth",
 }
+BEAUTY_GROUPS = ("skin", "shape", "makeup", "body")
 BASIC_PARAMETERS = {
     "exposure": "brightness",
     "tint": "tone",
@@ -60,19 +69,42 @@ def prepare_configuration(
         raise ValueError("Chưa có video để áp cấu hình bằng request")
     basic = {}
     hsl = defaultdict(dict)
-    skin = {}
+    beauty_map: dict[tuple[str, str], float] = {}
     applied = []
     pending = []
     for target in configuration.targets:
         group, name = target.key.split(".", 1)
         reason = "Chưa có ánh xạ request đã đối chiếu; cần kiểm tra trên CapCut PC"
         supported = False
-        if group == "skin" and name in SKIN_PARAMETERS:
-            supported = 0 <= target.value <= 100
-            if supported:
-                skin[name] = target.value
-            else:
-                reason = "Giá trị Làn da nằm ngoài miền 0–100 của adapter"
+        if group == "skin":
+            canonical_skin = SKIN_PARAMETERS.get(name, name)
+            try:
+                m = beauty.find_beauty_type("skin", canonical_skin)
+                has_meta = bool(getattr(m, "supported", True) and getattr(m, "resource_id", ""))
+            except Exception:
+                has_meta = False
+            if has_meta:
+                supported = 0 <= target.value <= 100
+                if supported:
+                    pair = ("skin", canonical_skin)
+                    if pair not in beauty_map or target.value != 0:
+                        beauty_map[pair] = target.value
+                else:
+                    reason = "Giá trị Làn da nằm ngoài miền 0–100 của adapter"
+        elif group in {"shape", "makeup", "body"}:
+            try:
+                m = beauty.find_beauty_type(group, name)
+                has_meta = bool(getattr(m, "supported", True) and getattr(m, "resource_id", ""))
+            except Exception:
+                has_meta = False
+            if has_meta:
+                supported = 0 <= target.value <= 100
+                if supported:
+                    pair = (group, name)
+                    if pair not in beauty_map or target.value != 0:
+                        beauty_map[pair] = target.value
+                else:
+                    reason = f"Giá trị {group} nằm ngoài miền 0–100 của adapter"
         elif group == "basic":
             canonical = BASIC_PARAMETERS.get(
                 name, colors.COLOR_PARAM_ALIASES.get(name, name)
@@ -122,8 +154,8 @@ def prepare_configuration(
     by_id = {item["id"]: item for item in effects}
     for segment in videos:
         refs = segment.setdefault("extra_material_refs", [])
-        for key, value in skin.items():
-            meta = beauty.find_beauty_type("skin", SKIN_PARAMETERS[key])
+        for (b_group, b_key), value in beauty_map.items():
+            meta = beauty.find_beauty_type(b_group, b_key)
             ids = {
                 meta.resource_id,
                 meta.capcut_resource_id,
@@ -184,16 +216,37 @@ def prepare_configuration(
                     raise ValueError(
                         f"Đọc lại HSL {channel}.{field} chưa khớp cấu hình"
                     )
-        for key, expected in skin.items():
-            meta = beauty.find_beauty_type("skin", SKIN_PARAMETERS[key])
+        for (b_group, b_key), expected in beauty_map.items():
+            meta = beauty.find_beauty_type(b_group, b_key)
+            ids = {
+                meta.resource_id,
+                meta.capcut_resource_id,
+                meta.third_resource_id,
+            } - {""}
             matches = [
                 by_id[ref]
                 for ref in segment["extra_material_refs"]
-                if by_id.get(ref, {}).get("resource_id") == meta.resource_id
+                if by_id.get(ref, {}).get("resource_id") in ids
             ]
-            actual = float(matches[0].get("value", 0)) * 100 if matches else 0
-            if not math.isclose(actual, expected, abs_tol=1e-6):
-                raise ValueError(f"Đọc lại Làn da {key} chưa khớp cấu hình")
+            actual = 0.0
+            if matches:
+                eff = matches[0]
+                mode = getattr(meta, "intensity_mode", "value")
+                if mode == "adjust_param":
+                    pname = getattr(meta, "adjust_param_name", "")
+                    ap = eff.get("adjust_params") or []
+                    hit = next((p for p in ap if not pname or p.get("name") == pname), None)
+                    actual = float(hit.get("value", 0)) * 100 if hit else 0.0
+                elif mode == "face_adjust":
+                    pname = getattr(meta, "face_adjust_param_name", "")
+                    fap = eff.get("face_adjust_params") or []
+                    sub = fap[0].get("adjust_params", []) if fap else []
+                    hit = next((p for p in sub if not pname or p.get("name") == pname), None)
+                    actual = float(hit.get("value", 0)) * 100 if hit else 0.0
+                else:
+                    actual = float(eff.get("value", 0)) * 100
+            if not math.isclose(actual, expected, abs_tol=1e-4):
+                raise ValueError(f"Đọc lại Làm đẹp {b_group}.{b_key} chưa khớp cấu hình (actual={actual}, expected={expected})")
     report = capabilities() | {
         "configuration_fingerprint": configuration.fingerprint(),
         "selected_video_count": len(videos),

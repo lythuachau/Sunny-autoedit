@@ -1,8 +1,10 @@
-﻿# AutoCapSync Pro
-# Tương thích Python 3.11 - 3.14 (không cần torch/av/whisper)
+﻿# AutoCapSync Pro / Sunny Editor Studio v1.4.0
+# Tương thích Python 3.12 - 3.14 (không cần torch/av/whisper)
 customtkinter>=5.2.2
 requests>=2.32
 pillow>=10.4
+numpy>=2.1,<3
+imageio-ffmpeg>=0.5,<1
 python-dotenv>=1.0
 pydantic>=2.13,<3
 pymediainfo>=7,<8
@@ -11,6 +13,5 @@ defusedxml>=0.7.1,<0.8
 fastapi>=0.139,<1
 uvicorn>=0.51,<1
 python-multipart==0.0.33
-# Yêu cầu hệ thống: ffmpeg/ffprobe cho metadata, audio phân tích và ảnh kiểm tra B-roll
-
 cryptography>=49,<50
+# Yêu cầu hệ thống trên máy mới: Python 3.12-3.14 + ffmpeg & ffprobe trong PATH

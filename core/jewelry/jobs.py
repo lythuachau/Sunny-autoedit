@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Callable
 from pathlib import Path
 from uuid import uuid4
 
@@ -51,9 +52,19 @@ VOICE_EXTENSIONS = {
 
 
 class JewelryJobs:
-    def __init__(self, root: Path):
+    def __init__(
+        self,
+        root: Path,
+        *,
+        visual_plan_guard: Callable[[JewelryJob, JewelryPlan], dict] | None = None,
+        skills=None,
+    ):
+        from .skills import SkillRegistry
+
+        self.visual_plan_guard = visual_plan_guard
         self.base = JobStore(root.resolve())
         self.ledger = SourceLedger(self.base.path)
+        self.skills = skills or SkillRegistry(self.base.root / "skills_registry.json")
         with self.base.connect() as connection:
             connection.execute(
                 "CREATE TABLE IF NOT EXISTS jewelry_batches (id TEXT PRIMARY KEY, request TEXT NOT NULL)"
@@ -62,6 +73,19 @@ class JewelryJobs:
                 "CREATE TABLE IF NOT EXISTS jewelry_jobs (id TEXT PRIMARY KEY, batch_id TEXT NOT NULL, data TEXT NOT NULL)"
             )
             connection.commit()
+
+    def _validate_visual_plan(self, job: JewelryJob, plan: JewelryPlan) -> dict:
+        if not (
+            job.verification.get("visual_draft")
+            or (plan.product_scope or {}).get("visual_draft")
+            or any((shot.source_evidence or {}).get("visual") for shot in plan.shots)
+        ):
+            return {}
+        if self.visual_plan_guard is None:
+            raise ValueError(
+                "Nháp theo quan sát cần bộ kiểm chứng hiện hành; chưa dựng hoặc đổi kế hoạch."
+            )
+        return self.visual_plan_guard(job, plan)
 
     def create(self, request: JewelryRequest, *, replace_completed: bool = False) -> dict:
         if request.script_mode == "package":
@@ -277,6 +301,32 @@ class JewelryJobs:
             ).fetchall()
         return [JewelryJob.model_validate_json(row[0]) for row in rows]
 
+    def list_with_requests(
+        self, *, limit: int | None = None
+    ) -> tuple[list[JewelryJob], dict[str, JewelryRequest]]:
+        query = "SELECT data FROM jewelry_jobs ORDER BY rowid DESC"
+        params: tuple = ()
+        if limit is not None:
+            query += " LIMIT ?"
+            params = (int(limit),)
+        with self.base.connect() as connection:
+            job_rows = connection.execute(query, params).fetchall()
+            jobs = [JewelryJob.model_validate_json(row[0]) for row in job_rows]
+            batch_ids = sorted({job.batch_id for job in jobs if job.batch_id})
+            requests_by_batch: dict[str, JewelryRequest] = {}
+            for idx in range(0, len(batch_ids), 500):
+                chunk = batch_ids[idx : idx + 500]
+                placeholders = ",".join("?" for _ in chunk)
+                batch_rows = connection.execute(
+                    f"SELECT id, request FROM jewelry_batches WHERE id IN ({placeholders})",
+                    tuple(chunk),
+                ).fetchall()
+                for batch_id, req_json in batch_rows:
+                    requests_by_batch[batch_id] = JewelryRequest.model_validate_json(
+                        req_json
+                    )
+        return jobs, requests_by_batch
+
     def _update(
         self, job: JewelryJob, state: str, message: str, **updates
     ) -> JewelryJob:
@@ -340,17 +390,43 @@ class JewelryJobs:
             job, "audio_running", "Groq → đối chiếu kịch bản → AudioLab → cắt audio"
         )
         try:
+            without_sheet = ""
+            if request.script_mode == "none":
+                without_sheet = (
+                    "Người dùng chọn dựng cả lô không dùng sheet; chưa đối chiếu kịch bản"
+                )
+            elif request.script_mode == "package" and not str(job.script_text or "").strip():
+                without_sheet = (
+                    "Hồ sơ chỉ có audio (chưa nhập kịch bản); tự tạo phụ đề và tiêu đề từ giọng đọc"
+                )
             result = analyze_source(
                 job.source_path,
                 self.base.root,
                 approved_external=request.external_audio_approved and not cached_only,
                 pilot_without_sheet_approval=request.pilot_without_sheet_approval,
-                without_sheet_approval="Người dùng chọn dựng cả lô không dùng sheet; chưa đối chiếu kịch bản"
-                if request.script_mode == "none"
-                else "",
+                without_sheet_approval=without_sheet,
                 script_text=job.script_text,
                 artifact_root=self.base.folder(job_id),
             )
+            if request.script_mode == "package" and job.content_id:
+                try:
+                    t_path = Path(result["audio_plan_path"]).parent / "transcript.json"
+                    if t_path.is_file():
+                        from .project import ProjectT, derive_smart_title
+
+                        tr_obj = Transcript.model_validate_json(
+                            t_path.read_text(encoding="utf-8")
+                        )
+                        smart_t = derive_smart_title(tr_obj.text or "")
+                        if smart_t:
+                            ProjectT(request.project_root).update_content_auto_title(
+                                job.content_id,
+                                smart_t,
+                                transcript_preview=(tr_obj.text or "")[:400],
+                                source="auto_from_audio",
+                            )
+                except Exception:
+                    pass
             return self._update(
                 job,
                 result["state"],
@@ -1119,9 +1195,21 @@ class JewelryJobs:
     def _build_weighted_words(tokens: list[str], total_dur_us: int) -> list:
         from .models import Word
 
-        clean_tokens = [t for t in tokens if t.strip()] or ["voice"]
+        if total_dur_us <= 0:
+            return []
+        clean_tokens = [t.strip() for t in tokens if t and t.strip()] or ["voice"]
+        if len(clean_tokens) > total_dur_us:
+            bucket_count = total_dur_us
+            grouped_tokens: list[str] = []
+            for idx in range(bucket_count):
+                lo = (idx * len(clean_tokens)) // bucket_count
+                hi = ((idx + 1) * len(clean_tokens)) // bucket_count
+                grouped_tokens.append(" ".join(clean_tokens[lo:hi]))
+        else:
+            grouped_tokens = clean_tokens
+
         weights = []
-        for tok in clean_tokens:
+        for tok in grouped_tokens:
             core_len = max(2, len(re.sub(r"[^\wÀ-ỹ]", "", tok)))
             pause_bonus = (
                 6
@@ -1132,16 +1220,16 @@ class JewelryJobs:
         w_total = sum(weights) or 1
         words = []
         cursor = 0
-        for idx, (tok, w) in enumerate(zip(clean_tokens, weights)):
-            if idx == len(clean_tokens) - 1:
+        for idx, (tok, w) in enumerate(zip(grouped_tokens, weights)):
+            remaining_slots = len(grouped_tokens) - 1 - idx
+            if idx == len(grouped_tokens) - 1:
                 w_end = total_dur_us
             else:
                 dur = max(1, round(total_dur_us * (w / w_total)))
-                w_end = min(total_dur_us - (len(clean_tokens) - 1 - idx), cursor + dur)
-            if w_end <= cursor:
-                w_end = cursor + 1
+                max_end = total_dur_us - remaining_slots
+                w_end = max(cursor + 1, min(max_end, cursor + dur))
             words.append(Word(start_us=cursor, end_us=w_end, text=tok))
-            cursor = min(w_end, max(0, total_dur_us - 1))
+            cursor = w_end
         return words
 
     def _prepare_auto_audio_plan(
@@ -1152,26 +1240,75 @@ class JewelryJobs:
     ) -> tuple[AudioEditPlan, Path, dict]:
         import subprocess
 
-        from .media import prepare_audio, probe_media
-        from .models import SourceSpan, TimeRange, Word
+        from .media import load_cached_audio_chunks, prepare_audio, probe_media
+        from .models import SourceSpan, TimeRange, Transcript, Word
         from .providers import AudioProviders, ProviderCache, environment_key
 
         src_file = input_path(job.source_path)
         media = probe_media(src_file)
         folder = self.base.folder(job.job_id)
+        a_dir = folder / "audio" / media.sha256
         tokens = [t for t in job.script_text.split() if t.strip()] or ["voice"]
 
         offline_audio = os.environ.get("CAPCUT_JEWELRY_OFFLINE_AUDIO", "").strip() == "1"
         has_groq = False if offline_audio else bool(environment_key("GROQ_API_KEY"))
         has_audiolab = False if offline_audio else bool(environment_key("AUDIOLAB_KEY"))
+        glossary_text = ""
+        pref_path = self.base.root / "jewelry_form_preferences.json"
+        if pref_path.is_file():
+            try:
+                prefs = json.loads(pref_path.read_text(encoding="utf-8"))
+                if isinstance(prefs, dict):
+                    glossary_text = str(prefs.get("stt_glossary") or "")
+            except (OSError, ValueError):
+                glossary_text = ""
 
-        # Tier 1: Full Groq Whisper + AudioLab speech/silence pipeline if smart_audio_trim & keys exist
+        auto_title_updated = ""
+
+        def _maybe_update_auto_title(transcript_text: str) -> None:
+            nonlocal auto_title_updated
+            clean_src = str(transcript_text or "").strip()
+            if not clean_src or not job.content_id or job.script_text.strip():
+                return
+            try:
+                from .folder_intake import apply_stt_glossary
+                from .project import ProjectT, derive_smart_title
+
+                req = self.request(job.batch_id)
+                if req.script_mode != "package" or not req.project_root:
+                    return
+                heard = apply_stt_glossary(clean_src, glossary_text).strip()
+                if not heard:
+                    return
+                smart = derive_smart_title(heard)
+                if not smart:
+                    return
+                res_pkt = ProjectT(req.project_root).update_content_auto_title(
+                    job.content_id,
+                    smart,
+                    transcript_preview=heard[:400],
+                    source="auto_from_audio",
+                )
+                if isinstance(res_pkt, dict) and res_pkt.get("title_source") == "auto_from_audio":
+                    auto_title_updated = str(res_pkt.get("title") or smart)
+            except Exception:
+                pass
+
+        # Tier 1: Full Groq Whisper + AudioLab speech/silence pipeline (works both with script and audio-only)
+        tier1_transcribe_failed = False
+        audio_fallback = ""
         if smart_audio_trim and has_groq and has_audiolab:
+            without_sheet = (
+                ""
+                if job.script_text.strip()
+                else "Hồ sơ chỉ có audio (chưa nhập kịch bản); tự tạo phụ đề và tiêu đề từ giọng đọc"
+            )
             try:
                 res = analyze_source(
                     str(src_file),
                     self.base.root,
                     approved_external=True,
+                    without_sheet_approval=without_sheet,
                     script_text=job.script_text,
                     artifact_root=folder,
                 )
@@ -1185,11 +1322,26 @@ class JewelryJobs:
                         2,
                     )
                     if trimmed_sec > 0 or len(loaded.mapped_words) >= max(2, len(tokens) // 2):
+                        tr_file = out_p.parent / "transcript.json"
+                        tr_full_text = " ".join(w.text for w in loaded.mapped_words)
+                        if tr_file.is_file():
+                            try:
+                                tr_obj = Transcript.model_validate_json(
+                                    tr_file.read_text(encoding="utf-8")
+                                )
+                                tr_full_text = tr_obj.text or tr_full_text
+                            except Exception:
+                                pass
+                        _maybe_update_auto_title(tr_full_text)
                         return (
                             loaded,
                             out_p,
                             {
                                 "audio_engine": "groq_audiolab",
+                                "stt_provider": "groq/whisper-large-v3",
+                                "speech_detector": "audiolab/k2",
+                                "recognized_word_count": len(loaded.mapped_words),
+                                "auto_title": auto_title_updated,
                                 "trimmed_silence_sec": trimmed_sec,
                                 "voice_segments": len(loaded.spans),
                                 "sheet_status": loaded.sheet_status,
@@ -1197,7 +1349,12 @@ class JewelryJobs:
                             },
                         )
             except Exception as error:
-                audio_fallback = f"Groq/AudioLab chưa hoàn tất ({type(error).__name__}); dùng nhánh dự phòng."
+                audio_fallback = (
+                    f"Groq/AudioLab chưa hoàn tất ({type(error).__name__}: {str(error)[:140]}); "
+                    "dùng nhánh dự phòng."
+                )
+                if not (a_dir / "transcript.json").is_file():
+                    tier1_transcribe_failed = True
 
         # Tier 2: FFmpeg acoustic silence trimming (+ optional Groq Whisper word alignment)
         spans: list[SourceSpan] = [
@@ -1303,50 +1460,77 @@ class JewelryJobs:
         mapped_words = self._build_weighted_words(tokens, edited_dur_us)
 
         if smart_audio_trim and has_groq:
-            provider = AudioProviders(ProviderCache(self.base.root / "cache"))
-            try:
-                a_dir = folder / "audio" / media.sha256
-                chunks = prepare_audio(media, a_dir)
-                tr = provider.transcribe(media, chunks, approved=True)
-                remapped: list[Word] = []
-                for w in tr.words:
-                    # Project source word timestamps onto kept spans
-                    t_s = None
-                    t_e = None
-                    for sp in spans:
-                        ov_s = max(w.start_us, sp.source_start_us)
-                        ov_e = min(w.end_us, sp.source_end_us)
-                        if ov_e > ov_s:
-                            proj_s = sp.target_start_us + (ov_s - sp.source_start_us)
-                            proj_e = sp.target_start_us + (ov_e - sp.source_start_us)
-                            t_s = proj_s if t_s is None else min(t_s, proj_s)
-                            t_e = proj_e if t_e is None else max(t_e, proj_e)
-                    if t_s is not None and t_e is not None and t_e > t_s:
-                        remapped.append(
-                            Word(
-                                start_us=max(0, min(t_s, edited_dur_us - 1)),
-                                end_us=min(edited_dur_us, max(t_s + 1, t_e)),
-                                text=w.text,
-                            )
-                        )
-                if remapped:
-                    from .scripts import compare_script
-
-                    comparison = compare_script(tr, job.script_text)
-                    write_json(a_dir / "script_comparison.json", comparison)
-                    write_json(a_dir / "transcript.json", tr.model_dump())
-                    sheet_status = comparison["status"]
-                    timing_source = "recognized_words"
-                    mapped_words = remapped
-                    audio_engine = (
-                        "groq_whisper+ffmpeg_trim"
-                        if removed
-                        else "groq_whisper"
+            tr: Transcript | None = None
+            transcript_path = a_dir / "transcript.json"
+            if transcript_path.is_file():
+                try:
+                    cached_tr = Transcript.model_validate_json(
+                        transcript_path.read_text(encoding="utf-8")
                     )
-            except Exception:
-                pass
-            finally:
-                provider.session.close()
+                    if cached_tr.source_hash == media.sha256:
+                        tr = cached_tr
+                except Exception:
+                    tr = None
+            if tr is None and not tier1_transcribe_failed:
+                provider = AudioProviders(ProviderCache(self.base.root / "cache"))
+                try:
+                    chunks = load_cached_audio_chunks(media, a_dir)
+                    if chunks is None:
+                        chunks = prepare_audio(media, a_dir)
+                    tr = provider.transcribe(media, chunks, approved=True)
+                except Exception as exc:
+                    audio_fallback = (
+                        f"Groq Whisper chưa hoàn tất ({type(exc).__name__}: {str(exc)[:140]}); "
+                        "dùng phụ đề ước lượng."
+                    )
+                    tr = None
+                finally:
+                    provider.session.close()
+            if tr is not None:
+                try:
+                    remapped: list[Word] = []
+                    for w in tr.words:
+                        # Project source word timestamps onto kept spans
+                        t_s = None
+                        t_e = None
+                        for sp in spans:
+                            ov_s = max(w.start_us, sp.source_start_us)
+                            ov_e = min(w.end_us, sp.source_end_us)
+                            if ov_e > ov_s:
+                                proj_s = sp.target_start_us + (ov_s - sp.source_start_us)
+                                proj_e = sp.target_start_us + (ov_e - sp.source_start_us)
+                                t_s = proj_s if t_s is None else min(t_s, proj_s)
+                                t_e = proj_e if t_e is None else max(t_e, proj_e)
+                        if t_s is not None and t_e is not None and t_e > t_s:
+                            remapped.append(
+                                Word(
+                                    start_us=max(0, min(t_s, edited_dur_us - 1)),
+                                    end_us=min(edited_dur_us, max(t_s + 1, t_e)),
+                                    text=w.text,
+                                )
+                            )
+                    if remapped:
+                        if job.script_text.strip():
+                            from .scripts import compare_script
+
+                            comparison = compare_script(tr, job.script_text)
+                            write_json(a_dir / "script_comparison.json", comparison)
+                            sheet_status = comparison["status"]
+                        else:
+                            sheet_status = "not_provided"
+                        if not transcript_path.is_file():
+                            write_json(transcript_path, tr.model_dump())
+                        _maybe_update_auto_title(tr.text or " ".join(w.text for w in remapped))
+                        timing_source = "recognized_words"
+                        mapped_words = remapped
+                        audio_engine = (
+                            "groq_whisper+ffmpeg_trim"
+                            if removed
+                            else "groq_whisper"
+                        )
+                        audio_fallback = ""
+                except Exception:
+                    pass
 
         plan_obj = AudioEditPlan(
             source_path=str(src_file),
@@ -1357,6 +1541,11 @@ class JewelryJobs:
             removed=removed,
             mapped_words=mapped_words,
             sheet_status=sheet_status,
+            sheet_exception=(
+                "Hồ sơ chỉ có audio (chưa nhập kịch bản); tự tạo phụ đề và tiêu đề từ giọng đọc"
+                if sheet_status == "not_provided"
+                else ""
+            ),
         )
         local_plan_path = folder / f"local_audio_r{job.revision}.json"
         write_json(local_plan_path, plan_obj.model_dump())
@@ -1368,11 +1557,14 @@ class JewelryJobs:
             local_plan_path,
             {
                 "audio_engine": audio_engine,
+                "stt_provider": "groq/whisper-large-v3" if timing_source == "recognized_words" else "",
+                "recognized_word_count": len(mapped_words) if timing_source == "recognized_words" else 0,
+                "auto_title": auto_title_updated,
                 "trimmed_silence_sec": trimmed_sec,
                 "voice_segments": len(spans),
                 "sheet_status": sheet_status,
                 "timing_source": timing_source,
-                "audio_fallback": locals().get("audio_fallback", ""),
+                "audio_fallback": audio_fallback,
             },
         )
 
@@ -1386,6 +1578,8 @@ class JewelryJobs:
         use_latest_settings: bool = True,
         strict_sku_match: bool = False,
         smart_audio_trim: bool = False,
+        inspect_frames: bool = False,
+        use_ai_semantic: bool = False,
     ) -> JewelryJob:
         from .settings import ConfigurationStore
 
@@ -1437,6 +1631,36 @@ class JewelryJobs:
                     smart_audio_trim=bool(smart_audio_trim or auto_captions_on),
                 )
             )
+            audio_hook_res = self.skills.run_hook(
+                "audio_prep",
+                {
+                    "job": job.model_dump(),
+                    "audio_plan": local_audio.model_dump(),
+                    "audio_prep_meta": dict(audio_prep_meta),
+                },
+            )
+            if isinstance(audio_hook_res.get("audio_prep_meta"), dict):
+                audio_prep_meta.update(audio_hook_res["audio_prep_meta"])
+            if isinstance(audio_hook_res.get("audio_plan"), dict):
+                raw_ap = audio_hook_res["audio_plan"]
+                orig_ap = local_audio.model_dump()
+                ap_candidate = {
+                    k: v for k, v in raw_ap.items() if k in AudioEditPlan.model_fields
+                }
+                if ap_candidate != orig_ap:
+                    try:
+                        validated_audio = AudioEditPlan.model_validate(ap_candidate)
+                        local_audio = validated_audio
+                        write_json(local_plan_path, local_audio.model_dump())
+                    except (ValueError, TypeError) as exc:
+                        audio_prep_meta["audio_hook_validation_error"] = str(exc)
+                ap_extra = {
+                    k: v for k, v in raw_ap.items() if k not in AudioEditPlan.model_fields
+                }
+                if ap_extra:
+                    audio_prep_meta["audio_hook_metadata"] = ap_extra
+            if audio_hook_res.get("skills_trace"):
+                audio_prep_meta["audio_skills_trace"] = audio_hook_res["skills_trace"]
             job = self._update(
                 job,
                 "audio_ready",
@@ -1448,7 +1672,54 @@ class JewelryJobs:
         from .product_planning import auto_plan
 
         library, request = self._project_library(job)
-        return auto_plan(self, job, request, library)
+        planned = auto_plan(
+            self,
+            job,
+            request,
+            library,
+            inspect_frames=inspect_frames,
+            use_ai_semantic=use_ai_semantic,
+        )
+        if planned.plan_path and Path(planned.plan_path).is_file():
+            try:
+                plan_dict = json.loads(Path(planned.plan_path).read_text(encoding="utf-8"))
+                shot_hook_res = self.skills.run_hook(
+                    "plan_shots",
+                    {
+                        "job": planned.model_dump(),
+                        "plan": plan_dict,
+                        "project_root": request.project_root,
+                    },
+                )
+                extra_verif: dict = {}
+                if isinstance(shot_hook_res.get("plan"), dict):
+                    raw_plan = shot_hook_res["plan"]
+                    plan_candidate = {
+                        k: v for k, v in raw_plan.items() if k in JewelryPlan.model_fields
+                    }
+                    if plan_candidate != plan_dict:
+                        try:
+                            validated_plan = JewelryPlan.model_validate(plan_candidate)
+                            write_json(Path(planned.plan_path), validated_plan.model_dump())
+                        except (ValueError, TypeError) as exc:
+                            extra_verif["plan_hook_validation_error"] = str(exc)
+                    plan_extra = {
+                        k: v for k, v in raw_plan.items() if k not in JewelryPlan.model_fields
+                    }
+                    if plan_extra:
+                        extra_verif["plan_hook_metadata"] = plan_extra
+                if shot_hook_res.get("skills_trace"):
+                    extra_verif["plan_skills_trace"] = shot_hook_res["skills_trace"]
+                if extra_verif:
+                    planned = self._update(
+                        planned,
+                        planned.state,
+                        planned.message,
+                        verification=planned.verification | extra_verif,
+                    )
+            except (OSError, ValueError):
+                pass
+        return planned
 
     def sheet_context(self, batch_id: str) -> dict:
         request = self.request(batch_id)
@@ -1609,8 +1880,14 @@ class JewelryJobs:
         )
         return {"job_state": changed.state, "job_revision": changed.revision, **result}
 
-    def set_plan(self, job_id: str, plan: JewelryPlan) -> JewelryJob:
+    def set_plan(
+        self, job_id: str, plan: JewelryPlan, *, expected_revision: int | None = None
+    ) -> JewelryJob:
         job = self.get(job_id)
+        if expected_revision is not None and expected_revision != job.revision:
+            raise ValueError(
+                "Tác vụ đã đổi sau khi chuẩn bị cảnh; giữ nguyên kế hoạch mới hơn."
+            )
         if job.state not in {"audio_ready", "needs_sources", "plan_ready"}:
             raise ValueError("Hoàn tất audio trước khi lập kế hoạch B-roll")
         if (plan.job_id, plan.batch_id) != (job.job_id, job.batch_id):
@@ -1692,6 +1969,7 @@ class JewelryJobs:
         if request.script_mode == "package":
             library, request = self._project_library(job)
             library.validate_plan(job, request, plan)
+        visual_record = self._validate_visual_plan(job, plan)
         previous_state = job.state
         job = self._update(job, "planning", "Đang chốt kế hoạch và cấp nguồn cho lô")
         try:
@@ -1730,6 +2008,7 @@ class JewelryJobs:
                 plan_path=str(path),
                 verification=job.verification
                 | caption_record
+                | ({"visual_draft": visual_record} if visual_record else {})
                 | (
                     {"usage_mirror_pending": False, "usage_mirror_error": ""}
                     if request.script_mode == "package"
@@ -1840,6 +2119,7 @@ class JewelryJobs:
         if request.script_mode == "package":
             library, request = self._project_library(job)
             library.validate_plan(job, request, plan)
+        visual_record = self._validate_visual_plan(job, plan)
         display_name = f"JEWELRY_{Path(job.source_path).stem}_{job.job_id[:8]}"
         destination = (
             Path(request.output_dir.strip().strip('"')).resolve()
@@ -1861,15 +2141,32 @@ class JewelryJobs:
                 plan, destination, configuration=request.configuration,
                 allow_pending_script=request.script_mode == "package",
                 display_name=display_name,
+                skills=self.skills,
             )
+            if visual_record:
+                from .visual_draft import post_build_audit
+
+                result["verification"]["visual_draft_audit"] = post_build_audit(
+                    job,
+                    plan,
+                    destination,
+                    self._validate_visual_plan,
+                    result["verification"],
+                )
             extra_sync = {}
             if sync_to_capcut_drafts and request.script_mode == "package":
                 sync_info = sync_draft_between_local_and_nas(destination, nas_delivery_dir=nas_delivery_dir, local_first=local_execution)
                 extra_sync = dict(sync_info)
                 if sync_info.get("nas_sync_status") == "ready":
-                    extra_sync["nas_draft_fingerprint"] = draft_fingerprint(Path(sync_info["nas_draft_path"]))
+                    extra_sync["nas_draft_fingerprint"] = (
+                        sync_info.get("nas_draft_fingerprint")
+                        or draft_fingerprint(Path(sync_info["nas_draft_path"]))
+                    )
                 if sync_info["local_draft_path"]:
-                    extra_sync["local_draft_fingerprint"] = draft_fingerprint(Path(sync_info["local_draft_path"]))
+                    extra_sync["local_draft_fingerprint"] = (
+                        sync_info.get("local_draft_fingerprint")
+                        or draft_fingerprint(Path(sync_info["local_draft_path"]))
+                    )
             return self._update(
                 job,
                 "pc_review",
@@ -1904,6 +2201,7 @@ class JewelryJobs:
         if self.request(job.batch_id).script_mode == "package":
             library, request = self._project_library(job)
             library.validate_plan(job, request, plan)
+        self._validate_visual_plan(job, plan)
         inspection = self._inspect_pc(job, plan)
         issues = inspection["issues"] + review_issues(job) + validate_pc_review(
             review,
@@ -1934,7 +2232,19 @@ class JewelryJobs:
             )
             if source.sha256 != plan.audio.source_hash:
                 raise ValueError("Waveform kiểm tra thuộc nguồn audio khác")
-            guard = quiet_waveform_guard(prepare_audio(source, folder))
+            if not source.has_audio:
+                raise ValueError("Nguồn voice-over không có luồng audio")
+            resolved_guard = []
+
+            def guard(start_us: int, end_us: int) -> bool:
+                if not resolved_guard:
+                    from . import media as media_mod
+
+                    chunks = media_mod.load_cached_audio_chunks(source, folder)
+                    if chunks is None:
+                        chunks = media_mod.prepare_audio(source, folder)
+                    resolved_guard.append(media_mod.quiet_waveform_guard(chunks))
+                return resolved_guard[0](start_us, end_us)
         else:
             # Allow native 1-frame 30fps rounding when CapCut PC opens a local_audio_plan draft
             guard = lambda _start, _end: True

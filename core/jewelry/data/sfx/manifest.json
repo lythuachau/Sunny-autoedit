@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "items": [
+    {
+      "id": "sfx_whoosh_soft",
+      "name": "Whoosh Mềm",
+      "file": "whoosh_soft.wav",
+      "category": "transition",
+      "mood": "smooth",
+      "duration_ms": 350,
+      "volume_hint": 0.55
+    },
+    {
+      "id": "sfx_sparkle_chime",
+      "name": "Chuông Lấp Lánh",
+      "file": "sparkle_chime.wav",
+      "category": "highlight",
+      "mood": "luxury",
+      "duration_ms": 450,
+      "volume_hint": 0.5
+    },
+    {
+      "id": "sfx_pop_accent",
+      "name": "Pop Nhấn Từ",
+      "file": "pop_accent.wav",
+      "category": "caption",
+      "mood": "crisp",
+      "duration_ms": 250,
+      "volume_hint": 0.55
+    },
+    {
+      "id": "sfx_riser_subtle",
+      "name": "Riser Tinh Tế",
+      "file": "riser_subtle.wav",
+      "category": "intro",
+      "mood": "elegant",
+      "duration_ms": 550,
+      "volume_hint": 0.48
+    },
+    {
+      "id": "sfx_shutter_click",
+      "name": "Click Chuyển Cảnh",
+      "file": "shutter_click.wav",
+      "category": "transition",
+      "mood": "clean",
+      "duration_ms": 250,
+      "volume_hint": 0.52
+    }
+  ]
+}

@@ -88,7 +88,7 @@ def build_preflight(studio, data: dict) -> dict:
     day = command.production_date.isoformat()
     packets = {
         p["content_id"]: p
-        for p in project.contents()
+        for p in project.contents(day)
         if p.get("production_date") == day
     }
     from .product_scope import content_readiness, inventory
@@ -196,8 +196,15 @@ class BuildTasks:
 
     def recover_interrupted(self):
         for path in self.folder.glob("*.json"):
-            task = json.loads(path.read_text(encoding="utf-8"))
-            if task["status"] in TERMINAL_TASKS:
+            try:
+                task = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(task, dict):
+                continue
+            if task.get("status") in TERMINAL_TASKS:
+                continue
+            if not task.get("project_root") or not isinstance(task.get("items"), list):
                 continue
             try:
                 with workflow_lock(Path(task["project_root"])):
@@ -290,13 +297,18 @@ class BuildTasks:
 
     def list(self, root: str, *, limit: int | None = 20) -> list[dict]:
         root = str(ProjectT(root or self.studio.default_project_root).root)
-        records = [
-            json.loads(p.read_text(encoding="utf-8"))
-            for p in self.folder.glob("*.json")
-        ]
+        records: list[dict] = []
+        with self.lock:
+            for p in self.folder.glob("*.json"):
+                try:
+                    rec = json.loads(p.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if isinstance(rec, dict):
+                    records.append(rec)
         ordered = sorted(
-            (t for t in records if t["project_root"] == root),
-            key=lambda t: t["created_at"],
+            (t for t in records if t.get("project_root") == root),
+            key=lambda t: str(t.get("created_at") or ""),
             reverse=True,
         )
         return ordered[:limit] if limit else ordered
@@ -304,7 +316,8 @@ class BuildTasks:
     def get(self, task_id: str) -> dict:
         if len(task_id) != 32 or any(c not in "0123456789abcdef" for c in task_id):
             raise ValueError("Mã lượt dựng không hợp lệ.")
-        return json.loads((self.folder / f"{task_id}.json").read_text(encoding="utf-8"))
+        with self.lock:
+            return json.loads((self.folder / f"{task_id}.json").read_text(encoding="utf-8"))
 
     def submit(self, command: BuildStart, scope: str) -> dict:
         data = command.model_dump(
@@ -405,34 +418,34 @@ class BuildTasks:
 
         try:
             result = self.studio.auto_build_capcut(data, progress=progress)
-            task = self.get(task_id)
-            task.update(
-                status=result["build_report"]["status"],
-                result={
+            status_update = {
+                "status": result["build_report"]["status"],
+                "result": {
                     k: v
                     for k, v in result.items()
                     if k in {"ok", "batch_id", "build_report", "nas_delivery_dir"}
                 },
-            )
+            }
         except (OSError, ValueError, RuntimeError) as error:
-            task = self.get(task_id)
-            task.update(status="failed", error=str(error))
+            status_update = {"status": "failed", "error": str(error)}
         except Exception:  # noqa: BLE001
+            status_update = {
+                "status": "failed",
+                "error": "Lượt dựng gặp lỗi nội bộ; xem nhật ký và giữ nguyên các bản đã tạo.",
+            }
+        with self.lock:
             task = self.get(task_id)
-            task.update(
-                status="failed",
-                error="Lượt dựng gặp lỗi nội bộ; xem nhật ký và giữ nguyên các bản đã tạo.",
-            )
-        for row in task["items"]:
-            if row["state"] not in {"success", "failed", "blocked"}:
-                row.update(
-                    state="failed",
-                    message=task.get("error")
-                    or "Lượt dựng đã dừng trước khi hoàn tất hồ sơ này.",
-                )
-        if task["status"] == "failed" and any(
-            r["state"] == "success" for r in task["items"]
-        ):
-            task["status"] = "partial"
-        task["updated_at"] = datetime.now(LOCAL_ZONE).isoformat()
-        atomic_json(self.folder / f"{task_id}.json", task)
+            task.update(status_update)
+            for row in task["items"]:
+                if row["state"] not in {"success", "failed", "blocked"}:
+                    row.update(
+                        state="failed",
+                        message=task.get("error")
+                        or "Lượt dựng đã dừng trước khi hoàn tất hồ sơ này.",
+                    )
+            if task["status"] == "failed" and any(
+                r["state"] == "success" for r in task["items"]
+            ):
+                task["status"] = "partial"
+            task["updated_at"] = datetime.now(LOCAL_ZONE).isoformat()
+            atomic_json(self.folder / f"{task_id}.json", task)

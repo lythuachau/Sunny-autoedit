@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sunny Gems · Bài dựng</title>
+  <link rel="stylesheet" href="/ui/draft-workspace/timeline_preview.css">
+  <script src="/ui/draft-workspace/editor_preview_model.js" defer></script>
+  <script src="/ui/draft-workspace/editor_preview_canvas.js" defer></script>
+  <script src="/ui/draft-workspace/timeline_model.js" defer></script>
+  <script src="/ui/draft-workspace/timeline_media.js" defer></script>
+  <script src="/ui/draft-workspace/timeline_resources.js" defer></script>
+  <script src="/ui/draft-workspace/timeline_canvas.js" defer></script>
+  <script src="/ui/draft-workspace/timeline_captions.js" defer></script>
+  <script src="/ui/draft-workspace/timeline_caption_editor.js" defer></script>
+  <script src="/ui/draft-workspace/timeline_pointer.js" defer></script>
+  <script src="/ui/draft-workspace/timeline_view.js" defer></script>
+  <script src="/ui/draft-workspace/timeline_player.js" defer></script>
+  <script src="/ui/draft-workspace/editor_draft_workspace.js" defer></script>
+</head>
+<body>
+  <section class="tl-workbench" aria-label="Điều hướng bài dựng">
+    <header class="tl-header">
+      <div><p class="tl-eyebrow">SUNNY GEMS / EDITOR</p><h1>Bài dựng</h1></div>
+      <div class="tl-caption-actions"><button type="button" id="draft-capcut-copy" hidden>Mở CapCut</button><button type="button" id="draft-send-nas" hidden disabled>Gửi NAS</button><a class="tl-fixture" href="/editor">Về Editor</a></div>
+    </header>
+    <p id="draft-workspace-message" class="tl-scope" role="status">Đang mở timeline của hồ sơ…</p>
+    <p id="draft-capcut-status" class="tl-scope" role="status" hidden></p>
+    <dialog id="draft-nas-confirmation" class="tl-browse-source" aria-labelledby="draft-nas-title">
+      <h2 id="draft-nas-title">Xác nhận gửi bản sửa lên NAS</h2>
+      <p id="draft-nas-version"></p>
+      <p>Lưu và đóng dự án trong CapCut trước khi gửi. Bản trước trên NAS được giữ; gửi nháp không đồng nghĩa đã xuất video.</p>
+      <form method="dialog" class="tl-caption-actions">
+        <button value="cancel">Hủy</button><button value="send">Gửi đúng bản này</button>
+      </form>
+    </dialog>
+  </section>
+  <main id="timeline" aria-busy="true"></main>
+</body>
+</html>

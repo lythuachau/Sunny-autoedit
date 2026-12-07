@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import hashlib
 import importlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -25,7 +27,7 @@ from .creative import apply_creative, validate_creative, validate_framing_source
 from .effect_parameters import apply_effect_parameters
 from .ledger import SourceLedger
 from .material_catalog import catalog as material_catalog
-from .media import file_hash
+from .media import file_hash, probe_media
 from .models import JewelryPlan
 from .presentation import (
     add_presentation,
@@ -123,6 +125,7 @@ class MateDraftBuilder:
         *,
         allow_pending_script: bool = False,
         display_name: str | None = None,
+        skills=None,
     ) -> dict:
         destination = destination.resolve()
         if (
@@ -154,8 +157,14 @@ class MateDraftBuilder:
         assets = raw_folder / "assets"
         assets.mkdir(parents=True, exist_ok=True)
         try:
+            staged_hashes: dict[Path, str] = {}
             audio_path = self._stage_voice(plan, assets)
-            staged_audio_hash = file_hash(audio_path)
+            staged_audio_hash = (
+                plan.audio.source_hash
+                if str(audio_path.resolve()) == str(Path(plan.audio.source_path).resolve())
+                else file_hash(audio_path)
+            )
+            staged_hashes[audio_path] = staged_audio_hash
             script = draft.ScriptFile(1080, 1920, 30, False)
             script.save_path = str(raw_folder / "generated.json")
             script.add_track(draft.TrackType.audio, "Voice-over")
@@ -183,6 +192,7 @@ class MateDraftBuilder:
             )
             staged = {}
             for index, shot in enumerate(plan.shots):
+                from .broll_fill import is_repeated_broll
                 from .product_planning import is_placeholder
 
                 if is_placeholder(plan, shot):
@@ -190,10 +200,17 @@ class MateDraftBuilder:
                     if not path.is_file():
                         shutil.copy2(shot.asset.path, path)
                 else:
-                    if os.environ.get("SUNNY_STUDIO_MODE") == "editor-local":
-                        path = self._stage_file(Path(shot.asset.path), shot.asset.sha256, assets / "video")
+                    if os.environ.get(
+                        "SUNNY_STUDIO_MODE"
+                    ) == "editor-local" or is_repeated_broll(plan, shot):
+                        path = self._stage_file(
+                            Path(shot.asset.path), shot.asset.sha256, assets / "video"
+                        )
                     else:
-                        path = self._reference_direct_media(Path(shot.asset.path), shot.asset.sha256)
+                        path = self._reference_direct_media(
+                            Path(shot.asset.path), shot.asset.sha256
+                        )
+                staged_hashes[path] = shot.asset.sha256
                 if shot.asset.sha256 not in staged:
                     vid_mat = draft.VideoMaterial(str(path))
                     if 0 < shot.asset.duration_us - vid_mat.duration <= 50_000:
@@ -222,32 +239,41 @@ class MateDraftBuilder:
                 music_source = Path(plan.music_path)
                 music_path = self._stage_audio(music_source, assets / "music")
                 staged_music_hash = file_hash(music_path)
+                staged_hashes[music_path] = staged_music_hash
                 music_material = draft.AudioMaterial(str(music_path))
-                if music_material.duration < plan.audio.duration_us:
-                    raise ValueError(
-                        "Nhạc ngắn hơn video; chọn đoạn/bài đủ dài trước khi dựng"
-                    )
                 script.add_track(draft.TrackType.audio, "Music")
-                music = draft.AudioSegment(
-                    music_material,
-                    draft.Timerange(0, plan.audio.duration_us),
-                    volume=music_volume,
+                total_music_us = int(plan.audio.duration_us)
+                src_music_us = int(music_material.duration or 0)
+                fade_in_us = min(
+                    configuration.automation.music_fade_in_ms * 1000
+                    if configuration and configuration.automation
+                    else 350000,
+                    total_music_us // 4,
                 )
-                music.add_fade(
-                    min(
-                        configuration.automation.music_fade_in_ms * 1000
-                        if configuration and configuration.automation
-                        else 350000,
-                        plan.audio.duration_us // 4,
-                    ),
-                    min(
-                        configuration.automation.music_fade_out_ms * 1000
-                        if configuration and configuration.automation
-                        else 800000,
-                        plan.audio.duration_us // 4,
-                    ),
+                fade_out_us = min(
+                    configuration.automation.music_fade_out_ms * 1000
+                    if configuration and configuration.automation
+                    else 800000,
+                    total_music_us // 4,
                 )
-                script.add_segment(music, "Music")
+                if src_music_us <= 0:
+                    raise ValueError("File nhạc nền không đọc được thời lượng hợp lệ")
+                cursor_us = 0
+                tile_idx = 0
+                while cursor_us < total_music_us:
+                    chunk_us = min(src_music_us, total_music_us - cursor_us)
+                    music_seg = draft.AudioSegment(
+                        music_material,
+                        draft.Timerange(cursor_us, chunk_us),
+                        source_timerange=draft.Timerange(0, chunk_us),
+                        volume=music_volume,
+                    )
+                    seg_fi = fade_in_us if tile_idx == 0 else min(150000, chunk_us // 4)
+                    seg_fo = fade_out_us if (cursor_us + chunk_us >= total_music_us) else min(150000, chunk_us // 4)
+                    music_seg.add_fade(min(seg_fi, chunk_us // 2), min(seg_fo, chunk_us // 2))
+                    script.add_segment(music_seg, "Music")
+                    cursor_us += chunk_us
+                    tile_idx += 1
             add_presentation(
                 script,
                 plan,
@@ -260,10 +286,7 @@ class MateDraftBuilder:
                     else self._reference_direct_media(src, expected_hash)
                 ),
             )
-            script.save()
-            generated = json.loads(
-                (raw_folder / "generated.json").read_text(encoding="utf-8")
-            )
+            generated = json.loads(script.dumps())
             clean_placeholder_font_paths(generated)
             apply_video_animations(generated, configuration)
             apply_text_animations(generated, configuration)
@@ -284,17 +307,61 @@ class MateDraftBuilder:
                 content, request_report = prepare_configuration(
                     content, configuration, draft
                 )
+            from .skills import SkillRegistry
+            from .skills.builtins.text_effect_pack import extract_auto_keywords
+
+            skills_reg = skills or SkillRegistry(self.ledger.path.parent / "skills_registry.json")
+            skill_keywords = extract_auto_keywords(
+                plan.caption_script or "",
+                list(plan.caption_products or []),
+                limit=6,
+            )
+            has_configured_presentation = presentation_for(configuration) is not None
+            has_configured_color = bool(
+                configuration
+                and any(
+                    t.key.startswith(("basic.", "hsl."))
+                    for t in (configuration.targets or [])
+                )
+            )
+            hook_out = skills_reg.run_hook(
+                "apply_draft",
+                {
+                    "draft": content,
+                    "plan": plan.model_dump(),
+                    "assets_dir": str(assets),
+                    "keywords": skill_keywords,
+                    "allow_video_animations": False,
+                    "allow_text_animations": False,
+                    "allow_text_highlights": not has_configured_presentation,
+                    "allow_color_adjustment": not has_configured_color,
+                    "has_configured_color": has_configured_color,
+                },
+            )
+            if isinstance(hook_out.get("draft"), dict):
+                content = hook_out["draft"]
+            assets_resolved = assets.resolve()
             assets_target = (output / "assets").resolve()
             if any(assets.iterdir()):
                 if (
-                    not assets.resolve().is_relative_to(raw_folder.resolve())
+                    not assets_resolved.is_relative_to(raw_folder.resolve())
                     or assets_target.parent != output.resolve()
                     or assets_target.exists()
                 ):
                     raise ValueError(
                         "Đường dẫn tài nguyên di chuyển chưa hợp lệ; giữ nguyên để kiểm tra"
                     )
-                shutil.move(str(assets.resolve()), str(assets_target))
+                shutil.move(str(assets_resolved), str(assets_target))
+            known_file_hashes: dict[str, tuple[int, int, str]] = {}
+            for orig_path, digest in staged_hashes.items():
+                resolved_orig = orig_path.resolve()
+                if resolved_orig.is_relative_to(assets_resolved):
+                    final_path = (assets_target / resolved_orig.relative_to(assets_resolved)).resolve()
+                else:
+                    final_path = resolved_orig
+                if final_path.is_file():
+                    st = final_path.stat()
+                    known_file_hashes[str(final_path)] = (st.st_size, st.st_mtime_ns, digest)
             content, _ = self.store._rewrite_value(
                 content, {str(raw_folder), raw_folder.as_posix()}, str(output)
             )
@@ -348,7 +415,13 @@ class MateDraftBuilder:
                     "exported": False,
                 },
             )
-            return self._result(plan, output, configuration)
+            return self._result(
+                plan,
+                output,
+                configuration,
+                known_file_hashes=known_file_hashes,
+                skip_reread_check=True,
+            )
         finally:
             shutil.rmtree(raw_folder, ignore_errors=True)
 
@@ -357,8 +430,17 @@ class MateDraftBuilder:
         plan: JewelryPlan,
         output: Path,
         configuration: StudioConfiguration | None = None,
+        *,
+        known_file_hashes: dict[str, tuple[int, int, str]] | None = None,
+        skip_reread_check: bool = False,
     ) -> dict:
-        inspection = inspect_native_project(plan, output, configuration=configuration)
+        inspection = inspect_native_project(
+            plan,
+            output,
+            configuration=configuration,
+            known_file_hashes=known_file_hashes,
+            skip_reread_check=skip_reread_check,
+        )
         report_path = output / "jewelry_request_edit.json"
         if report_path.is_file():
             report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -479,10 +561,37 @@ class MateDraftBuilder:
     def _stage_file(source: Path, expected_hash: str, parent: Path) -> Path:
         target = parent / expected_hash[:16] / source.name
         target.parent.mkdir(parents=True, exist_ok=True)
-        if not target.exists():
-            shutil.copy2(source, target)
-        if file_hash(target) != expected_hash:
+        if target.exists():
+            if file_hash(target) != expected_hash:
+                raise ValueError("Bản sao media không khớp nguồn; giữ lại để kiểm tra")
+            return target
+        if not source.is_file():
             raise ValueError("Bản sao media không khớp nguồn; giữ lại để kiểm tra")
+        try:
+            if file_hash(source) != expected_hash:
+                raise ValueError("Bản sao media không khớp nguồn; giữ lại để kiểm tra")
+            os.link(source, target)
+            return target
+        except OSError:
+            tmp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+            digest = hashlib.sha256()
+            try:
+                with source.open("rb") as src_f, tmp.open("wb") as dst_f:
+                    while chunk := src_f.read(4 * 1024 * 1024):
+                        digest.update(chunk)
+                        dst_f.write(chunk)
+                if digest.hexdigest() != expected_hash:
+                    raise ValueError(
+                        "Bản sao media không khớp nguồn; giữ lại để kiểm tra"
+                    )
+                shutil.copystat(source, tmp)
+                tmp.replace(target)
+            finally:
+                try:
+                    tmp.unlink(missing_ok=True)
+                except PermissionError:
+                    os.chmod(tmp, stat.S_IWRITE)
+                    tmp.unlink(missing_ok=True)
         return target
 
     def _stage_voice(self, plan: JewelryPlan, assets: Path) -> Path:
@@ -490,17 +599,8 @@ class MateDraftBuilder:
 
     @staticmethod
     def _stage_audio(source: Path, parent: Path) -> Path:
-        info = subprocess.run(
-            ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(source)],
-            check=True,
-            capture_output=True,
-            timeout=60,
-        )
-        has_video = any(
-            s.get("codec_type") == "video"
-            and not s.get("disposition", {}).get("attached_pic")
-            for s in json.loads(info.stdout).get("streams", [])
-        )
+        asset = probe_media(source)
+        has_video = bool(asset.width or asset.height)
         if not has_video:
             return source
         target = parent / source.name

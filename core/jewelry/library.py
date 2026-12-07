@@ -223,6 +223,9 @@ class ProjectLibrary:
                                 "duration_us",
                                 "width",
                                 "height",
+                                "display_width",
+                                "display_height",
+                                "rotation",
                                 "has_audio",
                             )
                             if key in cached
@@ -231,7 +234,12 @@ class ProjectLibrary:
                         else {}
                     )
                     try:
-                        if not asset:
+                        if (
+                            not asset
+                            or "display_width" not in asset
+                            or "display_height" not in asset
+                            or "rotation" not in asset
+                        ):
                             media = probe_media(path)
                             if not media.width or not media.height:
                                 raise ValueError("Thiếu luồng video")

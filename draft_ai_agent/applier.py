@@ -656,7 +656,9 @@ class DraftPlanApplier:
             target_materials.append(template)
             retained_refs.append(material_id)
             segment["extra_material_refs"] = retained_refs
-            segment["is_tone_modify"] = True
+            # CapCut 9.8.0: is_tone_modify=False preserves original vocal pitch; only enable for explicit tone/voice-changer effects
+            is_pitch_fx = str(template.get("category_id", "")).lower() in {"tone", "voice_changer"}
+            segment["is_tone_modify"] = bool(is_pitch_fx)
             material_index[material_id] = ("audio_effects", template)
             applied += 1
         if plan.audio_effects and not applied:

@@ -4,11 +4,13 @@ import json
 import math
 import subprocess
 from fractions import Fraction
+from pathlib import Path
 
 from .animations import inspect_video_animations, validate_animations
 from .creative_models import CreativeSettings
 from .effect_parameters import inspect_effect_parameters, validate_effect_parameters
 from .material_catalog import catalog
+from .media import probe_framing_meta, probe_media
 
 MASK_NAMES = {
     "circle": "Circle",
@@ -16,6 +18,7 @@ MASK_NAMES = {
     "horizontal": "Horizontal",
     "heart": "Heart",
     "star": "Star",
+    "mirror": "Mirror",
 }
 
 
@@ -35,6 +38,7 @@ MASK_IDS = {
     "horizontal": "6791652175668843016",
     "heart": "7444423106988428600",
     "star": "7444421740526112055",
+    "mirror": "6791699060140020232",
 }
 
 
@@ -114,47 +118,32 @@ def validate_framing_sources(plan, configuration) -> None:
     checked = {}
     for shot in plan.shots:
         if shot.asset.sha256 not in checked:
-            result = subprocess.run(
-                [
-                    "ffprobe",
-                    "-v",
-                    "error",
-                    "-select_streams",
-                    "v:0",
-                    "-show_streams",
-                    "-of",
-                    "json",
-                    shot.asset.path,
-                ],
-                capture_output=True,
-                check=True,
-                timeout=60,
-            )
-            streams = json.loads(result.stdout).get("streams", [])
-            if len(streams) != 1:
+            asset_path = Path(shot.asset.path)
+            probed = probe_media(asset_path)
+            meta = probe_framing_meta(asset_path)
+            if meta["video_stream_count"] != 1:
                 raise ValueError("Tự căn khung cần xác định đúng luồng video nguồn")
-            stream = streams[0]
-            rotations = [stream.get("tags", {}).get("rotate", 0)] + [
-                entry.get("rotation", 0) for entry in stream.get("side_data_list", [])
-            ]
-            if any(
-                not math.isclose(float(value) % 360, 0, abs_tol=1e-6)
-                for value in rotations
-            ):
+            if meta["rot_invalid"]:
                 raise ValueError(
-                    f"{shot.asset.file_name}: nguồn có metadata xoay; cần kiểm chứng hướng hiển thị trước tự căn khung"
+                    f"{shot.asset.file_name}: nguồn có góc xoay không chuẩn ({meta['rot_deg_raw']}°); kiểm chứng trước tự căn khung"
                 )
-            aspect = stream.get("sample_aspect_ratio", "1:1")
-            if (
-                aspect not in {"N/A", "0:1", "1:1", "1/1"}
-                and Fraction(aspect.replace(":", "/")) != 1
-            ):
-                raise ValueError(
-                    f"{shot.asset.file_name}: pixel nguồn không vuông; cần kiểm chứng tỷ lệ hiển thị trước tự căn khung"
-                )
-            checked[shot.asset.sha256] = (stream.get("width"), stream.get("height"))
+            aspect = str(meta["sample_aspect_ratio"] or "").strip()
+            if aspect not in {"N/A", "0:1", "1:1", "1/1"}:
+                try:
+                    sar = Fraction(aspect.replace(":", "/"))
+                except (ValueError, ZeroDivisionError) as exc:
+                    raise ValueError(
+                        f"{shot.asset.file_name}: tỷ lệ pixel nguồn không hợp lệ ({aspect}); cần kiểm chứng trước tự căn khung"
+                    ) from exc
+                if sar != 1:
+                    raise ValueError(
+                        f"{shot.asset.file_name}: pixel nguồn không vuông; cần kiểm chứng tỷ lệ hiển thị trước tự căn khung"
+                    )
+            disp_w = probed.display_width or probed.width
+            disp_h = probed.display_height or probed.height
+            checked[shot.asset.sha256] = (disp_w, disp_h)
         size = checked[shot.asset.sha256]
-        if size != (shot.asset.width, shot.asset.height):
+        if size != (shot.asset.width, shot.asset.height) and (size[1], size[0]) != (shot.asset.width, shot.asset.height):
             raise ValueError(
                 "Kích thước trong kế hoạch lệch B-roll thật; kiểm tra lại nguồn"
             )
@@ -419,7 +408,7 @@ def inspect_creative(
                 / 100
                 * shot.asset.height
                 / shot.asset.width
-                * {"heart": 1.115, "star": 1.05}.get(mask.shape, 1.0)
+                * {"heart": 1.115, "star": 1.05, "mirror": 0.5}.get(mask.shape, 1.0)
             )
         else:
             issues.append("Thiếu kích thước nguồn để đối chiếu mặt nạ")
@@ -431,6 +420,7 @@ def inspect_creative(
                 "horizontal": "line",
                 "heart": "geometric_shape",
                 "star": "geometric_shape",
+                "mirror": "mirror",
             }[mask.shape]
         ):
             issues.append("Mặt nạ sai hình dạng")

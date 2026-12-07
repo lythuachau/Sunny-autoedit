@@ -223,32 +223,62 @@ class AudioProviders:
                     "Groq: thiếu word timestamps; giữ kết quả gốc để kiểm tra"
                 )
             for entry in entries:
+                text = str(entry.get("word") or "").strip()
+                if not text:
+                    continue
                 start = seconds_to_us(entry["start"]) + chunk.source_start_us
                 end = seconds_to_us(entry["end"]) + chunk.source_start_us
-                if end > chunk.source_end_us + 50000:
+                if (
+                    start > chunk.source_end_us + 50_000
+                    or end > chunk.source_end_us + 2_000_000
+                ):
                     raise ProviderError("Groq: word timestamp vượt nguồn")
-                end = min(end, chunk.source_end_us)
+                if start < chunk.source_start_us:
+                    start = chunk.source_start_us
+                clamped = False
+                if end > chunk.source_end_us:
+                    end = chunk.source_end_us
+                    if start >= end:
+                        start = max(chunk.source_start_us, end - 1_000)
+                    clamped = True
+                if end <= start:
+                    continue
                 center = (start + end) // 2
                 if chunk.core_start_us <= center < chunk.core_end_us:
+                    if clamped:
+                        timing_warnings.append(
+                            f"Groq: từ cuối chunk {chunk_index + 1} ('{text}') hơi vượt biên "
+                            f"({chunk.source_end_us / 1_000_000:.2f}s); đã kẹp gọn về ranh giới chunk."
+                        )
                     words.append(
-                        Word(start_us=start, end_us=end, text=entry["word"].strip())
+                        Word(start_us=start, end_us=end, text=text)
                     )
                     word_chunks.append(chunk_index)
-        for index, (previous, current) in enumerate(pairwise(words)):
-            if (
-                current.start_us < previous.end_us
-                and current.text.casefold() == previous.text.casefold()
-            ):
-                if word_chunks[index] != word_chunks[index + 1]:
-                    raise ProviderError(
-                        "Groq: từ trùng tại ranh giới chunk; cần đối chiếu trước khi cắt"
+        dedup_words: list[Word] = []
+        dedup_chunks: list[int] = []
+        for word, c_idx in zip(words, word_chunks):
+            if dedup_words:
+                previous = dedup_words[-1]
+                prev_chunk = dedup_chunks[-1]
+                if (
+                    word.start_us < previous.end_us
+                    and word.text.casefold() == previous.text.casefold()
+                ):
+                    if prev_chunk != c_idx:
+                        timing_warnings.append(
+                            f"Groq: bỏ từ trùng '{word.text}' tại ranh giới chunk {prev_chunk + 1}/{c_idx + 1} "
+                            f"({word.start_us / 1_000_000:.3f}s)."
+                        )
+                        continue
+                    timing_warnings.append(
+                        f"Groq: từ lặp có timestamp chồng trong cùng chunk {c_idx + 1} "
+                        f"tại {min(previous.start_us, word.start_us) / 1_000_000:.3f}–"
+                        f"{max(previous.end_us, word.end_us) / 1_000_000:.3f}s; "
+                        "giữ nguyên lời và mốc gốc, cần đối chiếu khi ghép hình"
                     )
-                timing_warnings.append(
-                    f"Groq: từ lặp có timestamp chồng trong cùng chunk {word_chunks[index] + 1} "
-                    f"tại {min(previous.start_us, current.start_us) / 1_000_000:.3f}–"
-                    f"{max(previous.end_us, current.end_us) / 1_000_000:.3f}s; "
-                    "giữ nguyên lời và mốc gốc, cần đối chiếu khi ghép hình"
-                )
+            dedup_words.append(word)
+            dedup_chunks.append(c_idx)
+        words = dedup_words
         return Transcript(
             source_hash=source.sha256,
             duration_us=source.duration_us,

@@ -20,6 +20,20 @@ from sunny_workstation.common import atomic_json, digest, protect
 NETWORKS = [ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
 
 
+def _parse_content_length(headers) -> int:
+    lengths = headers.get_all("Content-Length", [])
+    if len(lengths) > 1:
+        raise ValueError("Tiêu đề Content-Length không hợp lệ.")
+    raw = str(lengths[0] if lengths else "0").strip()
+    try:
+        size = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Giá trị Content-Length không hợp lệ.") from exc
+    if size < 0:
+        raise ValueError("Giá trị Content-Length không được âm.")
+    return size
+
+
 def ensure_certificate(hub):
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
@@ -128,7 +142,7 @@ def start_transport(hub):
                     try:
                         self.peer()
                         self.connection.settimeout(180)
-                        size = int(self.headers.get("Content-Length", "0"))
+                        size = _parse_content_length(self.headers)
                         if self.headers.get("Transfer-Encoding"):
                             raise ValueError("Cần Content-Length cố định.")
                         if self.path.startswith("/v1/uploads/"):
@@ -286,7 +300,7 @@ def handle_browser(studio, handler, *, post=False):
         else:
             raise ValueError("Chưa có đường dẫn máy trạm này.")
         return True
-    size = int(handler.headers.get("Content-Length", "0"))
+    size = _parse_content_length(handler.headers)
     if (
         not 0 < size <= 65536
         or handler.headers.get("Transfer-Encoding")

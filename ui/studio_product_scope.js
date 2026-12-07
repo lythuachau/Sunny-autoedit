@@ -141,16 +141,26 @@
     state = next;
     if (!next?.product_scope) return;
     let panel = $('productScopePanel');
-    const editorContainer = $('realNasContentsContainer');
-    if (!panel && editorContainer && !editorContainer.closest('#sourceProfilesRoot')) {
+    const scopeMount = $('m2ProductScopeMount');
+    const editorContainer = $('sharedSourceCanvasPod') || $('m2ScriptListBox');
+    if (!panel && scopeMount) {
+      panel = document.createElement('section'); panel.id = 'productScopePanel'; panel.className = 'sunny-scope';
+      scopeMount.append(panel);
+    } else if (!panel && editorContainer) {
       panel = document.createElement('section'); panel.id = 'productScopePanel'; panel.className = 'sunny-scope';
       editorContainer.before(panel);
     }
     if (panel) panel.innerHTML = `<details><summary>Sản phẩm của từng bài · ${(next.contents || []).filter(p => next.product_scope.intents[p.content_id]?.state !== 'confirmed').length} cần xác nhận</summary><p class="scope-hint">Khóa sản phẩm trước, chọn hành động/góc quay sau. Xác nhận ở đây cũng dùng chung với Content.</p><div class="scope-list">${(next.contents || []).map(p => { const s = next.product_scope.intents[p.content_id]; return `<article class="scope-item"><div class="scope-toolbar"><strong>${esc(p.title || p.audio_name || p.content_id)}</strong><button type="button" data-product-intent="${esc(p.content_id)}">${s?.state === 'confirmed' ? 'Xem / chỉnh' : 'Xác nhận sản phẩm'}</button></div><span class="scope-badge" data-state="${esc(s?.state)}">${s?.state === 'confirmed' ? 'Đã khóa: '+esc(s.record.intent.allowed_sku_ids.map(skuName).join(' / ') || 'Cảnh thương hiệu trung tính') : s?.state === 'stale' ? 'Phạm vi bài đã đổi · cần xác nhận lại' : 'Chưa xác nhận · không đoán từ câu chữ'}</span></article>`; }).join('')}</div></details>`;
-    const library = $('realMetaItemsContainer');
+    const library = $('sourceLibraryAuditHost') || $('sourceLibraryRoot');
     if (library) {
       let audit = $('productScopeAudit');
-      if (!audit) { audit = document.createElement('div'); audit.id = 'productScopeAudit'; audit.className = 'sunny-scope scope-audit'; library.before(audit); }
+      if (!audit) {
+        audit = document.createElement('div');
+        audit.id = 'productScopeAudit';
+        audit.className = 'sunny-scope scope-audit';
+        if (library.id === 'sourceLibraryAuditHost') library.append(audit);
+        else library.before(audit);
+      }
       audit.innerHTML = `<div class="scope-toolbar"><span><b>${next.product_scope.inventory.conflict_count}</b> video nhãn xung đột · <b>${next.product_scope.inventory.items.length}</b> video duy nhất</span>${button('Đối soát nhãn & đoạn video','inventory')}</div><small class="scope-hint">Lọc đúng sản phẩm trước khi xếp hạng. Một file nhiều nhãn cần xác nhận; không tự gộp hoặc di chuyển tệp.</small>`;
     }
     const compose = $('composeForm');
@@ -181,7 +191,7 @@
   });
   dialog.addEventListener('input', event => { if (event.target.id === 'scopeInventorySearch') renderInventory(); });
   dialog.addEventListener('cancel', event => { event.preventDefault(); if (!busy) close(); });
-  window.SunnyProductScope = {render, openIntent};
+  window.SunnyProductScope = {render, openIntent, openInventory};
   if (typeof currentLiveState !== 'undefined' && currentLiveState) render(currentLiveState);
   else if (typeof studio !== 'undefined' && studio?.state) render(studio.state);
 })();

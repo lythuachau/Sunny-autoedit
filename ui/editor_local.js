@@ -23,7 +23,8 @@
     document.querySelector('.ws-updates h3').textContent = 'Phiên bản Editor trên PC này';
     document.querySelector('.ws-server-details > summary').textContent = 'CapCut trên PC này';
     document.querySelector('.ws-server-details > p').textContent = 'Ứng dụng và đường dẫn thuộc chính PC đang mở Editor Local.';
-    $('wsBadge').textContent = '● Dựng trên PC này · ' + status.device_name;
+    $('wsBadge').textContent = '● Sẵn sàng dựng';
+    $('wsBadge').title = status.device_name || 'PC này';
     $('wsPrimary').textContent = 'Kiểm tra PC này';
     const update = status.update || {};
     $('wsVersionText').textContent = update.message || 'Editor và CapCut chạy trên chính PC này.';
@@ -34,30 +35,47 @@
     ['wsPairing', 'wsAdmin', 'wsTasks', 'wsHandoffNotice'].forEach(id => {if ($(id)) $(id).hidden = true;});
     if (!$('sunnyLocalSupport')) {
       const box = document.createElement('div'); box.id = 'sunnyLocalSupport'; box.className = 'ws-actions';
-      for (const [kind, label] of [['repair', 'Sửa lỗi bằng AI'], ['install', 'Cài đặt bằng AI'], ['update', 'Prompt cập nhật']]) {
+      for (const [kind, label] of [['repair', 'Sửa lỗi bằng AI'], ['install', 'Cài đặt bằng AI'], ['update', 'Gợi ý cập nhật']]) {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'btn-3d'; button.textContent = label; button.addEventListener('click', () => prompt(kind)); box.append(button);
       }
       $('wsDetails').append(box);
       const connections = document.createElement('button'); connections.type = 'button'; connections.className = 'btn-3d'; connections.textContent = 'Kết nối Content / NAS'; connections.addEventListener('click', preferences); box.prepend(connections);
-      const caption = document.createElement('p'); caption.className = 'atelier-caption'; caption.textContent = 'Bộ cài/cập nhật lấy từ NAS qua HTTPS nội bộ, không cần đăng nhập GitHub. Khóa dịch vụ và draft giữ ngoài thư mục phiên bản.'; $('wsDetails').append(caption);
+      const caption = document.createElement('p'); caption.className = 'atelier-caption'; caption.textContent = 'Bản cập nhật lấy qua máy chủ nội bộ. Dự án và cấu hình của bạn luôn được giữ an toàn.'; $('wsDetails').append(caption);
     }
   }
   async function refresh() {
     clearTimeout(polling);
+    if (window.SunnyUiInspector?.getState?.().previewMode) {
+      polling = setTimeout(refresh, document.hidden ? 15000 : 5000);
+      return;
+    }
     try {
       const firstLoad = !status;
-      status = await api('status'); render();
+      const fetched = await api('status');
+      if (window.SunnyUiInspector?.getState?.().previewMode) {
+        polling = setTimeout(refresh, document.hidden ? 15000 : 5000);
+        return;
+      }
+      status = fetched;
+      render();
       if (firstLoad) openUpdatePanel();
-    } catch (error) {message(error.message);}
+    } catch (error) {
+      if (!window.SunnyUiInspector?.getState?.().previewMode) message(error.message);
+    }
     polling = setTimeout(refresh, document.hidden ? 15000 : 5000);
   }
   function environmentMessage(result) {
     const missing = ['ffmpeg', 'ffprobe'].filter(name => result.dependencies?.[name] !== true);
-    const dependencies = missing.length ? 'Thiếu công cụ bắt buộc: ' + missing.join(', ') + '. Cài từ nhà phát hành đã xác minh rồi kiểm tra lại.' : 'Đã tìm thấy ffmpeg và ffprobe trên PATH; không cần GitHub CLI.';
+    const dependencies = missing.length ? 'Thiếu công cụ bắt buộc: ' + missing.join(', ') + '. Cài từ nhà phát hành đã xác minh rồi kiểm tra lại.' : 'Đã tìm thấy ffmpeg và ffprobe trên máy.';
     const capcut = result.environment.installed ? 'Đã tìm thấy CapCut trên PC này.' : 'Chưa tìm thấy CapCut; dùng luồng cài CapCut riêng khi cần, không tự cài.';
     return dependencies + ' ' + capcut;
   }
   async function action(path) {
+    if (window.SunnyUiInspector?.getState?.().previewMode) {
+      message('Chế độ Xem trước UI ẩn: thao tác ghi thật đã được chặn an toàn.');
+      window.showToast?.('Chế độ Xem trước UI ẩn: thao tác ghi thật đã được chặn an toàn.');
+      return;
+    }
     if (acting) return;
     acting = true;
     try {
@@ -94,6 +112,11 @@
     form.append(note, save, close); dialog.append(title, form); document.body.append(dialog); dialog.addEventListener('close', () => dialog.remove(), {once: true}); dialog.showModal();
   }
   async function retryPublish(button) {
+    if (window.SunnyUiInspector?.getState?.().previewMode) {
+      message('Chế độ Xem trước UI ẩn: thao tác ghi thật đã được chặn an toàn.');
+      window.showToast?.('Chế độ Xem trước UI ẩn: thao tác ghi thật đã được chặn an toàn.');
+      return;
+    }
     if (!confirm('Anh lưu và đóng dự án trong CapCut trước khi gửi lại NAS nhé. Tiếp tục gửi bản trên PC này?')) return;
     button.disabled = true;
     try {const result = await api('retry-publish', {job_id: button.dataset.localRetry, expected_revision: Number(button.dataset.revision)}); message(result.message); await window.loadEditorLiveState?.(true);}

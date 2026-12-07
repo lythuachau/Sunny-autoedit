@@ -82,19 +82,38 @@ class SourceLedger:
             connection.close()
 
     def _reserve_ranges(self, plan, replace: bool):
+        from .broll_fill import is_repeated_broll
+
+        def origin(shot):
+            if is_repeated_broll(plan, shot):
+                repeat = shot.source_evidence["repeat"]
+                return (
+                    repeat["source_hash"],
+                    repeat["source_path"],
+                    repeat["start_us"],
+                    repeat["duration_us"],
+                )
+            return (
+                shot.asset.sha256,
+                shot.asset.path,
+                shot.source_start_us,
+                shot.duration_us,
+            )
+
+        ranges = [(shot, origin(shot)) for shot in plan.shots]
         connection = sqlite3.connect(self.path, timeout=15)
         try:
             with connection:
                 connection.execute("BEGIN IMMEDIATE")
-                for shot in plan.shots:
+                for _shot, (source_hash, _path, _start, _duration) in ranges:
                     if (
                         connection.execute(
                             "SELECT 1 FROM jewelry_source_exclusivity WHERE batch_id=? AND source_hash=? AND job_id<>?",
-                            (plan.batch_id, shot.asset.sha256, plan.job_id),
+                            (plan.batch_id, source_hash, plan.job_id),
                         ).fetchone()
                         or connection.execute(
                             "SELECT 1 FROM jewelry_sources WHERE batch_id=? AND source_hash=? AND job_id<>?",
-                            (plan.batch_id, shot.asset.sha256, plan.job_id),
+                            (plan.batch_id, source_hash, plan.job_id),
                         ).fetchone()
                     ):
                         raise ValueError(
@@ -103,11 +122,11 @@ class SourceLedger:
                     if not plan.product_scope.get("reuse_sources", True) and (
                         connection.execute(
                             "SELECT 1 FROM jewelry_sources WHERE batch_id=? AND source_hash=? AND job_id<>?",
-                            (plan.batch_id, shot.asset.sha256, plan.job_id),
+                            (plan.batch_id, source_hash, plan.job_id),
                         ).fetchone()
                         or connection.execute(
                             "SELECT 1 FROM jewelry_source_ranges WHERE batch_id=? AND source_hash=? AND job_id<>?",
-                            (plan.batch_id, shot.asset.sha256, plan.job_id),
+                            (plan.batch_id, source_hash, plan.job_id),
                         ).fetchone()
                     ):
                         raise ValueError(
@@ -132,21 +151,18 @@ class SourceLedger:
                         (
                             plan.batch_id,
                             plan.job_id,
-                            s.asset.sha256,
-                            s.asset.path,
-                            s.source_start_us,
-                            s.duration_us,
+                            *origin_fields,
                             s.target_start_us,
                         )
-                        for s in plan.shots
+                        for s, origin_fields in ranges
                     ],
                 )
                 if not plan.product_scope.get("reuse_sources", True):
                     connection.executemany(
                         "INSERT OR IGNORE INTO jewelry_source_exclusivity VALUES (?,?,?)",
                         [
-                            (plan.batch_id, s.asset.sha256, plan.job_id)
-                            for s in plan.shots
+                            (plan.batch_id, origin_fields[0], plan.job_id)
+                            for _shot, origin_fields in ranges
                         ],
                     )
         finally:

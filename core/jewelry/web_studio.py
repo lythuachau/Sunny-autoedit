@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import mimetypes
 import os
 import re
@@ -13,7 +14,7 @@ from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import ip_address, ip_network
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 from uuid import uuid4
 
@@ -49,7 +50,13 @@ from .material_catalog import catalog as material_catalog
 from .material_catalog import with_selected_items
 from .media import file_hash
 from .models import JewelryRequest
-from .presentation import font_options, validate_logo
+from .presentation import (
+    build_deduplicated_font_catalog,
+    font_options,
+    is_local_windows_font_id,
+    resolve_local_windows_font,
+    validate_logo,
+)
 from .presentation_preview import PresentationPreview, cached_font, preview_text_layout
 from .preset_imports import PresetImports, PresetRecognition, PresetSelection
 from .project import (
@@ -65,8 +72,10 @@ from .project import (
     ProjectModel,
     ProjectT,
     audit_script_tiktok_compliance,
+    derive_smart_title,
     fingerprint,
     load_broll_upload_checkpoint,
+    safe_name,
 )
 from .prompts import preset_prompt
 from .providers import environment_key
@@ -74,6 +83,7 @@ from .queue import JewelryQueue
 from .resource_audit import audit_transitions, default_effect_cache
 from .settings import KNOWN_PARAMETERS, ConfigurationStore, StudioConfiguration
 from .stickers import sticker_options
+from .timeline import Timelines
 from .transition_pool import transition_metadata, transition_options
 from .vibi import VibiError, VibiSpeech
 from .workflow import preflight, write_json
@@ -82,6 +92,76 @@ MAX_UPLOAD_BYTES = 2 * 1024**3  # 2 GB per file
 LAN_NETWORKS = tuple(
     ip_network(network) for network in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
 )
+_WINDOWS_RESERVED_DEVICE_NAMES = frozenset(
+    {
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
+        *(f"COM{i}" for i in range(1, 10)),
+        *(f"LPT{i}" for i in range(1, 10)),
+    }
+)
+
+
+def _reject_non_finite_json_constant(token: str) -> None:
+    raise ValueError(f"JSON không hỗ trợ hằng số phi hữu hạn: {token}")
+
+
+def _opt_str(data: dict, key: str, default: str = "") -> str:
+    val = data.get(key)
+    if val is None:
+        return default
+    if not isinstance(val, str):
+        raise ValueError(f"Trường '{key}' phải là chuỗi ký tự hợp lệ.")
+    return val.strip()
+
+
+def _raw_opt_str(data: dict, key: str, default: str = "") -> str:
+    val = data.get(key)
+    if val is None:
+        return default
+    if not isinstance(val, str):
+        raise ValueError(f"Trường '{key}' phải là chuỗi ký tự hợp lệ.")
+    return val
+
+
+def _strict_int(val: Any, *, field: str, default: int | None = None) -> int:
+    if val is None:
+        if default is not None:
+            return default
+        raise ValueError(f"Trường '{field}' phải là số nguyên hợp lệ.")
+    if isinstance(val, bool):
+        raise ValueError(f"Trường '{field}' phải là số nguyên hợp lệ, không nhận kiểu boolean.")
+    if isinstance(val, int):
+        return val
+    if isinstance(val, float):
+        if not math.isfinite(val) or not val.is_integer():
+            raise ValueError(f"Trường '{field}' phải là số nguyên hợp lệ.")
+        return int(val)
+    if isinstance(val, str):
+        s = val.strip()
+        if not s:
+            if default is not None:
+                return default
+            raise ValueError(f"Trường '{field}' phải là số nguyên hợp lệ.")
+        try:
+            return int(s, 10)
+        except ValueError:
+            raise ValueError(f"Trường '{field}' phải là số nguyên hợp lệ.") from None
+    raise ValueError(f"Trường '{field}' phải là số nguyên hợp lệ.")
+
+
+def _strict_float(val: Any, *, field: str) -> float:
+    if val is None or isinstance(val, bool):
+        raise ValueError(f"Giá trị '{field}' phải là số thực hợp lệ.")
+    try:
+        fval = float(val)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"Giá trị '{field}' phải là số thực hợp lệ.") from None
+    if not math.isfinite(fval):
+        raise ValueError(f"Giá trị '{field}' phải là số thực hữu hạn.")
+    return fval
 
 
 class SkuStatusRequest(ProjectModel):
@@ -112,6 +192,7 @@ class StudioWebServer:
         project_root: str = DEFAULT_PROJECT_ROOT,
         mode: str = "both",
         bind_host: str | None = None,
+        timelines: Timelines | None = None,
     ):
         from .studio_runtime import MODES, configure_editor_environment
         if mode not in MODES:
@@ -122,6 +203,8 @@ class StudioWebServer:
             configure_editor_environment()
         self.mode = mode
         self.role = role
+        self.timelines = timelines
+        self.draft_revisions = None
         self.port = port
         self.workspace = Path(__file__).resolve().parents[2]
         self.store_root = (
@@ -131,11 +214,16 @@ class StudioWebServer:
         self.upload_staging = self.store_root / "web_studio_uploads"
         self.upload_staging.mkdir(parents=True, exist_ok=True)
         self.checkpoint_path = self.store_root / "broll_upload_checkpoint.json"
+        from .skills import SkillRegistry
+
         self.default_project_root = project_root
-        self.jobs = JewelryJobs(self.store_root)
+        self.skills = SkillRegistry(self.store_root / "skills_registry.json")
+        self.jobs = JewelryJobs(self.store_root, skills=self.skills)
         self.settings = ConfigurationStore(self.store_root)
         self.ai_connections = AIConnections(self.store_root)
         self.lock = threading.RLock()
+        self._project_init_cache: dict[str, float] = {}
+        self._capcut_env_cache: dict[str, tuple[float, dict]] = {}
         self.sku_confirmations: dict[str, dict] = {}
         self.speech = VibiSpeech(self.store_root / "vibi_speech")
         self.presentation_preview = PresentationPreview()
@@ -148,6 +236,12 @@ class StudioWebServer:
         from .source_workspace import SourceWorkspace
 
         self.sources = SourceWorkspace(self)
+        from .context_cards import ContextCardStore, SinglePassNasSyncer
+        from .folder_intake import FolderIntakeService
+
+        self.context_cards = ContextCardStore(self.store_root)
+        self.nas_syncer = SinglePassNasSyncer(self.context_cards)
+        self.folder_intake = FolderIntakeService(self)
 
         studio = self
 
@@ -156,31 +250,55 @@ class StudioWebServer:
                 return
 
             def _send_json(self, status: int, payload: dict):
-                body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-                self.send_response(status)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(body)))
-                self.send_header("Cache-Control", "no-store")
-                if getattr(self, "workstation_cookie", ""):
-                    self.send_header("Set-Cookie", self.workstation_cookie)
-                if studio.mode == "both" and not urlsplit(self.path).path.startswith(("/api/content/tts/", "/api/editor/")):
-                    self.send_header("Access-Control-Allow-Origin", "*")
-                self.send_header(
-                    "Access-Control-Allow-Headers",
-                    "Content-Type, X-File-Name",
-                )
-                self.send_header(
-                    "Access-Control-Allow-Methods",
-                    "GET, POST, OPTIONS",
-                )
-                self.end_headers()
-                self.wfile.write(body)
+                try:
+                    body = json.dumps(
+                        payload, ensure_ascii=False, allow_nan=False
+                    ).encode("utf-8")
+                except (TypeError, ValueError):
+                    status = 400 if status < 400 else status
+                    payload = {
+                        "ok": False,
+                        "error": "Dữ liệu phản hồi chứa giá trị không thể tuần tự hóa JSON hợp lệ.",
+                    }
+                    body = json.dumps(
+                        payload, ensure_ascii=False, allow_nan=False
+                    ).encode("utf-8")
+                if status >= 400:
+                    studio._log_http_issue(
+                        getattr(self, "command", "?"),
+                        str(getattr(self, "path", "")),
+                        status,
+                        str(payload.get("error") or payload.get("code") or "")[:300],
+                    )
+                try:
+                    self.send_response(status)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Cache-Control", "no-store")
+                    if getattr(self, "workstation_cookie", ""):
+                        self.send_header("Set-Cookie", self.workstation_cookie)
+                    if studio.mode == "both" and not urlsplit(self.path).path.startswith(("/api/content/tts/", "/api/editor/")):
+                        self.send_header("Access-Control-Allow-Origin", "*")
+                    self.send_header(
+                        "Access-Control-Allow-Headers",
+                        "Content-Type, X-File-Name",
+                    )
+                    self.send_header(
+                        "Access-Control-Allow-Methods",
+                        "GET, POST, OPTIONS",
+                    )
+                    self.end_headers()
+                    self.wfile.write(body)
+                except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                    return
 
             def _send_html(self, html_path: Path, *, embed_nonce: str = ""):
                 html = html_path.read_text(encoding="utf-8")
                 if studio.mode == "editor-local":
                     html = html.replace('/ui/editor_workstation.js', '/ui/editor_local.js')
                     html = html.replace('<html lang="vi">', '<html lang="vi" data-studio-mode="editor-local">')
+                    if html_path.name == "editor_3d_studio.html" and studio.timelines is not None and not embed_nonce:
+                        html = html.replace('data-studio-mode="editor-local"', 'data-studio-mode="editor-local" data-draft-workspace="enabled"', 1)
                     html = html.replace('Mở thư mục CapCut máy chủ', 'Mở thư mục CapCut PC này')
                     html = html.replace('Bản CapCut trên máy chủ (không phải PC LAN)', 'Bản CapCut trên PC này')
                     html = html.replace('Máy chủ đã cài CapCut', 'PC này đã cài CapCut').replace('Máy chủ chưa cài CapCut', 'PC này chưa cài CapCut')
@@ -203,8 +321,11 @@ class StudioWebServer:
                     self.send_header("Content-Security-Policy", CSP)
                     self.send_header("Referrer-Policy", "no-referrer")
                     self.send_header("X-Content-Type-Options", "nosniff")
-                self.end_headers()
-                self.wfile.write(body)
+                try:
+                    self.end_headers()
+                    self.wfile.write(body)
+                except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                    return
 
             def _check_sku_origin(self):
                 host = self.headers.get("Host", "").lower()
@@ -271,16 +392,42 @@ class StudioWebServer:
                     shutil.copyfileobj(stream, self.wfile, 1024 * 1024)
 
             def _send_file(self, file_path: Path):
+                st = file_path.stat()
+                ext = file_path.suffix.lower()
+                etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+                inm = (self.headers.get("If-None-Match") or "").strip()
+                if inm and (inm == etag or etag in [x.strip() for x in inm.split(",")]):
+                    self.send_response(304)
+                    self.send_header("ETag", etag)
+                    self.send_header("Cache-Control", "no-cache")
+                    try:
+                        self.end_headers()
+                    except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                        pass
+                    return
                 body = file_path.read_bytes()
-                ctype = mimetypes.guess_type(str(file_path))[0] or "application/octet-stream"
+                ctype = (
+                    "application/javascript; charset=utf-8" if ext == ".js"
+                    else "text/css; charset=utf-8" if ext == ".css"
+                    else mimetypes.guess_type(str(file_path))[0] or "application/octet-stream"
+                )
                 self.send_response(200)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(body)))
-                self.send_header("Cache-Control", "no-store")
-                self.end_headers()
-                self.wfile.write(body)
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", "no-cache")
+                try:
+                    self.end_headers()
+                    self.wfile.write(body)
+                except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                    return
 
             def do_OPTIONS(self):
+                if urlsplit(self.path).path.startswith("/api/editor/timeline/"):
+                    from .timeline_http import handle_timeline
+
+                    handle_timeline(studio, self)
+                    return
                 if urlsplit(self.path).path.startswith("/api/editor/"):
                     try:
                         self._check_editor_origin(navigation=True)
@@ -335,6 +482,27 @@ class StudioWebServer:
                 path = parsed.path
                 query = parse_qs(parsed.query)
                 try:
+                    if path.startswith("/api/editor/workbench/"):
+                        from .capcut_workbench_http import handle_capcut_workbench
+
+                        if handle_capcut_workbench(studio, self, post=False):
+                            return
+                    if path.startswith("/api/editor/draft/"):
+                        from .draft_workspace import handle_draft_revisions
+
+                        handle_draft_revisions(studio, self)
+                        return
+                    if path.startswith(("/editor/draft/", "/ui/draft-workspace/")):
+                        from .draft_workspace import handle_workspace
+
+                        self._check_runtime_access()
+                        if handle_workspace(studio, self):
+                            return
+                    if path.startswith("/api/editor/timeline/"):
+                        from .timeline_http import handle_timeline
+
+                        handle_timeline(studio, self)
+                        return
                     self._check_runtime_access()
                     from .studio_runtime import allows_request, runtime_status
                     if not allows_request(studio.mode, path, "GET"):
@@ -345,6 +513,15 @@ class StudioWebServer:
                         return
                     from .ai_connection_http import handle_ai_connection
                     if handle_ai_connection(studio, self):
+                        return
+                    from .folder_intake_http import handle_folder_intake
+                    if handle_folder_intake(studio, self):
+                        return
+                    from .elevenlabs_stt_http import handle_elevenlabs_stt
+                    if handle_elevenlabs_stt(studio, self, post=False):
+                        return
+                    from .skills import handle_skills
+                    if handle_skills(studio, self):
                         return
                     if path.startswith("/api/editor/local/"):
                         from .local_editor_http import handle_local_editor
@@ -485,8 +662,56 @@ class StudioWebServer:
                         "/ui/studio_product_scope.js", "/ui/studio_product_scope.css",
                         "/ui/source_workspace.js", "/ui/source_workspace.css", "/ui/source_hash_worker.js",
                         "/ui/editor_local.js", "/ui/studio_runtime.js", "/ui/editor_embed.js",
+                        "/ui/capcut_workbench_v5.js", "/ui/capcut_workbench_v5.css",
+                        "/ui/editor_unified_v5.js", "/ui/editor_unified_v5.css",
+                        "/ui/editor_folder_intake.js",
+                        "/ui/editor_elevenlabs_stt.js", "/ui/editor_elevenlabs_stt.css",
+                        "/ui/editor_ui_inspector.js", "/ui/editor_ui_inspector.css",
+                        "/ui/aura_clash_theme.css", "/ui/aura_clash_bridge.js",
                     ):
                         self._send_file(studio.workspace / "ui" / Path(path).name)
+                    elif path.startswith("/ui/vendor/aura-clash-ui/"):
+                        vendor_root = (studio.workspace / "ui" / "vendor" / "aura-clash-ui").resolve()
+                        rel = path[len("/ui/vendor/aura-clash-ui/"):].lstrip("/")
+                        cand = (vendor_root / rel).resolve()
+                        if not cand.is_relative_to(vendor_root) or not cand.is_file():
+                            self._send_json(404, {"error": "Không tìm thấy tệp Aura Clash."})
+                        elif cand.suffix.lower() not in {".js", ".css", ".wav", ".json"}:
+                            self._send_json(403, {"error": "Định dạng tệp không được phép."})
+                        else:
+                            st = cand.stat()
+                            ext = cand.suffix.lower()
+                            etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+                            cache_hdr = "private, max-age=86400" if ext == ".wav" else "no-cache"
+                            inm = (self.headers.get("If-None-Match") or "").strip()
+                            if inm and (inm == etag or etag in [x.strip() for x in inm.split(",")]):
+                                self.send_response(304)
+                                self.send_header("ETag", etag)
+                                self.send_header("Cache-Control", cache_hdr)
+                                self.send_header("X-Content-Type-Options", "nosniff")
+                                try:
+                                    self.end_headers()
+                                except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                                    pass
+                                return
+                            body = cand.read_bytes()
+                            ctype = (
+                                "application/javascript; charset=utf-8" if ext == ".js"
+                                else "text/css; charset=utf-8" if ext == ".css"
+                                else "audio/wav" if ext == ".wav"
+                                else "application/json; charset=utf-8"
+                            )
+                            self.send_response(200)
+                            self.send_header("Content-Type", ctype)
+                            self.send_header("Content-Length", str(len(body)))
+                            self.send_header("ETag", etag)
+                            self.send_header("Cache-Control", cache_hdr)
+                            self.send_header("X-Content-Type-Options", "nosniff")
+                            try:
+                                self.end_headers()
+                                self.wfile.write(body)
+                            except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                                return
                     elif path in ("/content_studio.js", "/ui/content_studio.js"):
                         self._send_file(studio.workspace / "ui" / "content_studio.js")
                     elif path in ("/content_tts.js", "/ui/content_tts.js"):
@@ -513,13 +738,72 @@ class StudioWebServer:
                         self.wfile.write(body)
                     elif path == "/api/editor/presentation/font":
                         self._check_editor_origin(navigation=True)
-                        rid = query.get("resource_id", [""])[0]
-                        option = font_options(mate_library()).get(rid)
-                        if option is None:
-                            raise ValueError("Font không nằm trong danh sách CapCut.")
+                        rid = query.get("resource_id", [""])[0].strip()
+                        if is_local_windows_font_id(rid):
+                            win_font = resolve_local_windows_font(rid)
+                            if win_font is None or not win_font.path.is_file():
+                                raise ValueError("Font máy tính không còn tồn tại trên hệ thống.")
+                            self._send_file(win_font.path)
+                        else:
+                            option = font_options(mate_library()).get(rid)
+                            if option is None:
+                                raise ValueError("Font không nằm trong danh sách CapCut.")
+                            prefs = studio._load_form_preferences()
+                            cache = prefs.get("effect_cache_dir") or default_effect_cache()
+                            self._send_file(cached_font(Path(cache) if cache else None, option.value))
+                    elif path == "/api/editor/presentation/fonts":
+                        q_str = query.get("query", [""])[0].strip()
+                        page = max(1, int(query.get("page", ["1"])[0] or "1"))
+                        page_size = max(1, min(200, int(query.get("page_size", ["40"])[0] or "40")))
+                        selected_rid = query.get("selected", [""])[0].strip()
                         prefs = studio._load_form_preferences()
                         cache = prefs.get("effect_cache_dir") or default_effect_cache()
-                        self._send_file(cached_font(Path(cache) if cache else None, option.value))
+                        cache_dir = Path(cache) if cache else None
+                        all_dedup, total = build_deduplicated_font_catalog(
+                            mate_library(),
+                            selected_ids={selected_rid} if selected_rid else None,
+                            query=q_str,
+                            limit=None,
+                            cache_dir=cache_dir,
+                            include_windows=True,
+                        )
+                        start = (page - 1) * page_size
+                        slice_items = all_dedup[start : start + page_size]
+                        if selected_rid and all(str(item.get("resource_id") or "") != selected_rid for item in slice_items):
+                            sel_hit = next((it for it in all_dedup if str(it.get("resource_id") or "") == selected_rid), None)
+                            if sel_hit is None:
+                                sel_win = resolve_local_windows_font(selected_rid)
+                                if sel_win is not None:
+                                    sel_hit = {
+                                        "resource_id": sel_win.resource_id,
+                                        "name": sel_win.name,
+                                        "title": sel_win.name,
+                                        "source": "windows",
+                                        "cached": True,
+                                    }
+                                else:
+                                    sel_opt = font_options(mate_library()).get(selected_rid)
+                                    if sel_opt is not None:
+                                        nm = str(sel_opt.value.name or sel_opt.name)
+                                        sel_hit = {
+                                            "resource_id": str(sel_opt.value.resource_id),
+                                            "name": nm,
+                                            "title": nm,
+                                            "source": "capcut",
+                                            "cached": False,
+                                        }
+                            if sel_hit is not None:
+                                slice_items = [sel_hit] + slice_items
+                        self._send_json(
+                            200,
+                            {
+                                "ok": True,
+                                "total": total,
+                                "page": page,
+                                "page_size": page_size,
+                                "items": slice_items,
+                            },
+                        )
                     elif path == "/api/state":
                         root_str = (
                             query.get("project_root", [studio.default_project_root])[0]
@@ -531,9 +815,21 @@ class StudioWebServer:
                             or datetime.now(LOCAL_ZONE).date().isoformat()
                         )
                         auto_date = query.get("auto_date", ["0"])[0] == "1"
+                        from .win_dialog import is_interactive_default_desktop
+
+                        is_local = (
+                            ip_address(self.client_address[0]).is_loopback
+                            or self.client_address[0] == self.connection.getsockname()[0]
+                        )
                         self._send_json(
                             200,
-                            studio.get_state(root_str, day_str, auto_date=auto_date) | {"client_on_server": ip_address(self.client_address[0]).is_loopback or self.client_address[0] == self.connection.getsockname()[0]},
+                            studio.get_state(root_str, day_str, auto_date=auto_date)
+                            | {
+                                "client_on_server": is_local,
+                                "native_dialog_available": bool(
+                                    is_local and is_interactive_default_desktop()
+                                ),
+                            },
                         )
                     elif path == "/api/editor/build-logs":
                         root_str = (
@@ -569,12 +865,31 @@ class StudioWebServer:
                         self._send_file(img_path)
                     else:
                         self._send_json(404, {"error": f"Không tìm thấy đường dẫn {path}"})
+                except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                    return
                 except VibiError as exc:
                     self._send_json(exc.status, {"error": str(exc), "code": exc.code})
                 except Exception as exc:  # noqa: BLE001
                     self._send_json(400, {"error": str(exc)})
 
+            def do_HEAD(self):
+                from .capcut_workbench_http import handle_capcut_workbench
+                from .elevenlabs_stt_http import handle_elevenlabs_stt
+                from .timeline_http import handle_timeline
+
+                if handle_capcut_workbench(studio, self, post=False):
+                    return
+                if handle_elevenlabs_stt(studio, self, post=False):
+                    return
+                if not handle_timeline(studio, self):
+                    self.send_error(501, "Unsupported method ('HEAD')")
+
             def do_POST(self):
+                if urlsplit(self.path).path.startswith("/api/editor/timeline/"):
+                    from .timeline_http import handle_timeline
+
+                    handle_timeline(studio, self)
+                    return
                 if urlsplit(self.path).path == "/editor/embed":
                     self._serve_editor_embed()
                     return
@@ -621,7 +936,8 @@ class StudioWebServer:
                         or urlsplit(self.path).query
                     ):
                         raise ValueError("Kết nối khung Editor yêu cầu xác nhận từ SunnyTool trên PC này.")
-                    length = int(self.headers["Content-Length"])
+                    from .workstation_http import _parse_content_length
+                    length = _parse_content_length(self.headers)
                     if not 1 <= length <= 256:
                         raise ValueError("Xác nhận kết nối không hợp lệ.")
                     self.connection.settimeout(5)
@@ -643,8 +959,27 @@ class StudioWebServer:
                         return
                     if studio.mode == "editor-local":
                         self._check_editor_origin()
+                    if path.startswith("/api/editor/workbench/"):
+                        from .capcut_workbench_http import handle_capcut_workbench
+
+                        if handle_capcut_workbench(studio, self, post=True):
+                            return
+                    if path.startswith("/api/editor/draft/"):
+                        from .draft_workspace import handle_draft_revisions
+
+                        handle_draft_revisions(studio, self)
+                        return
                     from .ai_connection_http import handle_ai_connection
                     if handle_ai_connection(studio, self, post=True):
+                        return
+                    from .folder_intake_http import handle_folder_intake
+                    if handle_folder_intake(studio, self, post=True):
+                        return
+                    from .elevenlabs_stt_http import handle_elevenlabs_stt
+                    if handle_elevenlabs_stt(studio, self, post=True):
+                        return
+                    from .skills import handle_skills
+                    if handle_skills(studio, self, post=True):
                         return
                     if path.startswith("/api/editor/local/"):
                         from .local_editor_http import handle_local_editor
@@ -655,7 +990,8 @@ class StudioWebServer:
                         return
                     if studio.sources.handle(self, post=True):
                         return
-                    length = int(self.headers.get("Content-Length", "0"))
+                    from .workstation_http import _parse_content_length
+                    length = _parse_content_length(self.headers)
                     sku_scope = ""
                     editor_scope = ""
                     protected_editor = path.startswith(("/api/editor/build/", "/api/editor/handoff/", "/api/editor/cleanup/", "/api/editor/review/", "/api/editor/product-scope/")) or path in {"/api/editor/auto-build", "/api/editor/sync-pc-to-nas", "/api/editor/cleanup-old-builds", "/api/editor/open-drafts-dir", "/api/editor/check-capcut", "/api/editor/quick-create-sku", "/api/editor/presentation/text-layout"}
@@ -710,21 +1046,43 @@ class StudioWebServer:
                         raw_name = unquote(
                             self.headers.get("X-File-Name", "uploaded_file.bin")
                         )
-                        clean_name = Path(raw_name).name or "uploaded_file.bin"
+                        if not raw_name or raw_name.endswith(("/", "\\")):
+                            raise ValueError("Tên tệp tải lên không hợp lệ.")
+                        leaf_name = raw_name.replace("\\", "/").rsplit("/", 1)[-1]
+                        clean_name = Path(raw_name).name if raw_name else ""
+                        if (
+                            not clean_name
+                            or clean_name in {".", ".."}
+                            or leaf_name in {"", ".", ".."}
+                            or "\x00" in clean_name
+                            or clean_name.split(".")[0].rstrip(" ").upper()
+                            in _WINDOWS_RESERVED_DEVICE_NAMES
+                        ):
+                            raise ValueError("Tên tệp tải lên không hợp lệ.")
+                        safe_name(clean_name)
                         folder = studio.upload_staging / uuid4().hex
                         folder.mkdir(parents=True, exist_ok=True)
                         target = folder / clean_name
+                        if target.parent.resolve() != folder.resolve():
+                            shutil.rmtree(folder, ignore_errors=True)
+                            raise ValueError("Tên tệp tải lên không hợp lệ.")
                         remaining = length
-                        with target.open("wb") as out:
-                            while remaining > 0:
-                                chunk = self.rfile.read(min(4 * 1024 * 1024, remaining))
-                                if not chunk:
-                                    break
-                                out.write(chunk)
-                                remaining -= len(chunk)
-                        if remaining:
-                            target.unlink(missing_ok=True)
-                            raise ValueError("Tải tệp chưa hoàn tất. Chọn lại tệp và thử lại.")
+                        try:
+                            with target.open("wb") as out:
+                                while remaining > 0:
+                                    chunk = self.rfile.read(min(4 * 1024 * 1024, remaining))
+                                    if not chunk:
+                                        break
+                                    out.write(chunk)
+                                    remaining -= len(chunk)
+                            if remaining:
+                                raise ValueError("Tải tệp chưa hoàn tất. Chọn lại tệp và thử lại.")
+                        except ValueError:
+                            shutil.rmtree(folder, ignore_errors=True)
+                            raise
+                        except OSError:
+                            shutil.rmtree(folder, ignore_errors=True)
+                            raise ValueError("Không thể lưu tệp tải lên vào vùng tạm của máy trạm.") from None
                         self._send_json(
                             200,
                             {
@@ -737,7 +1095,14 @@ class StudioWebServer:
                         return
 
                     raw_body = self.rfile.read(length) if length > 0 else b"{}"
-                    data = json.loads(raw_body.decode("utf-8"))
+                    data = json.loads(
+                        raw_body.decode("utf-8"),
+                        parse_constant=_reject_non_finite_json_constant,
+                    )
+                    if not isinstance(data, dict):
+                        if path.startswith("/api/content/tts/"):
+                            raise VibiError("Yêu cầu Vibi cần một đối tượng JSON.")
+                        raise ValueError("Yêu cầu cần đối tượng JSON hợp lệ.")
                     if path.startswith("/api/editor/product-scope/"):
                         from .product_scope import (
                             IdentityCommand,
@@ -796,6 +1161,7 @@ class StudioWebServer:
                         "/api/content/update-script": studio.update_content_script,
                         "/api/content/attach-audio": studio.attach_content_audio,
                         "/api/content/submit-batch": studio.submit_content_batch,
+                        "/api/content/delete": studio.delete_content_item,
                     }
                     if path in content_actions:
                         with studio.lock:
@@ -805,6 +1171,18 @@ class StudioWebServer:
                         self._send_json(200, studio.run_daily_scan(data))
                     elif path == "/api/content/check-tiktok-draft":
                         self._send_json(200, studio.check_tiktok_draft(data))
+                    elif path == "/api/content/set-production-mode":
+                        from .capcut_workbench import save_content_production_mode
+
+                        root_str = _opt_str(data, "project_root", studio.default_project_root) or studio.default_project_root
+                        self._send_json(
+                            200,
+                            save_content_production_mode(
+                                root_str,
+                                _opt_str(data, "content_id"),
+                                _opt_str(data, "production_mode"),
+                            ),
+                        )
                     elif path == "/api/editor/presentation/text-layout":
                         self._send_json(200, preview_text_layout(data))
                     elif path == "/api/editor/add-taxonomy":
@@ -863,9 +1241,9 @@ class StudioWebServer:
                     elif path == "/api/editor/handoff/apply":
                         self._send_json(200, studio.handoffs.apply(data, editor_scope))
                     elif path == "/api/editor/cleanup/preview":
-                        self._send_json(200, studio.handoffs.cleanup_preview(str(data.get("project_root") or ""), editor_scope))
+                        self._send_json(200, studio.handoffs.cleanup_preview(_opt_str(data, "project_root"), editor_scope))
                     elif path == "/api/editor/cleanup/apply":
-                        self._send_json(200, studio.handoffs.cleanup_apply(str(data.get("project_root") or ""), str(data.get("confirmation_key") or ""), editor_scope))
+                        self._send_json(200, studio.handoffs.cleanup_apply(_opt_str(data, "project_root"), _opt_str(data, "confirmation_key"), editor_scope))
                     elif path == "/api/editor/sync-pc-to-nas":
                         self._send_json(200, studio.sync_pc_draft_to_nas(data, scope=editor_scope))
                     elif path == "/api/editor/quick-create-sku":
@@ -873,6 +1251,8 @@ class StudioWebServer:
                     elif path == "/api/editor/cleanup-old-builds":
                         self._send_json(200, studio.cleanup_old_builds(data, scope=editor_scope))
                     elif path == "/api/settings/save":
+                        if not isinstance(data, dict):
+                            raise ValueError("Dữ liệu cấu hình gửi lên phải là JSON object.")
                         self._send_json(200, studio.save_settings(data))
                     elif path == "/api/settings/reset":
                         self._send_json(200, studio.reset_settings_draft())
@@ -904,6 +1284,8 @@ class StudioWebServer:
                         self._send_json(200, studio.apply_settings_import(data))
                     else:
                         self._send_json(404, {"error": f"Không hỗ trợ API {path}"})
+                except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                    return
                 except VibiError as exc:
                     self._send_json(exc.status, {"error": str(exc), "code": exc.code})
                 except ContentVersionConflict as exc:
@@ -931,15 +1313,156 @@ class StudioWebServer:
         from .studio_runtime import register_editor_instance
         try:
             register_editor_instance(self)
+            if self.mode == "editor-local" and os.environ.get("SUNNY_DRAFT_WORKSPACE", "1") == "1":
+                from .draft_revisions import DraftRevisions
+                from .draft_workspace import bind_workspace
+
+                if self.timelines is None:
+                    self.timelines = bind_workspace(self)
+                self.draft_revisions = DraftRevisions(self.timelines)
+                self.timelines.playback_for = self.draft_revisions.playback
         except Exception:
             self.server.server_close()
             raise
 
-    def project(self, project_root: str | None = None) -> ProjectT:
-        root_str = (project_root or self.default_project_root).strip()
+    def _log_http_issue(self, method: str, path: str, status: int, detail: str = "") -> None:
+        try:
+            log_path = self.store_root / "http_errors.jsonl"
+            if log_path.is_file() and log_path.stat().st_size > 1024 * 1024:
+                try:
+                    tail = log_path.read_text(encoding="utf-8", errors="replace").splitlines()[-300:]
+                    log_path.write_text("\n".join(tail) + "\n", encoding="utf-8")
+                except OSError:
+                    pass
+            rec = {
+                "at": datetime.now(LOCAL_ZONE).isoformat(),
+                "method": method,
+                "path": path,
+                "status": int(status),
+                "detail": detail,
+            }
+            with log_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        except Exception:
+            pass
+
+    def project(self, project_root: str | None = None, *, force_init: bool = False) -> ProjectT:
+        if project_root is not None and not isinstance(project_root, str):
+            raise ValueError("Đường dẫn thư mục dự án (project_root) phải là chuỗi ký tự.")
+        root_str = ((project_root or self.default_project_root) if isinstance(project_root, str) or project_root is None else "").strip()
+        if not root_str:
+            root_str = str(self.default_project_root).strip()
         proj = ProjectT(root_str)
-        proj.initialize()
+        cache_key = os.path.normcase(os.path.normpath(str(proj.root)))
+        now_ts = time.monotonic()
+        with self.lock:
+            last_init = self._project_init_cache.get(cache_key, 0.0)
+        if force_init or (now_ts - last_init) >= 3600.0:
+            proj.initialize()
+            with self.lock:
+                self._project_init_cache[cache_key] = time.monotonic()
         return proj
+
+    def _invalidate_project_cache(self, project_root: str | None = None) -> None:
+        from .project import invalidate_project_smb_cache
+
+        invalidate_project_smb_cache(project_root)
+        with self.lock:
+            if project_root:
+                key = os.path.normcase(os.path.normpath(str(ProjectT(project_root).root)))
+                self._project_init_cache.pop(key, None)
+                self._capcut_env_cache.pop(key, None)
+            else:
+                self._project_init_cache.clear()
+                self._capcut_env_cache.clear()
+
+    def _cached_capcut_env(self, proj_root: Path) -> dict:
+        key = os.path.normcase(os.path.normpath(str(proj_root)))
+        now_ts = time.monotonic()
+        with self.lock:
+            cached = self._capcut_env_cache.get(key)
+        if cached and (now_ts - cached[0]) < 30.0:
+            return cached[1]
+        res = check_capcut_environment(proj_root)
+        with self.lock:
+            self._capcut_env_cache[key] = (now_ts, res)
+        return res
+
+    @staticmethod
+    def _memoize_project_reads(proj: ProjectT) -> None:
+        """Per-request memoization for read-only ProjectT directory scans inside get_state()."""
+        orig_skus = proj.skus
+        orig_tax = proj.taxonomy
+        orig_deleted = proj._deleted_skus_set
+        skus_cache: dict[bool, list[dict]] = {}
+        tax_box: list[dict] = []
+        del_box: list[set[str]] = []
+
+        def _skus(*, include_archived: bool = False, use_cache: bool = True) -> list[dict]:
+            hit = skus_cache.get(bool(include_archived))
+            if hit is None or not use_cache:
+                hit = orig_skus(include_archived=include_archived, use_cache=use_cache)
+                skus_cache[bool(include_archived)] = hit
+            return hit
+
+        def _tax(*, use_cache: bool = True) -> dict:
+            if not tax_box or not use_cache:
+                val = orig_tax(use_cache=use_cache)
+                if not tax_box:
+                    tax_box.append(val)
+                else:
+                    tax_box[0] = val
+            return tax_box[0]
+
+        def _deleted(*, use_cache: bool = True) -> set[str]:
+            if not del_box or not use_cache:
+                val = orig_deleted(use_cache=use_cache)
+                if not del_box:
+                    del_box.append(val)
+                else:
+                    del_box[0] = val
+            return del_box[0]
+
+        proj.skus = _skus  # type: ignore[method-assign]
+        proj.taxonomy = _tax  # type: ignore[method-assign]
+        proj._deleted_skus_set = _deleted  # type: ignore[method-assign]
+
+    @staticmethod
+    def _scan_available_dates(proj: ProjectT) -> tuple[list[str], int]:
+        from .project import (
+            _CACHE_MISS,
+            _norm_project_key,
+            _smb_cache_get,
+            _smb_cache_set,
+        )
+
+        cache_key = (_norm_project_key(proj.root), "available_dates")
+        cached = _smb_cache_get(cache_key)
+        if cached is not _CACHE_MISS:
+            return tuple(cached[0]), int(cached[1])
+        if not proj.voice.is_dir():
+            return [], 0
+        dates: list[str] = []
+        total = 0
+        try:
+            for entry in os.scandir(proj.voice):
+                if not entry.is_dir() or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", entry.name):
+                    continue
+                cnt = 0
+                try:
+                    for child in os.scandir(entry.path):
+                        if child.is_dir() and child.name.startswith("ND_"):
+                            cnt += 1
+                except OSError:
+                    pass
+                if cnt > 0:
+                    dates.append(entry.name)
+                    total += cnt
+        except OSError:
+            return [], 0
+        dates.sort(reverse=True)
+        _smb_cache_set(cache_key, (dates, total))
+        return dates, total
 
     def _curated_transitions(self, cfg) -> list[dict]:
         meta = transition_metadata()
@@ -988,10 +1511,8 @@ class StudioWebServer:
 
     def _load_build_history(self, proj: ProjectT) -> list[dict]:
         from .build_history import load_history
-        from .source_catalog import SourceCatalog
 
-        with SourceCatalog(proj, self.store_root).read():
-            return load_history(self, proj)
+        return load_history(self, proj)
 
     def _append_build_history(self, proj: ProjectT, entry: dict) -> None:
         from .build_history import save_history, save_local_history
@@ -1026,23 +1547,12 @@ class StudioWebServer:
     ) -> dict:
         self.handoffs.recover_pending(project_root)
         proj = self.project(project_root)
-        all_packets = proj.contents()
-        available_dates = sorted(
-            {p["production_date"] for p in all_packets if p.get("production_date")},
-            reverse=True,
-        )
-        day_packets = [
-            p
-            for p in all_packets
-            if p.get("production_date") == production_date
-        ]
+        self._memoize_project_reads(proj)
+        available_dates, all_contents_count = self._scan_available_dates(proj)
+        day_packets = proj.contents(production_date) if production_date else []
         if auto_date and not day_packets and available_dates:
             production_date = available_dates[0]
-            day_packets = [
-                p
-                for p in all_packets
-                if p.get("production_date") == production_date
-            ]
+            day_packets = proj.contents(production_date)
         scan_data = proj.load_daily_scan(production_date)
         raw_index = proj.broll_metadata_index()
         meta_idx = self.presentation_preview.broll_index(raw_index, proj.broll)
@@ -1051,15 +1561,40 @@ class StudioWebServer:
         prefs = self._load_form_preferences()
         ckpt = load_broll_upload_checkpoint(self.checkpoint_path)
         from .product_scope import apply_scope_to_scan, library_index, scope_state
-        from .source_catalog import SourceCatalog
+        from .source_catalog import CatalogConflict, SourceCatalog
 
-        with SourceCatalog(proj, self.store_root).transaction():
-            self.sources.ensure(proj, raw_index)
-            product_scope = scope_state(proj, day_packets, meta_idx)
-            scan_data = apply_scope_to_scan(proj, scan_data, day_packets, product_scope)
-            meta_idx = library_index(proj, meta_idx, product_scope)
-            source_workspace = self.sources.state(proj, product_scope["inventory"])
+        catalog = SourceCatalog(proj, self.store_root)
+        snapshot_used = False
+        try:
+            with catalog.snapshot_read() as shared:
+                if catalog.snapshot_covers_index(shared, raw_index):
+                    product_scope = scope_state(proj, day_packets, meta_idx)
+                    scan_data = apply_scope_to_scan(proj, scan_data, day_packets, product_scope)
+                    meta_idx = library_index(proj, meta_idx, product_scope)
+                    source_workspace = self.sources.state(proj, product_scope["inventory"])
+                    snapshot_used = True
+        except (CatalogConflict, OSError, ValueError):
+            snapshot_used = False
+        if not snapshot_used:
+            with catalog.transaction():
+                self.sources.ensure(proj, raw_index)
+                product_scope = scope_state(proj, day_packets, meta_idx)
+                scan_data = apply_scope_to_scan(proj, scan_data, day_packets, product_scope)
+                meta_idx = library_index(proj, meta_idx, product_scope)
+                source_workspace = self.sources.state(proj, product_scope["inventory"])
         build_history = self._load_build_history(proj)
+        from .capcut_workbench import load_content_production_modes
+
+        saved_modes = load_content_production_modes(str(proj.root))
+        enriched_contents = []
+        for pkt in day_packets:
+            item = dict(pkt)
+            cid = str(item.get("content_id") or "")
+            if cid in saved_modes:
+                item["production_mode"] = saved_modes[cid]
+            elif not item.get("production_mode"):
+                item["production_mode"] = "audio_full_broll" if item.get("has_audio") else "talking_head_broll"
+            enriched_contents.append(item)
         return {
             "ok": True,
             "role": self.role,
@@ -1068,8 +1603,8 @@ class StudioWebServer:
             "project_root": str(proj.root),
             "production_date": production_date,
             "available_dates": available_dates,
-            "contents": day_packets,
-            "all_contents_count": len(all_packets),
+            "contents": enriched_contents,
+            "all_contents_count": all_contents_count,
             "skus": proj.skus(),
             "taxonomy": proj.taxonomy(),
             "daily_scan": scan_data,
@@ -1078,7 +1613,7 @@ class StudioWebServer:
             "product_scope": product_scope,
             "source_workspace": source_workspace,
             "broll_batches_today": broll_batches_today,
-            "capcut_env": check_capcut_environment(proj.root),
+            "capcut_env": self._cached_capcut_env(proj.root),
             "transitions": self._curated_transitions(cfg),
             "settings_summary": self._settings_summary(cfg),
             "build_preferences": {
@@ -1089,6 +1624,13 @@ class StudioWebServer:
             "build_history": build_history,
             "jobs": [j.model_dump() for j in self.jobs.list()[:25]],
         }
+
+    def invalidate_workbench_discovery_cache(
+        self, project_root: str = "", day_str: str = ""
+    ) -> None:
+        wb = getattr(self, "capcut_workbench", None) or getattr(self, "workbench", None)
+        if wb is not None and hasattr(wb, "invalidate_discovery_cache"):
+            wb.invalidate_discovery_cache(project_root, day_str)
 
     def _ensure_daily_scan_if_requested(
         self, proj: ProjectT, day_str: str, auto_scan: bool
@@ -1104,57 +1646,129 @@ class StudioWebServer:
         except Exception:  # noqa: BLE001
             pass
 
+    def _resolve_audio_path_arg(self, data: dict) -> str:
+        audio_path = _opt_str(data, "audio_path")
+        if audio_path:
+            return audio_path
+        b64 = _opt_str(data, "audio_base64")
+        if not b64:
+            return ""
+        import base64
+
+        if "," in b64 and b64[:40].startswith("data:"):
+            b64 = b64.split(",", 1)[1]
+        try:
+            raw_bytes = base64.b64decode(b64)
+        except (ValueError, TypeError):
+            raise ValueError("Dữ liệu tệp audio đính kèm không hợp lệ.") from None
+        if not raw_bytes or len(raw_bytes) > 120 * 1024 * 1024:
+            raise ValueError("Kích thước tệp audio đính kèm không hợp lệ.")
+        raw_name_val = data.get("audio_name")
+        if raw_name_val is None or raw_name_val == "":
+            raw_name = "voice.mp3"
+        elif not isinstance(raw_name_val, str):
+            raise ValueError("Tên tệp audio đính kèm không hợp lệ.")
+        else:
+            if raw_name_val.endswith(("/", "\\")):
+                raise ValueError(
+                    "Tên file/thư mục chưa hợp lệ; giữ tên gốc hợp lệ, không nhận đường dẫn trong tên"
+                )
+            leaf_name = raw_name_val.replace("\\", "/").rsplit("/", 1)[-1]
+            raw_name = Path(raw_name_val).name
+            if (
+                not raw_name
+                or raw_name in {".", ".."}
+                or leaf_name in {"", ".", ".."}
+                or "\x00" in raw_name
+            ):
+                raise ValueError(
+                    "Tên file/thư mục chưa hợp lệ; giữ tên gốc hợp lệ, không nhận đường dẫn trong tên"
+                )
+            safe_name(raw_name)
+        if Path(raw_name).suffix.lower() not in {".wav", ".mp3", ".m4a", ".aac", ".ogg", ".flac", ".mp4", ".mov", ".m4v", ".mkv", ".webm"}:
+            raw_name = raw_name + ".mp3"
+        safe_name(raw_name)
+        folder = self.upload_staging / uuid4().hex
+        folder.mkdir(parents=True, exist_ok=True)
+        try:
+            target = folder / raw_name
+            if target.parent.resolve() != folder.resolve():
+                raise ValueError("Tên tệp audio đính kèm không hợp lệ.")
+            target.write_bytes(raw_bytes)
+        except Exception:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        return str(target)
+
     def submit_content_single(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
         day_str = (
-            data.get("production_date")
+            _opt_str(data, "production_date")
             or datetime.now(LOCAL_ZONE).date().isoformat()
         )
-        audio_path = str(data.get("audio_path") or "").strip()
-        script_text = str(data.get("script") or "")
-        title = str(data.get("title") or "").strip()
-        content_id = str(data.get("content_id") or "").strip()
-        submitted_by = (
-            str(data.get("submitted_by") or "Content Team").strip() or "Content Team"
-        )
+        script_text = _raw_opt_str(data, "script")
+        title = _opt_str(data, "title")
+        content_id = _opt_str(data, "content_id")
+        submitted_by = _opt_str(data, "submitted_by", "Content Team") or "Content Team"
+        expected_updated_at = _opt_str(data, "expected_updated_at")
+        request_id = _opt_str(data, "request_id")
         auto_scan = bool(data.get("auto_scan", False))
+        audio_path = self._resolve_audio_path_arg(data)
+        if not content_id and not script_text.strip() and not audio_path:
+            raise ValueError(
+                "Hãy nhập nội dung Kịch bản hoặc chọn file Audio / .MOV trước khi lưu lên NAS"
+            )
+        staged_dir = (
+            Path(audio_path).parent
+            if audio_path and not _opt_str(data, "audio_path")
+            else None
+        )
 
-        if content_id:
-            if audio_path:
-                res = proj.attach_content_audio(
-                    content_id,
-                    audio_path,
-                    script=script_text if script_text else None,
-                    title=title,
-                    submitted_by=submitted_by,
-                    expected_updated_at=str(data.get("expected_updated_at") or ""),
-                )
-            else:
-                if not script_text.strip():
-                    raise ValueError(
-                        "Hãy nhập nội dung Kịch bản mới để cập nhật lên NAS"
+        try:
+            if content_id:
+                if audio_path:
+                    res = proj.attach_content_audio(
+                        content_id,
+                        audio_path,
+                        script=script_text if script_text else None,
+                        title=title,
+                        submitted_by=submitted_by,
+                        expected_updated_at=expected_updated_at,
                     )
-                res = proj.update_content_script(
-                    content_id,
-                    script_text,
-                    title=title,
-                    submitted_by=submitted_by,
-                    expected_updated_at=str(data.get("expected_updated_at") or ""),
+                else:
+                    if not script_text.strip():
+                        raise ValueError(
+                            "Hãy nhập nội dung Kịch bản mới để cập nhật lên NAS"
+                        )
+                    res = proj.update_content_script(
+                        content_id,
+                        script_text,
+                        title=title,
+                        submitted_by=submitted_by,
+                        expected_updated_at=expected_updated_at,
+                    )
+            else:
+                res = proj.submit_content(
+                    audio_path or None,
+                    ContentSubmission(
+                        production_date=day_str,
+                        script=script_text,
+                        submitted_by=submitted_by,
+                        title=title,
+                        allow_empty_script=bool(audio_path),
+                    ),
+                    request_id=request_id,
                 )
-        else:
-            if not script_text.strip():
-                raise ValueError("Hãy nhập nội dung Kịch bản trước khi đẩy vào NAS")
-            res = proj.submit_content(
-                audio_path or None,
-                ContentSubmission(
-                    production_date=day_str,
-                    script=script_text,
-                    submitted_by=submitted_by,
-                    title=title,
-                ),
-                request_id=str(data.get("request_id") or ""),
+        except Exception:
+            if staged_dir is not None and staged_dir.is_relative_to(self.upload_staging):
+                shutil.rmtree(staged_dir, ignore_errors=True)
+            raise
+        if res.get("title_auto_pending") and res.get("audio_path"):
+            self._spawn_auto_title_from_audio(
+                proj.root, res["content_id"], str(res["audio_path"])
             )
         self._ensure_daily_scan_if_requested(proj, day_str, auto_scan)
+        self.invalidate_workbench_discovery_cache(str(proj.root), day_str)
         audit = audit_script_tiktok_compliance(
             res.get("script", script_text),
             duration_us=int(res.get("duration_us", 0) or 0),
@@ -1166,16 +1780,63 @@ class StudioWebServer:
             "state": self.get_state(str(proj.root), day_str),
         }
 
+    def _spawn_auto_title_from_audio(
+        self, project_root: Path, content_id: str, audio_path: str
+    ) -> None:
+        if os.environ.get("CAPCUT_JEWELRY_OFFLINE_AUDIO") == "1":
+            return
+        if not environment_key("GROQ_API_KEY"):
+            return
+
+        def _worker() -> None:
+            import tempfile
+            from .folder_intake import apply_stt_glossary
+            from .media import prepare_audio, probe_media
+            from .providers import AudioProviders, ProviderCache
+
+            try:
+                src = Path(audio_path)
+                if not src.is_file():
+                    return
+                with tempfile.TemporaryDirectory(prefix="sunny_autotitle_") as td:
+                    asset = probe_media(src)
+                    chunks = prepare_audio(asset, Path(td))
+                    if not chunks:
+                        return
+                    tr = AudioProviders(ProviderCache(self.store_root)).transcribe(
+                        asset, chunks, approved=True
+                    )
+                    prefs = self._load_form_preferences()
+                    glossary_text = str(prefs.get("stt_glossary") or "")
+                    heard = apply_stt_glossary(tr.text or "", glossary_text).strip()
+                    if not heard:
+                        return
+                    smart = derive_smart_title(heard)
+                    if not smart:
+                        return
+                    ProjectT(project_root).update_content_auto_title(
+                        content_id,
+                        smart,
+                        transcript_preview=heard[:400],
+                        source="auto_from_audio",
+                    )
+                    self.invalidate_workbench_discovery_cache(str(project_root))
+            except Exception:
+                return
+
+        threading.Thread(target=_worker, daemon=True).start()
+
     def update_content_script(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
         day_str = (
-            data.get("production_date")
+            _opt_str(data, "production_date")
             or datetime.now(LOCAL_ZONE).date().isoformat()
         )
-        content_id = str(data.get("content_id") or "").strip()
-        script_text = str(data.get("script") or "")
-        title = str(data.get("title") or "").strip()
-        submitted_by = str(data.get("submitted_by") or "").strip()
+        content_id = _opt_str(data, "content_id")
+        script_text = _raw_opt_str(data, "script")
+        title = _opt_str(data, "title")
+        submitted_by = _opt_str(data, "submitted_by")
+        expected_updated_at = _opt_str(data, "expected_updated_at")
         if not content_id:
             raise ValueError("Thiếu mã hồ sơ kịch bản (content_id) để cập nhật")
         if not script_text.strip():
@@ -1185,12 +1846,13 @@ class StudioWebServer:
             script_text,
             title=title,
             submitted_by=submitted_by,
-            expected_updated_at=str(data.get("expected_updated_at") or ""),
+            expected_updated_at=expected_updated_at,
         )
         effective_day = res.get("production_date") or day_str
         self._ensure_daily_scan_if_requested(
             proj, effective_day, bool(data.get("auto_scan", False))
         )
+        self.invalidate_workbench_discovery_cache(str(proj.root), effective_day)
         audit = audit_script_tiktok_compliance(
             res.get("script", script_text),
             duration_us=int(res.get("duration_us", 0) or 0),
@@ -1205,32 +1867,44 @@ class StudioWebServer:
     def attach_content_audio(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
         day_str = (
-            data.get("production_date")
+            _opt_str(data, "production_date")
             or datetime.now(LOCAL_ZONE).date().isoformat()
         )
-        content_id = str(data.get("content_id") or "").strip()
-        audio_path = str(data.get("audio_path") or "").strip()
-        script_text = data.get("script")
-        title = str(data.get("title") or "").strip()
-        submitted_by = str(data.get("submitted_by") or "").strip()
+        content_id = _opt_str(data, "content_id")
         if not content_id:
             raise ValueError("Thiếu mã hồ sơ kịch bản (content_id) để gắn Audio")
+        raw_script = data.get("script")
+        if raw_script is not None and not isinstance(raw_script, str):
+            raise ValueError("Trường 'script' phải là chuỗi ký tự hợp lệ.")
+        title = _opt_str(data, "title")
+        submitted_by = _opt_str(data, "submitted_by")
+        expected_updated_at = _opt_str(data, "expected_updated_at")
+        audio_path = self._resolve_audio_path_arg(data)
         if not audio_path:
             raise ValueError("Hãy chọn file Audio (.wav/.mp3/.m4a) để gắn vào kịch bản")
-        res = proj.attach_content_audio(
-            content_id,
-            audio_path,
-            script=str(script_text)
-            if script_text is not None and str(script_text).strip()
-            else None,
-            title=title,
-            submitted_by=submitted_by,
-            expected_updated_at=str(data.get("expected_updated_at") or ""),
+        staged_dir = (
+            Path(audio_path).parent
+            if not _opt_str(data, "audio_path")
+            else None
         )
+        try:
+            res = proj.attach_content_audio(
+                content_id,
+                audio_path,
+                script=raw_script if raw_script is not None and raw_script.strip() else None,
+                title=title,
+                submitted_by=submitted_by,
+                expected_updated_at=expected_updated_at,
+            )
+        except Exception:
+            if staged_dir is not None and staged_dir.is_relative_to(self.upload_staging):
+                shutil.rmtree(staged_dir, ignore_errors=True)
+            raise
         effective_day = res.get("production_date") or day_str
         self._ensure_daily_scan_if_requested(
             proj, effective_day, bool(data.get("auto_scan", False))
         )
+        self.invalidate_workbench_discovery_cache(str(proj.root), effective_day)
         return {
             "ok": True,
             "result": res,
@@ -1239,21 +1913,26 @@ class StudioWebServer:
 
     def submit_content_batch(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
-        day_str = data.get("production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
-        submitted_by = data.get("submitted_by", "Content Team").strip() or "Content Team"
-        raw_items = data.get("items") or []
-        if not raw_items:
+        day_str = _opt_str(data, "production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        submitted_by = _opt_str(data, "submitted_by", "Content Team") or "Content Team"
+        raw_items = data.get("items")
+        if raw_items is None or raw_items == []:
             raise ValueError("Danh sách lô kịch bản trống")
-        batch_items = [
-            ContentBatchItem(
-                audio_path=str(item.get("audio_path") or ""),
-                script=str(item.get("script") or ""),
-                submitted_by=item.get("submitted_by") or submitted_by,
-                title=str(item.get("title") or ""),
-                content_id=str(item.get("content_id") or ""),
+        if not isinstance(raw_items, list):
+            raise ValueError("Danh sách lô kịch bản (items) phải là mảng JSON.")
+        batch_items: list[ContentBatchItem] = []
+        for idx, item in enumerate(raw_items):
+            if not isinstance(item, dict):
+                raise ValueError(f"Mục kịch bản thứ {idx + 1} trong lô phải là đối tượng JSON.")
+            batch_items.append(
+                ContentBatchItem(
+                    audio_path=_opt_str(item, "audio_path"),
+                    script=_raw_opt_str(item, "script"),
+                    submitted_by=_opt_str(item, "submitted_by") or submitted_by,
+                    title=_opt_str(item, "title"),
+                    content_id=_opt_str(item, "content_id"),
+                )
             )
-            for item in raw_items
-        ]
         res = proj.submit_content_batch(
             batch_items,
             production_date=day_str,
@@ -1262,16 +1941,73 @@ class StudioWebServer:
         self._ensure_daily_scan_if_requested(
             proj, day_str, bool(data.get("auto_scan", False))
         )
+        self.invalidate_workbench_discovery_cache(str(proj.root), day_str)
         return {
             "ok": True,
             "result": res,
             "state": self.get_state(str(proj.root), day_str),
         }
 
+    def delete_content_item(self, data: dict) -> dict:
+        import re as _re
+        import shutil as _shutil
+
+        proj = self.project(data.get("project_root"))
+        day_str = (
+            _opt_str(data, "production_date")
+            or datetime.now(LOCAL_ZONE).date().isoformat()
+        )
+        content_id = _opt_str(data, "content_id")
+        if not _re.fullmatch(r"ND_[A-Za-z0-9_-]{6,64}", content_id):
+            raise ValueError("Mã hồ sơ kịch bản không hợp lệ để xóa.")
+        voice_root = proj.voice.resolve()
+        target_dir: Path | None = None
+        cand_direct = proj.voice / day_str / content_id
+        if cand_direct.is_dir():
+            target_dir = cand_direct.resolve()
+        else:
+            for day_dir in proj.voice.iterdir():
+                if day_dir.is_dir():
+                    c = day_dir / content_id
+                    if c.is_dir():
+                        target_dir = c.resolve()
+                        day_str = day_dir.name
+                        break
+        if target_dir is None or not target_dir.is_relative_to(voice_root) or target_dir == voice_root:
+            raise ValueError(f"Không tìm thấy thư mục kịch bản {content_id} trên NAS.")
+        _shutil.rmtree(target_dir)
+        # Clean production_modes.json entry if present
+        pm_path = proj.catalog / "production_modes.json"
+        if pm_path.is_file():
+            try:
+                pm_data = json.loads(pm_path.read_text(encoding="utf-8-sig"))
+                if isinstance(pm_data, dict) and content_id in pm_data:
+                    pm_data.pop(content_id, None)
+                    tmp_pm = pm_path.with_suffix(".json.tmp")
+                    tmp_pm.write_text(json.dumps(pm_data, ensure_ascii=False, indent=2), encoding="utf-8")
+                    tmp_pm.replace(pm_path)
+            except (OSError, ValueError):
+                pass
+        from .project import invalidate_project_smb_cache
+
+        invalidate_project_smb_cache(
+            proj.root,
+            scopes={"contents", "available_dates", "daily_scan", "production_modes"},
+        )
+        self.invalidate_workbench_discovery_cache(str(proj.root), day_str)
+        return {
+            "ok": True,
+            "deleted_content_id": content_id,
+            "state": self.get_state(str(proj.root), day_str),
+        }
+
     def run_daily_scan(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
-        day_str = data.get("production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
-        scan_res = proj.run_codex_daily_scan(day_str)
+        day_str = _opt_str(data, "production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        scan_res = proj.run_codex_daily_scan(
+            day_str,
+            ai_settings=self.ai_connections.settings(),
+        )
         return {
             "ok": True,
             "result": scan_res,
@@ -1279,10 +2015,11 @@ class StudioWebServer:
         }
 
     def check_tiktok_draft(self, data: dict) -> dict:
-        script_text = str(
-            data.get("script") or data.get("script_text") or ""
-        ).strip()
-        title = str(data.get("title") or "Bản nháp kịch bản đang soạn").strip()
+        raw_script = data.get("script") if data.get("script") is not None else data.get("script_text")
+        if raw_script is not None and not isinstance(raw_script, str):
+            raise ValueError("Trường 'script' phải là chuỗi ký tự hợp lệ.")
+        script_text = (raw_script or "").strip()
+        title = _opt_str(data, "title", "Bản nháp kịch bản đang soạn") or "Bản nháp kịch bản đang soạn"
         if not script_text.strip():
             raise ValueError("Hãy nhập nội dung kịch bản để kiểm tra vi phạm TikTok")
         audit = audit_script_tiktok_compliance(script_text)
@@ -1296,10 +2033,10 @@ class StudioWebServer:
 
     def add_taxonomy(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
-        day_str = data.get("production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
-        category = data.get("category", "").strip()
-        value = data.get("value", "").strip()
-        code = data.get("code", "").strip()
+        day_str = _opt_str(data, "production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        category = _opt_str(data, "category")
+        value = _opt_str(data, "value")
+        code = _opt_str(data, "code")
         tax = proj.add_taxonomy_option(category, value, code=code)
         return {
             "ok": True,
@@ -1309,9 +2046,9 @@ class StudioWebServer:
 
     def remove_taxonomy(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
-        day_str = data.get("production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
-        category = data.get("category", "").strip()
-        value = data.get("value", "").strip()
+        day_str = _opt_str(data, "production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        category = _opt_str(data, "category")
+        value = _opt_str(data, "value")
         tax = proj.remove_taxonomy_option(category, value)
         return {
             "ok": True,
@@ -1385,9 +2122,19 @@ class StudioWebServer:
 
     def add_taxonomy_group(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
-        day_str = data.get("production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
-        group_name = data.get("group_name", "").strip()
-        initial_values = data.get("initial_values") or []
+        day_str = _opt_str(data, "production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        group_name = _opt_str(data, "group_name")
+        raw_initial = data.get("initial_values")
+        if raw_initial is None:
+            initial_values: list[str] = []
+        elif not isinstance(raw_initial, list):
+            raise ValueError("Danh sách giá trị ban đầu (initial_values) phải là mảng JSON.")
+        else:
+            initial_values = []
+            for v in raw_initial:
+                if not isinstance(v, str):
+                    raise ValueError("Giá trị trong initial_values phải là chuỗi ký tự.")
+                initial_values.append(v)
         tax = proj.add_custom_taxonomy_group(group_name, initial_values=initial_values)
         return {
             "ok": True,
@@ -1397,8 +2144,8 @@ class StudioWebServer:
 
     def remove_taxonomy_group(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
-        day_str = data.get("production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
-        group_name = data.get("group_name", "").strip()
+        day_str = _opt_str(data, "production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        group_name = _opt_str(data, "group_name")
         tax = proj.remove_custom_taxonomy_group(group_name)
         return {
             "ok": True,
@@ -1408,9 +2155,9 @@ class StudioWebServer:
 
     def rename_taxonomy_group(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
-        day_str = data.get("production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
-        category = data.get("category", "").strip()
-        new_label = data.get("new_label", "").strip()
+        day_str = _opt_str(data, "production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        category = _opt_str(data, "category")
+        new_label = _opt_str(data, "new_label")
         tax = proj.rename_taxonomy_group(category, new_label)
         return {
             "ok": True,
@@ -1420,8 +2167,8 @@ class StudioWebServer:
 
     def clear_taxonomy(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
-        day_str = data.get("production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
-        category = data.get("category", "all").strip() or "all"
+        day_str = _opt_str(data, "production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        category = _opt_str(data, "category", "all") or "all"
         tax = proj.clear_taxonomy_category(category)
         return {
             "ok": True,
@@ -1431,12 +2178,18 @@ class StudioWebServer:
 
     def restore_tab_taxonomy(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
-        day_str = data.get("production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        day_str = _opt_str(data, "production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        attrs = data.get("attributes")
+        if attrs is not None and not isinstance(attrs, dict):
+            raise ValueError("Thuộc tính (attributes) phải là đối tượng JSON.")
+        attr_labels = data.get("attribute_labels")
+        if attr_labels is not None and not isinstance(attr_labels, dict):
+            raise ValueError("Nhãn thuộc tính (attribute_labels) phải là đối tượng JSON.")
         tax = proj.restore_taxonomy_snapshot(
-            sku_id=data.get("sku_id", ""),
-            product_name=data.get("product_name", ""),
-            attributes=data.get("attributes") or {},
-            attribute_labels=data.get("attribute_labels") or {},
+            sku_id=_opt_str(data, "sku_id"),
+            product_name=_opt_str(data, "product_name"),
+            attributes=attrs or {},
+            attribute_labels=attr_labels or {},
         )
         return {
             "ok": True,
@@ -1446,26 +2199,38 @@ class StudioWebServer:
 
     def submit_broll(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
-        day_str = data.get("shoot_date") or datetime.now(LOCAL_ZONE).date().isoformat()
-        files = data.get("files") or []
-        if not files:
+        day_str = _opt_str(data, "shoot_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        files = data.get("files")
+        if files is None or files == []:
             raise ValueError("Hãy chọn ít nhất 1 file video B-roll để đẩy lên NAS")
-        raw_per_file = data.get("per_file_metadata") or {}
+        if not isinstance(files, list):
+            raise ValueError("Danh sách tệp B-roll (files) phải là mảng JSON.")
+        raw_per_file = data.get("per_file_metadata")
+        if raw_per_file is None:
+            raw_per_file = {}
+        elif not isinstance(raw_per_file, dict):
+            raise ValueError("Thông số riêng từng tệp (per_file_metadata) phải là đối tượng JSON.")
         per_file = {
-            k: BrollFileOverride.model_validate(v)
+            str(k): BrollFileOverride.model_validate(v)
             for k, v in raw_per_file.items()
         }
+        attrs = data.get("attributes")
+        if attrs is not None and not isinstance(attrs, dict):
+            raise ValueError("Thuộc tính (attributes) phải là đối tượng JSON.")
+        attr_labels = data.get("attribute_labels")
+        if attr_labels is not None and not isinstance(attr_labels, dict):
+            raise ValueError("Nhãn thuộc tính (attribute_labels) phải là đối tượng JSON.")
         submission = BrollSubmission(
             shoot_date=day_str,
-            sku_id=data.get("sku_id", ""),
-            shoot_time=data.get("shoot_time") or datetime.now(LOCAL_ZONE).strftime("%H:%M"),
-            attributes=data.get("attributes") or {},
-            attribute_labels=data.get("attribute_labels") or {},
-            description=data.get("description", ""),
-            tab_note=data.get("tab_note", ""),
-            upload_mode=data.get("upload_mode", "cluster"),
+            sku_id=_opt_str(data, "sku_id"),
+            shoot_time=_opt_str(data, "shoot_time") or datetime.now(LOCAL_ZONE).strftime("%H:%M"),
+            attributes=attrs or {},
+            attribute_labels=attr_labels or {},
+            description=_raw_opt_str(data, "description"),
+            tab_note=_raw_opt_str(data, "tab_note"),
+            upload_mode=_opt_str(data, "upload_mode", "cluster") or "cluster",
             per_file_metadata=per_file,
-            owner_reference=data.get("owner_reference", "Editor Team"),
+            owner_reference=_opt_str(data, "owner_reference", "Editor Team") or "Editor Team",
             metadata_confirmed=True,
         )
         try:
@@ -1491,35 +2256,51 @@ class StudioWebServer:
 
     def submit_broll_tabs(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
-        default_day = data.get("shoot_date") or datetime.now(LOCAL_ZONE).date().isoformat()
-        raw_tabs = data.get("tabs") or []
-        if not raw_tabs:
+        default_day = _opt_str(data, "shoot_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        raw_tabs = data.get("tabs")
+        if raw_tabs is None or raw_tabs == []:
             raise ValueError("Danh sách Tab biến thể B-roll cần upload đang trống")
+        if not isinstance(raw_tabs, list):
+            raise ValueError("Danh sách Tab biến thể B-roll (tabs) phải là mảng JSON.")
         tab_results: list[dict] = []
         total_uploaded = 0
         interrupted = False
         err_msg = ""
         for idx, tab in enumerate(raw_tabs):
-            tab_day = tab.get("shoot_date") or default_day
+            if not isinstance(tab, dict):
+                raise ValueError(f"Tab biến thể B-roll thứ {idx + 1} phải là đối tượng JSON.")
+            tab_day = _opt_str(tab, "shoot_date") or default_day
             files = tab.get("files") or []
+            if not isinstance(files, list):
+                raise ValueError(f"Danh sách tệp ở Tab thứ {idx + 1} phải là mảng JSON.")
             if not files:
                 continue
-            raw_per_file = tab.get("per_file_metadata") or {}
+            raw_per_file = tab.get("per_file_metadata")
+            if raw_per_file is None:
+                raw_per_file = {}
+            elif not isinstance(raw_per_file, dict):
+                raise ValueError(f"Thông số per_file_metadata ở Tab thứ {idx + 1} phải là đối tượng JSON.")
             per_file = {
-                k: BrollFileOverride.model_validate(v)
+                str(k): BrollFileOverride.model_validate(v)
                 for k, v in raw_per_file.items()
             }
+            attrs = tab.get("attributes")
+            if attrs is not None and not isinstance(attrs, dict):
+                raise ValueError(f"Thuộc tính (attributes) ở Tab thứ {idx + 1} phải là đối tượng JSON.")
+            attr_labels = tab.get("attribute_labels")
+            if attr_labels is not None and not isinstance(attr_labels, dict):
+                raise ValueError(f"Nhãn thuộc tính (attribute_labels) ở Tab thứ {idx + 1} phải là đối tượng JSON.")
             submission = BrollSubmission(
                 shoot_date=tab_day,
-                sku_id=tab.get("sku_id", ""),
-                shoot_time=tab.get("shoot_time") or datetime.now(LOCAL_ZONE).strftime("%H:%M"),
-                attributes=tab.get("attributes") or {},
-                attribute_labels=tab.get("attribute_labels") or {},
-                description=tab.get("description", ""),
-                tab_note=tab.get("tab_note", ""),
-                upload_mode=tab.get("upload_mode", "cluster"),
+                sku_id=_opt_str(tab, "sku_id"),
+                shoot_time=_opt_str(tab, "shoot_time") or datetime.now(LOCAL_ZONE).strftime("%H:%M"),
+                attributes=attrs or {},
+                attribute_labels=attr_labels or {},
+                description=_raw_opt_str(tab, "description"),
+                tab_note=_raw_opt_str(tab, "tab_note"),
+                upload_mode=_opt_str(tab, "upload_mode", "cluster") or "cluster",
                 per_file_metadata=per_file,
-                owner_reference=tab.get("owner_reference", "Editor Team"),
+                owner_reference=_opt_str(tab, "owner_reference", "Editor Team") or "Editor Team",
                 metadata_confirmed=True,
             )
             try:
@@ -1532,7 +2313,7 @@ class StudioWebServer:
                 total_uploaded += int(res.get("count", 0) or 0)
                 tab_results.append(
                     {
-                        "tab_id": tab.get("tab_id", f"tab_{idx + 1}"),
+                        "tab_id": _opt_str(tab, "tab_id", f"tab_{idx + 1}") or f"tab_{idx + 1}",
                         "ok": True,
                         "result": res,
                     }
@@ -1542,7 +2323,7 @@ class StudioWebServer:
                 err_msg = str(err)
                 tab_results.append(
                     {
-                        "tab_id": tab.get("tab_id", f"tab_{idx + 1}"),
+                        "tab_id": _opt_str(tab, "tab_id", f"tab_{idx + 1}") or f"tab_{idx + 1}",
                         "ok": False,
                         "interrupted": True,
                         "error": err_msg,
@@ -1560,14 +2341,18 @@ class StudioWebServer:
 
     def update_broll_note(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
-        day_str = data.get("shoot_date") or datetime.now(LOCAL_ZONE).date().isoformat()
-        batch_ids = data.get("source_batch_ids") or []
-        if isinstance(batch_ids, str):
+        day_str = _opt_str(data, "shoot_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        batch_ids = data.get("source_batch_ids")
+        if batch_ids is None:
+            batch_ids = []
+        elif isinstance(batch_ids, str):
             batch_ids = [batch_ids]
+        elif not isinstance(batch_ids, list):
+            raise ValueError("Danh sách source_batch_ids phải là mảng JSON.")
         res = proj.update_broll_batch_note(
             batch_ids,
-            tab_note=data.get("tab_note", ""),
-            description=data.get("description"),
+            tab_note=_raw_opt_str(data, "tab_note"),
+            description=data.get("description") if isinstance(data.get("description"), str) or data.get("description") is None else _raw_opt_str(data, "description"),
         )
         return {
             "ok": True,
@@ -1577,7 +2362,7 @@ class StudioWebServer:
 
     def resume_broll(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
-        day_str = data.get("production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        day_str = _opt_str(data, "production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
         res = proj.resume_broll_upload(self.checkpoint_path)
         return {
             "ok": True,
@@ -1613,10 +2398,7 @@ class StudioWebServer:
                 progress({"message": step_logs[-1]})
 
         try:
-            all_packets = proj.contents()
-            day_packets = [
-                p for p in all_packets if p.get("production_date") == day_str
-            ]
+            day_packets = proj.contents(day_str)
             packets_by_id = {p["content_id"]: p for p in day_packets}
             selected_ids = data.get("content_ids") or [
                 p["content_id"]
@@ -1677,6 +2459,68 @@ class StudioWebServer:
             cfg_base_fingerprint = cfg.fingerprint()
             if cfg.automation is None:
                 cfg.automation = AutomationSettings()
+            if cfg.automation.presentation is None and self.skills.is_enabled("text_effect_pack"):
+                from .caption_display import product_terms
+                from .presentation_models import (
+                    CaptionSettings,
+                    PresentationSettings,
+                    TextAppearance,
+                    TextHighlightSettings,
+                )
+                from .skills.builtins.text_effect_pack import (
+                    DEFAULT_HIGHLIGHT_COLOR,
+                    DEFAULT_TEXT_EFFECT_ID,
+                    DEFAULT_TEXT_GLOW_RESOURCE_ID,
+                    extract_auto_keywords,
+                )
+
+                batch_texts = " ".join(
+                    str(packets_by_id.get(cid, {}).get("script") or "")
+                    for cid in selected_ids
+                )
+                sku_terms = list(product_terms(proj.skus()))
+                auto_kws = extract_auto_keywords(batch_texts, sku_terms, limit=8)
+                hl_cfg = (
+                    TextHighlightSettings(
+                        enabled=True,
+                        terms="\n".join(auto_kws),
+                        color=DEFAULT_HIGHLIGHT_COLOR,
+                        bold=True,
+                    )
+                    if auto_kws
+                    else None
+                )
+                cfg.automation.presentation = PresentationSettings(
+                    captions=CaptionSettings(
+                        enabled=True,
+                        max_words=6,
+                        max_characters=45,
+                        first_line_words=4,
+                        appearance=TextAppearance(
+                            size=9.5,
+                            color="#FFFFFF",
+                            bold=True,
+                            y_percent=-32.0,
+                            border_width=14.0,
+                            border_color="#000000",
+                            shadow=True,
+                            highlight=hl_cfg,
+                            text_effect_id=DEFAULT_TEXT_EFFECT_ID,
+                            glow_id=DEFAULT_TEXT_GLOW_RESOURCE_ID,
+                        ),
+                    )
+                )
+            if cfg.automation.creative is None and self.skills.is_enabled("animation_pack"):
+                from .creative_models import CreativeSettings, VideoAnimationSettings
+
+                cfg.automation.creative = CreativeSettings(
+                    animations=VideoAnimationSettings(
+                        enabled=True,
+                        intro_id="6740868384637850120",
+                        duration_ms=250,
+                        scope="edges",
+                    )
+                )
 
             override_pacing = bool(data.get("override_pacing", False))
             override_transitions = bool(data.get("override_transitions", False))
@@ -1743,7 +2587,7 @@ class StudioWebServer:
                     f"Áp dụng cấu hình đã lưu trên PC này: {len(cfg.automation.transitions.resource_ids)} chuyển cảnh & nhịp B-roll ({min_s:.1f}s – {max_s:.1f}s / câu)."
                 )
             _log(
-                f"Chế độ vận hành: Khớp SKU = {'🔒 Khóa sản phẩm đã xác nhận; thiếu dùng khung chờ'} · "
+                f"Chế độ vận hành: Khớp SKU = {'🔒 Chỉ dùng video trong giỏ; cảnh gần nhất được đánh dấu'} · "
                 f"Xử lý Audio = {'🎙️ Lọc khoảng lặng & căn chữ thông minh' if smart_audio_trim else '⚡ Nguyên bản tốc độ cao'} · "
                 f"Lưới khung hình = 30fps chuẩn CapCut PC."
             )
@@ -1764,6 +2608,12 @@ class StudioWebServer:
             if not selected_ids:
                 raise ValueError("Chưa có hồ sơ đủ nguồn. Bản dựng cũ được giữ nguyên.")
 
+            req_music_mode = str(data.get("music_mode") or "none").strip().lower()
+            req_music_path = str(data.get("music_path") or "").strip()
+            if req_music_mode not in {"auto", "file", "none"}:
+                req_music_mode = "none"
+            if req_music_mode == "file" and not req_music_path:
+                req_music_mode = "none"
             req = JewelryRequest(
                 voice_dir=str(proj.voice),
                 broll_dir=str(proj.broll),
@@ -1774,7 +2624,8 @@ class StudioWebServer:
                 content_ids=selected_ids,
                 source_policy="prefer_same_day",
                 configuration=cfg,
-                music_mode="none",
+                music_mode=req_music_mode,
+                music_path=req_music_path,
                 external_audio_approved=bool(smart_audio_trim),
             )
             batch_res = self.jobs.create(req, replace_completed=True)
@@ -1809,8 +2660,42 @@ class StudioWebServer:
                         use_latest_settings=False,
                         strict_sku_match=strict_sku_match,
                         smart_audio_trim=smart_audio_trim,
+                        use_ai_semantic=(
+                            os.environ.get("CAPCUT_JEWELRY_OFFLINE_AUDIO", "").strip()
+                            != "1"
+                        ),
                     )
                     summary = planned_job.verification.get("auto_plan_summary", {})
+                    word_cnt = int(summary.get("recognized_word_count", 0) or 0)
+                    if word_cnt > 0:
+                        title_note = (
+                            f" · Tự đặt tiêu đề: \"{summary['auto_title']}\""
+                            if summary.get("auto_title")
+                            else ""
+                        )
+                        _log(
+                            f"  🎙️ [AI Audio] {summary.get('audio_engine') or 'groq_whisper'} · "
+                            f"Nhận dạng {word_cnt} từ tiếng Việt{title_note}."
+                        )
+                    ai_rep = summary.get("ai_report") or {}
+                    v_stat = ai_rep.get("vision") or {}
+                    d_stat = ai_rep.get("director") or {}
+                    if v_stat.get("analyzed_now") or v_stat.get("cache_hits"):
+                        v_prov = v_stat.get("provider") or "cache"
+                        v_model = f"/{v_stat['model']}" if v_stat.get("model") else ""
+                        _log(
+                            f"  👁️ [AI Vision] {v_prov}{v_model}: đọc mới {v_stat.get('analyzed_now', 0)} clip, "
+                            f"dùng cache {v_stat.get('cache_hits', 0)}/{v_stat.get('total_clips', 0)} clip B-roll."
+                        )
+                    elif v_stat.get("error"):
+                        _log(f"  ℹ️ [AI Vision] {v_stat['error']}")
+                    if d_stat.get("matched_beats"):
+                        _log(
+                            f"  🎬 [AI Director] {d_stat.get('provider')}/{d_stat.get('model')}: "
+                            f"khớp ngữ nghĩa {d_stat.get('matched_beats', 0)}/{d_stat.get('total_beats', 0)} cảnh theo lời thoại."
+                        )
+                    elif d_stat.get("error"):
+                        _log(f"  ℹ️ [AI Director] {d_stat['error']}")
                     subtitles = planned_job.verification.get("subtitle_correction", {})
                     if subtitles:
                         _log(f"  Phụ đề theo kịch bản: {subtitles.get('status', 'chưa xác nhận')} · {subtitles.get('change_count', 0)} nhóm chỉnh chữ; giữ audio và mốc từ gốc.")
@@ -1828,7 +2713,16 @@ class StudioWebServer:
                     if planned_job.verification.get("audio_fallback"):
                         _log("  ⚠️ " + planned_job.verification["audio_fallback"])
                     alignment = summary.get("timing_alignment", {})
-                    _log(f"  Căn điểm cắt: {alignment.get('mode', 'chưa xác nhận')} · {alignment.get('word_aligned_count', 0)}/{alignment.get('cut_count', 0)} mối nối theo ranh giới từ.")
+                    if alignment.get("mode") == "sentence_first_word_boundaries":
+                        _log(
+                            f"  Căn điểm cắt: sentence_first_word_boundaries · "
+                            f"{alignment.get('word_aligned_count', 0)}/{alignment.get('cut_count', 0)} mối nối theo ranh giới từ "
+                            f"({alignment.get('sentence_cut_count', 0)} đầu câu · "
+                            f"{alignment.get('clause_cut_count', 0)} đầu mệnh đề · "
+                            f"{alignment.get('mid_phrase_cut_count', 0)} giữa cụm)."
+                        )
+                    else:
+                        _log(f"  Căn điểm cắt: {alignment.get('mode', 'chưa xác nhận')} · {alignment.get('word_aligned_count', 0)}/{alignment.get('cut_count', 0)} mối nối theo ranh giới từ.")
                     for warning in alignment.get("warnings", []):
                         _log("  ⚠️ " + warning)
                     planned_ids.append(jid)
@@ -1941,6 +2835,8 @@ class StudioWebServer:
                         "summary": summary,
                     }
                 )
+                if summary.get("nearest_count"):
+                    _log(f"  ⚠️ {summary['nearest_count']} cảnh dùng video gần nhất trong giỏ · xem lại B-roll trước khi bàn giao.")
                 if summary.get("placeholder_count"):
                     _log(f"  ⚠️ {summary['placeholder_count']} cảnh chờ nguồn đúng · marker SUNNY · CHỜ NGUỒN; bản cũ vẫn giữ trạng thái, chưa sẵn sàng bàn giao hoàn thiện.")
                 try:
@@ -2022,6 +2918,9 @@ class StudioWebServer:
             if progress:
                 progress({"report": fail_entry})
             raise
+        finally:
+            if locals().get("built_jobs"):
+                self.invalidate_workbench_discovery_cache(str(proj.root), day_str)
 
     def sync_pc_draft_to_nas(self, data: dict, *, scope: str = "") -> dict:
         if not scope:
@@ -2034,12 +2933,12 @@ class StudioWebServer:
 
     def quick_create_sku(self, data: dict) -> dict:
         proj = self.project(data.get("project_root"))
-        day_str = data.get("production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
-        raw_name = str(data.get("product_name") or "").strip()
+        day_str = _opt_str(data, "production_date") or datetime.now(LOCAL_ZONE).date().isoformat()
+        raw_name = _opt_str(data, "product_name")
         product_name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " - ", raw_name)
         product_name = " ".join(product_name.split()).strip("._ -")[:95]
-        sku_code = str(data.get("sku_code") or "").strip()
-        content_id = str(data.get("content_id") or "").strip()
+        sku_code = _opt_str(data, "sku_code")
+        content_id = _opt_str(data, "content_id")
         if not product_name:
             raise ValueError("Hãy nhập tên sản phẩm để tạo mã SKU trên NAS")
         existing = proj.skus()
@@ -2087,6 +2986,11 @@ class StudioWebServer:
                         )
         except Exception:  # noqa: BLE001
             pass
+        from .project import invalidate_project_smb_cache
+
+        invalidate_project_smb_cache(
+            proj.root, scopes={"skus", "taxonomy", "daily_scan"}
+        )
         return {
             "ok": True,
             "created_sku": created,
@@ -2101,21 +3005,35 @@ class StudioWebServer:
     def cleanup_old_builds(self, data: dict, *, scope: str = "") -> dict:
         if not scope:
             raise ValueError("Xem trước danh sách và xác nhận cất nháp. Lịch sử dựng vẫn được giữ lại.")
-        return self.handoffs.cleanup_apply(str(data.get("project_root") or ""), str(data.get("confirmation_key") or ""), scope)
+        return self.handoffs.cleanup_apply(_opt_str(data, "project_root"), _opt_str(data, "confirmation_key"), scope)
 
     # =========================================================================
     # FULL RUN_CAPCUT_JEWELRY SETTINGS CONTROLLERS (ALL 9 TABS · 100% REAL DB)
     # =========================================================================
+    DEFAULT_STT_GLOSSARY = (
+        "mốt => Mohs\n"
+        "ti xô => TISO\n"
+        "tiso => TISO\n"
+        "Thạch Anh Tóc Vàng\n"
+        "Bạch Nguyệt Quang\n"
+        "Cẩm Thạch"
+    )
+
     def _load_form_preferences(self) -> dict:
         pref_path = self.store_root / "jewelry_form_preferences.json"
+        raw: dict = {}
         if pref_path.is_file():
             try:
-                raw = json.loads(pref_path.read_text(encoding="utf-8"))
-                if isinstance(raw, dict):
-                    return raw
+                loaded = json.loads(pref_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    raw = loaded
             except (OSError, ValueError):
-                pass
-        return {}
+                raw = {}
+        raw.setdefault("stt_glossary", self.DEFAULT_STT_GLOSSARY)
+        raw.setdefault("bgm_library_dir", "")
+        raw.setdefault("sfx_library_dir", "")
+        raw.setdefault("folder_intake_auto_run", False)
+        return raw
 
     def _save_form_preferences(self, updates: dict) -> dict:
         prefs = self._load_form_preferences()
@@ -2164,7 +3082,12 @@ class StudioWebServer:
         store = CredentialStore()
         rows = []
         for code, label in PROVIDERS.items():
-            if code == "OPENAI_API_KEY":
+            if code in {
+                "OPENAI_API_KEY",
+                "ANTHROPIC_API_KEY",
+                "ANTHROPIC_AUTH_TOKEN",
+                "GEMINI_API_KEY",
+            }:
                 continue
             has_win = False
             try:
@@ -2184,23 +3107,138 @@ class StudioWebServer:
                         "GROQ_API_KEY": "gsk_...",
                         "AUDIOLAB_KEY": "al_...",
                         "VIBI_API_KEY": "API key Vibi",
-                    }[code],
+                        "ELEVENLABS_API_KEY": "sk_...",
+                        "OPENAI_API_KEY": "sk-...",
+                        "ANTHROPIC_API_KEY": "sk-ant-...",
+                        "ANTHROPIC_AUTH_TOKEN": "Token / Key",
+                        "GEMINI_API_KEY": "AIza...",
+                    }.get(code, "API key"),
                     "stored_in_windows": has_win,
                     "configured_anywhere": has_any,
                 }
             )
         return rows
 
-    def _fonts_catalog_payload(self) -> list[dict]:
+    def _fonts_catalog_payload(self, selected_ids: set[str] | None = None, *, limit: int = 120) -> tuple[list[dict], int]:
         lib = mate_library()
-        opts = font_options(lib)
-        rows = []
-        for rid, enum_item in opts.items():
-            meta = enum_item.value
-            disp = getattr(meta, "name", "") or enum_item.name
-            rows.append({"resource_id": rid, "name": str(disp)})
-        rows.sort(key=lambda r: r["name"].casefold())
-        return rows
+        prefs = self._load_form_preferences()
+        cache = prefs.get("effect_cache_dir") or default_effect_cache()
+        cache_dir = Path(cache) if cache else None
+        return build_deduplicated_font_catalog(
+            lib,
+            selected_ids=selected_ids,
+            limit=limit,
+            cache_dir=cache_dir,
+            include_windows=True,
+        )
+
+    def _beauty_catalog_payload(self) -> dict:
+        import importlib
+
+        lib = mate_library()
+        bm = importlib.import_module(f"{lib.__name__}.metadata.beauty_meta")
+        vn_labels = {
+            "smooth": "Làm mịn da",
+            "whitening": "Làm trắng da",
+            "acne_removal": "Xóa vết thâm / mụn",
+            "wrinkle_removal": "Xóa nếp nhăn",
+            "face_lift": "Căng da mặt",
+            "even": "Đều màu da",
+            "plump": "Căng bóng da",
+            "dewrinkle": "Mờ rãnh cười",
+            "bright_eye": "Sáng mắt",
+            "dark_circle": "Xóa quầng thâm",
+            "white_teeth": "Trắng răng",
+            "small_face": "Nhỏ mặt",
+            "slim": "Thon gọn mặt",
+            "v_shape": "Mặt V-line",
+            "jaw": "Thon hàm",
+            "cheekbone": "Gò má",
+            "shorten": "Ngắn mặt",
+            "contour_smooth": "Mượt đường nét",
+            "lower": "Tầng dưới",
+            "middle": "Tầng giữa",
+            "upper": "Tầng trên",
+            "hairline": "Đường chân tóc",
+            "width": "Độ rộng mặt",
+            "chin_length": "Độ dài cằm",
+            "small_head": "Nhỏ đầu",
+            "swan_neck": "Cổ thiên nga",
+            "slim_arm": "Thon cánh tay",
+            "straight_shoulder": "Vai ngang đẹp",
+            "slim_body": "Thon dáng",
+            "slim_waist": "Thon eo",
+            "long_leg": "Kéo dài chân",
+            "plump_breast": "Vòng 1",
+            "slim_hip": "Hông gọn",
+            "wide_shoulder": "Rộng vai",
+        }
+        out: dict[str, list[dict]] = {}
+        for group, items in (getattr(bm, "BEAUTY_CATALOG", {}) or {}).items():
+            rows = []
+            seq = items.values() if isinstance(items, dict) else items
+            for meta in seq:
+                if not getattr(meta, "supported", True) or not getattr(meta, "resource_id", ""):
+                    continue
+                key = str(getattr(meta, "key", "") or getattr(meta, "name", ""))
+                if not key:
+                    continue
+                target_key = f"{group}.{key}"
+                if group == "skin":
+                    alias_rev = {"acne_removal": "blemish", "wrinkle_removal": "wrinkle"}.get(key, key)
+                    target_key = f"skin.{alias_rev}"
+                rows.append(
+                    {
+                        "key": target_key,
+                        "raw_key": key,
+                        "group": group,
+                        "label": vn_labels.get(key) or str(getattr(meta, "name", "") or key),
+                        "min": 0,
+                        "max": 100,
+                        "resource_id": str(getattr(meta, "capcut_resource_id", "") or getattr(meta, "resource_id", "")),
+                    }
+                )
+            out[group] = rows
+        return out
+
+    def _capcut_elements_payload(self) -> dict:
+        lut_files: list[dict] = []
+        try:
+            from .capcut_env import default_capcut_local_appdata
+
+            lut_root = default_capcut_local_appdata() / "Apps"
+            if lut_root.is_dir():
+                seen_lut: set[str] = set()
+                for p in list(lut_root.glob("*/*/Resources/lut/*.cube"))[:30] + list(lut_root.glob("*/*/Resources/DefaultAdjustBundle/lut/*.cube"))[:30]:
+                    if p.name.casefold() not in seen_lut:
+                        seen_lut.add(p.name.casefold())
+                        lut_files.append({"name": p.stem, "path": str(p)})
+        except OSError:
+            pass
+        return {
+            "mix_modes": [
+                {"value": "normal", "label": "Bình thường (Normal)"},
+                {"value": "multiply", "label": "Nhân (Multiply)"},
+                {"value": "screen", "label": "Màn hình (Screen)"},
+                {"value": "overlay", "label": "Phủ (Overlay)"},
+                {"value": "darken", "label": "Làm tối (Darken)"},
+                {"value": "lighten", "label": "Làm sáng (Lighten)"},
+                {"value": "hard_light", "label": "Ánh sáng mạnh (Hard Light)"},
+                {"value": "soft_light", "label": "Ánh sáng dịu (Soft Light)"},
+                {"value": "linear_burn", "label": "Cháy tuyến tính (Linear Burn)"},
+                {"value": "color_dodge", "label": "Né màu (Color Dodge)"},
+            ],
+            "mask_types": [
+                {"value": "none", "label": "Không mặt nạ"},
+                {"value": "linear", "label": "Chia tách (Linear)"},
+                {"value": "mirror", "label": "Phản chiếu (Mirror)"},
+                {"value": "circle", "label": "Hình tròn (Circle)"},
+                {"value": "rectangle", "label": "Hình chữ nhật (Rectangle)"},
+                {"value": "heart", "label": "Trái tim (Heart)"},
+                {"value": "star", "label": "Ngôi sao (Star)"},
+            ],
+            "lut_files": lut_files,
+        }
 
     def _animation_catalog_payload(self) -> dict:
         cat_titles = {
@@ -2307,6 +3345,14 @@ class StudioWebServer:
                 sticker_options().items(), key=lambda kv: kv[1].casefold()
             )
         ]
+        selected_font_ids: set[str] = set()
+        if cfg.automation and cfg.automation.presentation:
+            pres = cfg.automation.presentation
+            if pres.captions and pres.captions.appearance and pres.captions.appearance.font_resource_id:
+                selected_font_ids.add(str(pres.captions.appearance.font_resource_id))
+            if pres.title and pres.title.appearance and pres.title.appearance.font_resource_id:
+                selected_font_ids.add(str(pres.title.appearance.font_resource_id))
+        fonts_rows, fonts_total = self._fonts_catalog_payload(selected_font_ids, limit=80)
         return {
             "ok": True,
             "configuration": cfg.model_dump(),
@@ -2327,13 +3373,21 @@ class StudioWebServer:
                     prefs.get("effect_cache_dir") or default_effect_cache() or ""
                 ),
                 "store_root": str(self.store_root),
+                "stt_glossary": str(prefs.get("stt_glossary") or ""),
+                "bgm_library_dir": str(prefs.get("bgm_library_dir") or ""),
+                "sfx_library_dir": str(prefs.get("sfx_library_dir") or ""),
+                "folder_intake_auto_run": bool(prefs.get("folder_intake_auto_run", False)),
             },
             "color_catalog": {
                 "default_keys": sorted(KNOWN_PARAMETERS),
                 "hsl_channels": HSL_CHANNELS,
                 "available_parameters": [p.model_dump() for p in color_parameters()],
             },
-            "fonts": self._fonts_catalog_payload(),
+            "beauty_catalog": self._beauty_catalog_payload(),
+            "capcut_elements": self._capcut_elements_payload(),
+            "fonts": fonts_rows,
+            "fonts_total": fonts_total,
+            "fonts_endpoint": "/api/editor/presentation/fonts",
             "logo_preview_url": self.presentation_preview.register(
                 Path(cfg.automation.presentation.logo.path), "image", digest=cfg.automation.presentation.logo.sha256
             ) if cfg.automation and cfg.automation.presentation and cfg.automation.presentation.logo.path else "",
@@ -2375,7 +3429,7 @@ class StudioWebServer:
                 for rid, name in raw_stickers.items()
             ]
         else:
-            if panel not in {"transitions", "voice-change", "filter", "effects2"}:
+            if panel not in {"transitions", "voice-change", "filter", "effects2", "body_effects", "subtitle-templates"}:
                 raise ValueError(f"Catalog panel chưa hỗ trợ: {panel}")
             trans_meta = transition_metadata() if panel == "transitions" else {}
             eff_specs = parameter_options() if panel == "effects2" else {}
@@ -2410,7 +3464,7 @@ class StudioWebServer:
                 continue
             if filter_mode == "free" and r["commercial_status"] != "free":
                 continue
-            if filter_mode == "pro" and r["commercial_status"] == "pro":
+            if filter_mode == "pro" and r["commercial_status"] != "pro":
                 continue
             if q_norm and (
                 q_norm not in r["title"].casefold() and q_norm not in rid.casefold()
@@ -2447,10 +3501,13 @@ class StudioWebServer:
         return p
 
     def save_settings(self, data: dict) -> dict:
+        if not isinstance(data, dict):
+            raise ValueError("Dữ liệu cấu hình gửi lên không hợp lệ")
         raw_cfg = data.get("configuration")
         if not isinstance(raw_cfg, dict):
             raise ValueError("Dữ liệu cấu hình gửi lên không hợp lệ")
-        expected_version = int(data.get("expected_version", raw_cfg.get("version", 0)))
+        raw_exp = data["expected_version"] if "expected_version" in data else raw_cfg.get("version", 0)
+        expected_version = _strict_int(raw_exp, field="expected_version", default=0)
         validated = StudioConfiguration.model_validate(raw_cfg)
         presentation = validated.automation.presentation if validated.automation else None
         if presentation and presentation.logo.enabled:
@@ -2473,7 +3530,7 @@ class StudioWebServer:
         }
 
     def save_settings_preset(self, data: dict) -> dict:
-        name = str(data.get("name") or "").strip()
+        name = _opt_str(data, "name")
         raw_cfg = data.get("configuration")
         if not isinstance(raw_cfg, dict):
             raise ValueError("Thiếu dữ liệu cấu hình để lưu Preset")
@@ -2486,7 +3543,7 @@ class StudioWebServer:
         }
 
     def load_settings_preset(self, data: dict) -> dict:
-        name = str(data.get("name") or "").strip()
+        name = _opt_str(data, "name")
         current = self.settings.load()
         loaded = self.settings.load_preset(name).model_copy(
             update={"version": current.version}, deep=True
@@ -2498,7 +3555,8 @@ class StudioWebServer:
         }
 
     def configure_settings_queue(self, data: dict) -> dict:
-        concurrency = int(data.get("concurrency", 1))
+        raw_conc = data["concurrency"] if "concurrency" in data else 1
+        concurrency = _strict_int(raw_conc, field="concurrency")
         q = JewelryQueue(self.jobs)
         q.configure(concurrency)
         snap = q.snapshot()
@@ -2512,7 +3570,10 @@ class StudioWebServer:
         }
 
     def audit_settings_transitions(self, data: dict) -> dict:
-        rids = [str(x).strip() for x in (data.get("resource_ids") or []) if str(x).strip()]
+        raw_rids = data.get("resource_ids")
+        if raw_rids is not None and not isinstance(raw_rids, list):
+            raise ValueError("Danh sách resource_ids phải là mảng JSON.")
+        rids = [str(x).strip() for x in (raw_rids or []) if isinstance(x, (str, int)) and str(x).strip()]
         if not rids:
             cfg = self.settings.load()
             rids = (
@@ -2520,7 +3581,7 @@ class StudioWebServer:
                 if cfg.automation
                 else ["6724845717472416269"]
             )
-        custom_cache = str(data.get("cache_root") or "").strip()
+        custom_cache = _opt_str(data, "cache_root")
         cache_dir = Path(custom_cache) if custom_cache else default_effect_cache()
         if not cache_dir or not cache_dir.is_dir():
             return {
@@ -2536,8 +3597,8 @@ class StudioWebServer:
         return {"ok": True, "audit": res | {"cache_found": True}}
 
     def save_settings_credential(self, data: dict) -> dict:
-        provider = str(data.get("provider") or "").strip()
-        secret = str(data.get("value") or "").strip()
+        provider = _opt_str(data, "provider")
+        secret = _opt_str(data, "value")
         CredentialStore().write(provider, secret)
         return {
             "ok": True,
@@ -2547,7 +3608,7 @@ class StudioWebServer:
         }
 
     def delete_settings_credential(self, data: dict) -> dict:
-        provider = str(data.get("provider") or "").strip()
+        provider = _opt_str(data, "provider")
         CredentialStore().delete(provider)
         return {
             "ok": True,
@@ -2557,14 +3618,14 @@ class StudioWebServer:
         }
 
     def test_settings_credential(self, data: dict) -> dict:
-        provider = str(data.get("provider") or "").strip()
+        provider = _opt_str(data, "provider")
         conn = check_connection(provider)
         return {"ok": True, "result": conn.as_dict()}
 
     def save_settings_preferences(self, data: dict) -> dict:
         updates = {}
         if "native_template" in data:
-            tpl_str = str(data.get("native_template") or "").strip().strip('"')
+            tpl_str = _opt_str(data, "native_template").strip('"')
             if tpl_str:
                 p = Path(tpl_str).expanduser()
                 if not p.is_dir():
@@ -2573,8 +3634,30 @@ class StudioWebServer:
             else:
                 updates["native_template"] = ""
         if "effect_cache_dir" in data:
-            c_str = str(data.get("effect_cache_dir") or "").strip().strip('"')
+            c_str = _opt_str(data, "effect_cache_dir").strip('"')
             updates["effect_cache_dir"] = c_str
+        if "stt_glossary" in data:
+            updates["stt_glossary"] = str(data.get("stt_glossary") or "")[:12000]
+        if "bgm_library_dir" in data:
+            b_str = _opt_str(data, "bgm_library_dir").strip('"')
+            if b_str:
+                bp = Path(b_str).expanduser()
+                if not bp.is_dir():
+                    raise ValueError("Thư mục kho nhạc nền (BGM) không tồn tại trên máy")
+                updates["bgm_library_dir"] = str(bp.resolve())
+            else:
+                updates["bgm_library_dir"] = ""
+        if "sfx_library_dir" in data:
+            s_str = _opt_str(data, "sfx_library_dir").strip('"')
+            if s_str:
+                sp = Path(s_str).expanduser()
+                if not sp.is_dir():
+                    raise ValueError("Thư mục kho hiệu ứng âm thanh (SFX) không tồn tại trên máy")
+                updates["sfx_library_dir"] = str(sp.resolve())
+            else:
+                updates["sfx_library_dir"] = ""
+        if "folder_intake_auto_run" in data:
+            updates["folder_intake_auto_run"] = bool(data.get("folder_intake_auto_run"))
         prefs = self._save_form_preferences(updates)
         return {
             "ok": True,
@@ -2584,12 +3667,16 @@ class StudioWebServer:
                     prefs.get("effect_cache_dir") or default_effect_cache() or ""
                 ),
                 "store_root": str(self.store_root),
+                "stt_glossary": str(prefs.get("stt_glossary") or ""),
+                "bgm_library_dir": str(prefs.get("bgm_library_dir") or ""),
+                "sfx_library_dir": str(prefs.get("sfx_library_dir") or ""),
+                "folder_intake_auto_run": bool(prefs.get("folder_intake_auto_run", False)),
             },
             "message": "Đã lưu tùy chọn thư mục hệ thống!",
         }
 
     def verify_settings_logo(self, data: dict) -> dict:
-        raw_path = str(data.get("path") or "").strip().strip('"')
+        raw_path = _opt_str(data, "path").strip('"')
         if not raw_path:
             raise ValueError("Hãy tải lên hoặc nhập đường dẫn file ảnh Logo PNG/JPG/WEBP")
         src = Path(raw_path).expanduser().resolve()
@@ -2616,8 +3703,15 @@ class StudioWebServer:
         }
 
     def create_settings_import(self, data: dict) -> dict:
-        raw_paths = data.get("paths") or []
-        paths = [Path(str(p).strip()).resolve() for p in raw_paths if str(p).strip()]
+        raw_paths = data.get("paths")
+        if raw_paths is not None and not isinstance(raw_paths, list):
+            raise ValueError("Danh sách đường dẫn ảnh (paths) phải là mảng JSON.")
+        paths: list[Path] = []
+        for p in raw_paths or []:
+            if not isinstance(p, str):
+                raise ValueError("Đường dẫn ảnh trong danh sách phải là chuỗi ký tự.")
+            if p.strip():
+                paths.append(Path(p.strip()).resolve())
         imp_store = PresetImports(self.store_root)
         created = imp_store.create(paths)
         cfg = self.settings.load()
@@ -2635,10 +3729,12 @@ class StudioWebServer:
         }
 
     def get_settings_import(self, data: dict) -> dict:
-        import_id = str(data.get("import_id") or "").strip()
+        import_id = _opt_str(data, "import_id")
         imp_store = PresetImports(self.store_root)
         raw = imp_store.get(import_id)
         raw_cfg = data.get("configuration")
+        if raw_cfg is not None and not isinstance(raw_cfg, dict):
+            raise ValueError("Cấu hình (configuration) phải là đối tượng JSON.")
         draft = (
             StudioConfiguration.model_validate(raw_cfg)
             if isinstance(raw_cfg, dict)
@@ -2647,9 +3743,10 @@ class StudioWebServer:
         return {"ok": True, "import_data": self._enrich_import_record(raw, draft)}
 
     def remove_settings_import_image(self, data: dict) -> dict:
-        import_id = str(data.get("import_id") or "").strip()
-        image_id = str(data.get("image_id") or "").strip()
-        expected_revision = int(data.get("expected_revision", 0))
+        import_id = _opt_str(data, "import_id")
+        image_id = _opt_str(data, "image_id")
+        raw_rev = data["expected_revision"] if "expected_revision" in data else 0
+        expected_revision = _strict_int(raw_rev, field="expected_revision", default=0)
         imp_store = PresetImports(self.store_root)
         updated = imp_store.remove_image(
             import_id, image_id, expected_revision=expected_revision
@@ -2671,17 +3768,37 @@ class StudioWebServer:
         }
 
     def apply_settings_import(self, data: dict) -> dict:
-        import_id = str(data.get("import_id") or "").strip()
+        import_id = _opt_str(data, "import_id")
         raw_cfg = data.get("configuration")
         if not isinstance(raw_cfg, dict):
             raise ValueError("Thiếu bản nháp cấu hình hiện tại")
         draft = StudioConfiguration.model_validate(raw_cfg)
+        raw_rev = data["expected_revision"] if "expected_revision" in data else 0
+        expected_revision = _strict_int(raw_rev, field="expected_revision", default=0)
+        raw_cfg_ver = (
+            data["expected_configuration_version"]
+            if "expected_configuration_version" in data
+            else draft.version
+        )
+        expected_cfg_version = _strict_int(
+            raw_cfg_ver,
+            field="expected_configuration_version",
+            default=draft.version,
+        )
+        raw_values = data.get("values")
+        if raw_values is None:
+            values: dict[str, float] = {}
+        elif not isinstance(raw_values, dict):
+            raise ValueError("Thông số áp dụng (values) phải là đối tượng JSON.")
+        else:
+            values = {
+                str(k): _strict_float(v, field=str(k))
+                for k, v in raw_values.items()
+            }
         selection = PresetSelection(
-            expected_revision=int(data.get("expected_revision", 0)),
-            expected_configuration_version=int(
-                data.get("expected_configuration_version", draft.version)
-            ),
-            values={str(k): float(v) for k, v in (data.get("values") or {}).items()},
+            expected_revision=expected_revision,
+            expected_configuration_version=expected_cfg_version,
+            values=values,
             user_confirmed=bool(data.get("user_confirmed", False)),
         )
         updated_draft = PresetImports(self.store_root).preview(

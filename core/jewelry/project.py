@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import math
@@ -14,7 +15,7 @@ from contextlib import contextmanager, nullcontext
 from datetime import date, datetime, time, timedelta, timezone
 from functools import wraps
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -38,6 +39,60 @@ VIDEO_TYPES = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
 LOCAL_ZONE = timezone(timedelta(hours=7))
 _TAXONOMY_LOCK = threading.RLock()
 _TAXONOMY_WRITES = threading.local()
+_SMB_CACHE_TTL_SEC = 4.0
+_SMB_CACHE_LOCK = threading.RLock()
+_SMB_DIR_CACHE: dict[tuple[str, ...], tuple[float, Any]] = {}
+_CACHE_MISS = object()
+
+
+def _norm_project_key(project_root: str | Path) -> str:
+    return os.path.normcase(os.path.normpath(str(Path(project_root).resolve())))
+
+
+def _smb_cache_get(key: tuple[str, ...], *, ttl: float = _SMB_CACHE_TTL_SEC) -> Any:
+    now = time_mod.monotonic()
+    with _SMB_CACHE_LOCK:
+        entry = _SMB_DIR_CACHE.get(key)
+        if entry is not None and (now - entry[0]) < ttl:
+            return copy.deepcopy(entry[1])
+        if entry is not None:
+            _SMB_DIR_CACHE.pop(key, None)
+    return _CACHE_MISS
+
+
+def _smb_cache_set(key: tuple[str, ...], value: Any) -> Any:
+    with _SMB_CACHE_LOCK:
+        if len(_SMB_DIR_CACHE) >= 512:
+            now = time_mod.monotonic()
+            expired = [
+                k
+                for k, (ts, _) in _SMB_DIR_CACHE.items()
+                if (now - ts) >= _SMB_CACHE_TTL_SEC
+            ]
+            for k in expired:
+                _SMB_DIR_CACHE.pop(k, None)
+            if len(_SMB_DIR_CACHE) >= 512:
+                _SMB_DIR_CACHE.clear()
+        _SMB_DIR_CACHE[key] = (time_mod.monotonic(), copy.deepcopy(value))
+    return copy.deepcopy(value)
+
+
+def invalidate_project_smb_cache(
+    project_root: str | Path | None = None, *, scopes: set[str] | None = None
+) -> None:
+    root_key = _norm_project_key(project_root) if project_root is not None else None
+    with _SMB_CACHE_LOCK:
+        if root_key is None and scopes is None:
+            _SMB_DIR_CACHE.clear()
+            return
+        to_delete = [
+            key
+            for key in _SMB_DIR_CACHE
+            if (root_key is None or key[0] == root_key)
+            and (scopes is None or (len(key) > 1 and key[1] in scopes))
+        ]
+        for key in to_delete:
+            _SMB_DIR_CACHE.pop(key, None)
 
 
 def _taxonomy_update(method):
@@ -97,16 +152,60 @@ class ProjectModel(BaseModel):
 
 class ContentSubmission(ProjectModel):
     production_date: date
-    script: str = Field(min_length=1, max_length=100000)
+    script: str = Field(default="", max_length=100000)
     submitted_by: str = Field(default="", max_length=120)
     title: str = Field(default="", max_length=200)
+    allow_empty_script: bool = Field(default=False)
 
-    @field_validator("script")
-    @classmethod
-    def nonblank_script(cls, value: str) -> str:
-        if not value.strip():
+    @model_validator(mode="after")
+    def validate_script_requirement(self):
+        if not self.allow_empty_script and not self.script.strip():
             raise ValueError("Cần nhập nội dung kịch bản")
-        return value
+        return self
+
+
+_EXPLICIT_TITLE_LINE_RE = re.compile(
+    r"^(?:[#*\-•\s]*|\d+[.)]\s*)?(?:tiêu\s*đề|tieu\s*de|chủ\s*đề|chu\s*de|tên\s*bài|ten\s*bai|title|topic)\s*[:：\-–]\s*(.+)$",
+    re.IGNORECASE | re.UNICODE,
+)
+_SCRIPT_PREFIX_STRIP_RE = re.compile(
+    r"^(?:[#*\-•\s]+|\d+[.)]\s*|(?:hook|mở\s*đầu|mo\s*dau|lời\s*thoại|loi\s*thoai|kịch\s*bản|kich\s*ban|script|voice|vo|cảnh\s*\d+|canh\s*\d+)\s*[:：\-–]\s*)+",
+    re.IGNORECASE | re.UNICODE,
+)
+
+
+def derive_smart_title(text: str, *, fallback: str = "", max_len: int = 64) -> str:
+    """Derive a crisp title from a script (explicit heading or first line) or transcribed audio."""
+    lines = [ln.strip() for ln in str(text or "").splitlines() if ln.strip()]
+    chosen = ""
+    for line in lines[:3]:
+        m = _EXPLICIT_TITLE_LINE_RE.match(line)
+        if m and m.group(1).strip():
+            chosen = m.group(1).strip()
+            break
+    if not chosen and lines:
+        for line in lines:
+            cleaned = _SCRIPT_PREFIX_STRIP_RE.sub("", line).strip()
+            if cleaned:
+                chosen = cleaned
+                break
+        if not chosen:
+            chosen = lines[0]
+    if chosen:
+        clauses = [c.strip() for c in re.split(r"[.!?\n]+", chosen) if c.strip()]
+        if clauses:
+            first_clause = clauses[0]
+            if len(first_clause) >= 4:
+                chosen = first_clause
+        chosen = " ".join(chosen.split()).strip(" .,:;!?-–—\"'")
+    if not chosen:
+        return str(fallback or "").strip()[:max_len]
+    if len(chosen) <= max_len:
+        return chosen
+    cut = chosen[:max_len].rsplit(" ", 1)[0].strip(" .,:;!?-–—")
+    if len(cut) < max(8, max_len // 3):
+        cut = chosen[: max_len - 1].strip()
+    return f"{cut}…"
 
 
 class ContentBatchItem(ProjectModel):
@@ -377,7 +476,15 @@ def atomic_json(path: Path, data: object) -> None:
         with temporary.open("x", encoding="utf-8") as stream:
             json.dump(data, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
-        temporary.replace(path)
+        for attempt in range(8):
+            try:
+                temporary.replace(path)
+                break
+            except PermissionError as error:
+                winerror = getattr(error, "winerror", None)
+                if os.name != "nt" or (winerror is not None and winerror not in {5, 32, 33}) or attempt == 7:
+                    raise
+                time_mod.sleep(0.015 * (attempt + 1))
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -1294,34 +1401,53 @@ class ProjectT:
         if config_data.get("schema_version") != 1:
             raise ValueError("Phiên bản cấu hình Project T chưa được hỗ trợ")
         skus = self.skus()
-        atomic_json(
-            self.products / "sku_catalog.auto.json", {"derived": True, "skus": skus}
-        )
+        sku_auto_path = self.products / "sku_catalog.auto.json"
+        desired_sku_payload = {"derived": True, "skus": skus}
+        need_write_sku = True
+        if sku_auto_path.is_file():
+            try:
+                if json.loads(sku_auto_path.read_text(encoding="utf-8-sig")) == desired_sku_payload:
+                    need_write_sku = False
+            except (OSError, ValueError):
+                need_write_sku = True
+        if need_write_sku:
+            atomic_json(sku_auto_path, desired_sku_payload)
         self.taxonomy()
         self.sync_broll_metadata_index()
         return self.status()
 
-    def _deleted_skus_set(self) -> set[str]:
+    def _deleted_skus_set(self, *, use_cache: bool = True) -> set[str]:
+        cache_key = (_norm_project_key(self.root), "deleted_skus")
+        if use_cache:
+            cached = _smb_cache_get(cache_key)
+            if cached is not _CACHE_MISS:
+                return cached
         if not self.taxonomy_path.is_file():
-            return set()
+            return _smb_cache_set(cache_key, set())
         try:
             loaded = json.loads(self.taxonomy_path.read_text(encoding="utf-8-sig"))
-            return {
+            res = {
                 str(x).strip().upper()
                 for x in loaded.get("deleted_skus", [])
                 if str(x).strip()
             }
+            return _smb_cache_set(cache_key, res)
         except (OSError, ValueError):
             raise ValueError(
                 "Danh mục SKU cần được kiểm tra trước khi dùng nguồn."
             ) from None
 
-    def skus(self, *, include_archived: bool = False) -> list[dict]:
+    def skus(self, *, include_archived: bool = False, use_cache: bool = True) -> list[dict]:
+        cache_key = (_norm_project_key(self.root), "skus", "1" if include_archived else "0")
+        if use_cache:
+            cached = _smb_cache_get(cache_key)
+            if cached is not _CACHE_MISS:
+                return cached
         result = []
         codes = set()
-        deleted = self._deleted_skus_set()
+        deleted = self._deleted_skus_set(use_cache=use_cache)
         if not self.broll.is_dir():
-            return result
+            return _smb_cache_set(cache_key, result)
         for folder in sorted(self.broll.iterdir()):
             if not folder.is_dir() or folder.name.startswith("."):
                 continue
@@ -1347,7 +1473,7 @@ class ProjectT:
                     "aliases": [code, name],
                 }
             )
-        return result
+        return _smb_cache_set(cache_key, result)
 
     def sku(self, sku_id: str) -> dict:
         if sku_id.upper() in self._deleted_skus_set():
@@ -1445,6 +1571,10 @@ class ProjectT:
         current["sku_status_versions"] = versions
         current["user_customized"] = True
         atomic_json(self.taxonomy_path, current)
+        invalidate_project_smb_cache(
+            self.root,
+            scopes={"skus", "deleted_skus", "taxonomy", "broll_metadata_index", "broll_batches"},
+        )
         return self.taxonomy()
 
     @_taxonomy_update
@@ -1497,6 +1627,7 @@ class ProjectT:
         finally:
             if acquired:
                 lock.unlink()
+        invalidate_project_smb_cache(self.root, scopes={"skus", "taxonomy"})
         created = self.sku(code)
         atomic_json(
             self.products / "sku_catalog.auto.json",
@@ -1504,8 +1635,20 @@ class ProjectT:
         )
         return created
 
+    def taxonomy(self, *, use_cache: bool = True) -> dict:
+        inside_write = str(self.root) in getattr(_TAXONOMY_WRITES, "roots", set())
+        cache_key = (_norm_project_key(self.root), "taxonomy")
+        if use_cache and not inside_write:
+            cached = _smb_cache_get(cache_key)
+            if cached is not _CACHE_MISS:
+                return cached
+        data = self._read_or_init_taxonomy()
+        if not inside_write:
+            return _smb_cache_set(cache_key, data)
+        return data
+
     @_taxonomy_update
-    def taxonomy(self) -> dict:
+    def _read_or_init_taxonomy(self) -> dict:
         default_labels = {
             "colors": "Màu sắc",
             "variants": "Biến thể / Hạng",
@@ -1652,6 +1795,7 @@ class ProjectT:
             current = self.taxonomy()
             current["user_customized"] = True
             atomic_json(self.taxonomy_path, current)
+            invalidate_project_smb_cache(self.root, scopes={"taxonomy", "deleted_skus", "skus"})
             return current | {"added_sku": created_sku}
 
         current = self.taxonomy()
@@ -1677,6 +1821,7 @@ class ProjectT:
 
         current["user_customized"] = True
         atomic_json(self.taxonomy_path, current)
+        invalidate_project_smb_cache(self.root, scopes={"taxonomy", "deleted_skus", "skus"})
         return current
 
     @_taxonomy_update
@@ -1711,6 +1856,7 @@ class ProjectT:
 
         current["user_customized"] = True
         atomic_json(self.taxonomy_path, current)
+        invalidate_project_smb_cache(self.root, scopes={"taxonomy", "deleted_skus", "skus"})
         return current
 
     @_taxonomy_update
@@ -1735,6 +1881,7 @@ class ProjectT:
         current["custom_groups"] = custom_groups
         current["user_customized"] = True
         atomic_json(self.taxonomy_path, current)
+        invalidate_project_smb_cache(self.root, scopes={"taxonomy", "deleted_skus", "skus"})
         return current
 
     @_taxonomy_update
@@ -1752,6 +1899,7 @@ class ProjectT:
         current["custom_groups"] = custom_groups
         current["user_customized"] = True
         atomic_json(self.taxonomy_path, current)
+        invalidate_project_smb_cache(self.root, scopes={"taxonomy", "deleted_skus", "skus"})
         return current
 
     @_taxonomy_update
@@ -1772,6 +1920,7 @@ class ProjectT:
             current["custom_groups"] = custom_groups
         current["user_customized"] = True
         atomic_json(self.taxonomy_path, current)
+        invalidate_project_smb_cache(self.root, scopes={"taxonomy", "deleted_skus", "skus"})
         return current
 
     @_taxonomy_update
@@ -1794,6 +1943,7 @@ class ProjectT:
                 current["custom_groups"] = custom_groups
         current["user_customized"] = True
         atomic_json(self.taxonomy_path, current)
+        invalidate_project_smb_cache(self.root, scopes={"taxonomy", "deleted_skus", "skus"})
         return current
 
     @_taxonomy_update
@@ -1858,6 +2008,7 @@ class ProjectT:
         if changed:
             current["user_customized"] = True
             atomic_json(self.taxonomy_path, current)
+            invalidate_project_smb_cache(self.root, scopes={"taxonomy", "deleted_skus", "skus"})
         return changed
 
     @_taxonomy_update
@@ -1994,16 +2145,19 @@ class ProjectT:
         raise last_error or OSError("Không thể chép file media lên NAS")
 
     @staticmethod
-    def _derive_script_title(script: str, title: str, identity: str) -> str:
+    def _derive_script_title(
+        script: str, title: str, identity: str, fallback_name: str = ""
+    ) -> str:
         clean_title = " ".join(str(title or "").strip().split())
         if clean_title:
             return clean_title[:160]
-        first_line = " ".join(
-            (script.strip().splitlines() or [""])[0].strip().split()
-        )
-        if first_line:
-            return first_line[:52] + ("…" if len(first_line) > 52 else "")
-        return f"Kịch bản {identity[3:9]}"
+        if str(script or "").strip():
+            smart = derive_smart_title(
+                script, fallback=fallback_name or f"Kịch bản {identity[3:9]}"
+            )
+            if smart:
+                return smart
+        return fallback_name[:160] if fallback_name else f"Bài thu âm {identity[3:9]}"
 
     def submit_content(
         self,
@@ -2014,6 +2168,11 @@ class ProjectT:
     ) -> dict:
         raw_audio = str(audio_path or "").strip()
         has_audio = bool(raw_audio)
+        has_script = bool(submission.script.strip())
+        if not has_audio and not has_script:
+            raise ValueError(
+                "Cần nhập nội dung kịch bản hoặc chọn file Audio / .MOV để gửi lên NAS"
+            )
         if request_id and not re.fullmatch(r"[0-9a-f]{32}", request_id):
             raise ValueError("Mã lượt lưu không hợp lệ")
         identity = f"ND_{request_id or uuid4().hex}"
@@ -2045,16 +2204,35 @@ class ProjectT:
             if has_audio:
                 source = input_path(raw_audio)
                 asset = self._copy_media(source, stage, VOICE_TYPES, audio=True)
-                clean_title = submission.title.strip() or source.stem
+                if submission.title.strip():
+                    clean_title = " ".join(submission.title.strip().split())[:160]
+                    title_source = "user"
+                    title_auto_pending = False
+                elif has_script:
+                    clean_title = self._derive_script_title(
+                        submission.script, "", identity, fallback_name=source.stem
+                    )
+                    title_source = "script"
+                    title_auto_pending = False
+                else:
+                    clean_title = source.stem or f"Bài thu âm {identity[3:9]}"
+                    title_source = "auto_pending_audio"
+                    title_auto_pending = True
                 audio_name = source.name
                 audio_file_name = source.name
                 audio_hash = asset["sha256"]
                 duration_us = asset["duration_us"]
                 status_val = "ready"
             else:
-                clean_title = self._derive_script_title(
-                    submission.script, submission.title, identity
-                )
+                if submission.title.strip():
+                    clean_title = " ".join(submission.title.strip().split())[:160]
+                    title_source = "user"
+                else:
+                    clean_title = self._derive_script_title(
+                        submission.script, "", identity
+                    )
+                    title_source = "script"
+                title_auto_pending = False
                 audio_name = clean_title
                 audio_file_name = ""
                 audio_hash = ""
@@ -2069,6 +2247,8 @@ class ProjectT:
                 "updated_at": now_iso,
                 "submitted_by": submission.submitted_by,
                 "title": clean_title,
+                "title_source": title_source,
+                "title_auto_pending": title_auto_pending,
                 "has_audio": has_audio,
                 "status": status_val,
                 "audio_name": audio_name,
@@ -2084,6 +2264,9 @@ class ProjectT:
             folder.parent.mkdir(parents=True, exist_ok=True)
             stage.rename(folder)
 
+        invalidate_project_smb_cache(
+            self.root, scopes={"contents", "available_dates", "daily_scan"}
+        )
         self._sync_daily_scan_after_content_change(
             submission.production_date.isoformat()
         )
@@ -2093,6 +2276,39 @@ class ProjectT:
             "script_path": str(folder / script_name),
             "script": submission.script,
         }
+
+    def update_content_auto_title(
+        self,
+        content_id: str,
+        new_title: str,
+        *,
+        transcript_preview: str = "",
+        source: str = "auto_from_audio",
+    ) -> dict | None:
+        """Update auto-pending title from transcribed speech without altering script_hash."""
+        clean_title = " ".join(str(new_title or "").strip().split())[:160]
+        if not clean_title or not re.fullmatch(
+            r"ND_[0-9a-f]{32}", str(content_id or "").strip()
+        ):
+            return None
+        matches = list(self.voice.glob(f"*/{content_id}/content.json"))
+        if len(matches) != 1:
+            return None
+        manifest = matches[0].resolve(strict=True)
+        if not manifest.is_relative_to(self.voice):
+            return None
+        packet = json.loads(manifest.read_text(encoding="utf-8"))
+        if not packet.get("title_auto_pending"):
+            return packet
+        packet["title"] = clean_title
+        packet["title_source"] = source
+        packet["title_auto_pending"] = False
+        if transcript_preview.strip():
+            packet["audio_transcript_preview"] = transcript_preview.strip()[:400]
+        packet["updated_at"] = datetime.now(LOCAL_ZONE).isoformat()
+        atomic_json(manifest, packet)
+        invalidate_project_smb_cache(self.root, scopes={"contents", "daily_scan"})
+        return self.content(content_id)
 
     def submit_script_only(self, submission: ContentSubmission) -> dict:
         """Submit script-first to NAS without requiring an audio file yet."""
@@ -2141,6 +2357,7 @@ class ProjectT:
         if submitted_by.strip():
             packet["submitted_by"] = submitted_by.strip()[:120]
         atomic_json(manifest, packet)
+        invalidate_project_smb_cache(self.root, scopes={"contents", "daily_scan"})
         day = packet.get("production_date", manifest.parent.parent.name)
         self._sync_daily_scan_after_content_change(day, updated_content_id=content_id)
         return self.content(content_id)
@@ -2217,6 +2434,7 @@ class ProjectT:
             except OSError:
                 pass
         day = packet.get("production_date", folder.parent.name)
+        invalidate_project_smb_cache(self.root, scopes={"contents", "daily_scan"})
         self._sync_daily_scan_after_content_change(day, updated_content_id=content_id)
         return self.content(content_id)
 
@@ -2340,10 +2558,15 @@ class ProjectT:
             "script": script.read_text(encoding="utf-8"),
         }
 
-    def contents(self, production_date: str = "") -> list[dict]:
+    def contents(self, production_date: str = "", *, use_cache: bool = True) -> list[dict]:
         day = (
             date.fromisoformat(production_date).isoformat() if production_date else "*"
         )
+        cache_key = (_norm_project_key(self.root), "contents", day)
+        if use_cache:
+            cached = _smb_cache_get(cache_key)
+            if cached is not _CACHE_MISS:
+                return cached
         result = []
         for manifest in sorted(self.voice.glob(f"{day}/ND_*/content.json")):
             try:
@@ -2379,7 +2602,7 @@ class ProjectT:
                         "duration_us": packet.get("duration_us", 0),
                         "script_preview": preview,
                         "script": script_text,
-                          "script_hash": packet.get("script_hash", ""),
+                        "script_hash": packet.get("script_hash", ""),
                     }
                 )
             except (OSError, ValueError, KeyError):
@@ -2400,7 +2623,7 @@ class ProjectT:
                         "script": "",
                     }
                 )
-        return result
+        return _smb_cache_set(cache_key, result)
 
     @staticmethod
     def _build_variant_folder_name(raw_attributes: dict[str, str]) -> str:
@@ -2911,13 +3134,23 @@ class ProjectT:
             "items": items,
         }
         atomic_json(self.metadata_index_path, index_payload)
+        invalidate_project_smb_cache(
+            self.root,
+            scopes={"src_records", "broll_batches", "broll_metadata_index"},
+        )
         return self._active_broll_index(index_payload)
 
-    def broll_metadata_index(self) -> dict:
+    def broll_metadata_index(self, *, use_cache: bool = True) -> dict:
+        cache_key = (_norm_project_key(self.root), "broll_metadata_index")
+        if use_cache:
+            cached = _smb_cache_get(cache_key)
+            if cached is not _CACHE_MISS:
+                return self._active_broll_index(cached)
         if not self.metadata_index_path.is_file():
             return self.sync_broll_metadata_index()
         try:
             index = json.loads(self.metadata_index_path.read_text(encoding="utf-8-sig"))
+            _smb_cache_set(cache_key, index)
             return self._active_broll_index(index)
         except (OSError, ValueError):
             return self.sync_broll_metadata_index()
@@ -2952,24 +3185,45 @@ class ProjectT:
                 labels[slug] = g_name
         return labels
 
-    def list_broll_batches(self, shoot_date: str | None = None) -> list[dict]:
+    def _confirmed_source_records(self, *, use_cache: bool = True) -> list[dict]:
+        cache_key = (_norm_project_key(self.root), "src_records")
+        if use_cache:
+            cached = _smb_cache_get(cache_key)
+            if cached is not _CACHE_MISS:
+                return cached
+        records: list[dict] = []
+        if self.records.is_dir():
+            for manifest in sorted(self.records.glob("SRC_*.json")):
+                try:
+                    record = json.loads(manifest.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if not record.get("metadata_confirmed"):
+                    continue
+                record.setdefault("_manifest_stem", manifest.stem)
+                records.append(record)
+        return _smb_cache_set(cache_key, records)
+
+    def list_broll_batches(
+        self, shoot_date: str | None = None, *, use_cache: bool = True
+    ) -> list[dict]:
         """Return confirmed NAS B-roll variant batches grouped by (sku_id, variant_id, shoot_date)."""
         if not self.records.is_dir():
             return []
-        skus_by_id = {item["sku_id"]: item for item in self.skus()}
-        archived = self._deleted_skus_set()
+        shoot_key = str(shoot_date or "").strip()
+        cache_key = (_norm_project_key(self.root), "broll_batches", shoot_key)
+        if use_cache:
+            cached = _smb_cache_get(cache_key)
+            if cached is not _CACHE_MISS:
+                return cached
+        skus_by_id = {item["sku_id"]: item for item in self.skus(use_cache=use_cache)}
+        archived = self._deleted_skus_set(use_cache=use_cache)
         default_labels = self._default_attribute_labels()
         grouped: dict[tuple[str, str, str], dict] = {}
 
-        for manifest in sorted(self.records.glob("SRC_*.json")):
-            try:
-                record = json.loads(manifest.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                continue
-            if not record.get("metadata_confirmed"):
-                continue
+        for record in self._confirmed_source_records(use_cache=use_cache):
             rec_date = str(record.get("shoot_date", "")).strip()
-            if shoot_date and rec_date != str(shoot_date).strip():
+            if shoot_key and rec_date != shoot_key:
                 continue
 
             sku_id = str(record.get("sku_id", "")).strip()
@@ -3029,7 +3283,7 @@ class ProjectT:
 
             key = (sku_id, variant_id, rec_date)
             created_at = str(record.get("created_at", ""))
-            batch_id = str(record.get("source_batch_id", manifest.stem))
+            batch_id = str(record.get("source_batch_id") or record.get("_manifest_stem") or "")
             if key not in grouped:
                 grouped[key] = {
                     "variant_tab_key": f"{sku_id}::{variant_id}::{rec_date}",
@@ -3079,7 +3333,7 @@ class ProjectT:
             key=lambda x: (x.get("shoot_date", ""), x.get("created_at", "")),
             reverse=True,
         )
-        return result
+        return _smb_cache_set(cache_key, result)
 
     def update_broll_batch_note(
         self,
@@ -3220,7 +3474,7 @@ class ProjectT:
                 for meta in self.contents(prod_date):
                     cid = meta.get("content_id", "")
                     if cid:
-                        packets_by_id[cid] = self.content(cid)
+                        packets_by_id[cid] = meta
         except (OSError, ValueError):
             pass
 
@@ -3502,6 +3756,7 @@ class ProjectT:
         validated = DailyScriptScanResult.model_validate(payload)
         out_path = self.daily_scans / f"{day}_broll_checklist.json"
         atomic_json(out_path, validated.model_dump())
+        invalidate_project_smb_cache(self.root, scopes={"daily_scan"})
         return validated.model_dump() | {"checklist_path": str(out_path)}
 
     def load_daily_scan(self, production_date: str) -> dict | None:
@@ -3613,17 +3868,14 @@ class ProjectT:
         *,
         timeout_sec: int = 180,
         allow_fallback: bool = True,
+        ai_settings=None,
     ) -> dict:
         ctx = self.daily_scan_context(production_date)
         if not ctx["scripts"]:
             raise ValueError(
                 f"Ngày {ctx['production_date']} chưa có kịch bản/audio nào trên NAS để rà soát."
             )
-        codex_bin = find_codex_executable()
         schema_path = Path(ctx["schema_path"])
-        raw_out_path = (
-            self.daily_scans / f".codex_raw_{ctx['production_date']}_{uuid4().hex[:8]}.json"
-        )
         prompt = (
             "Bạn là trợ lý rà soát kịch bản trang sức cho đội Editor trên NAS Project T.\n"
             "Hãy đọc danh sách kịch bản (`scripts`), danh mục SKU hiện có (`known_skus`) và các thuộc tính (`taxonomy_options`) dưới đây.\n"
@@ -3655,48 +3907,63 @@ class ProjectT:
                 indent=2,
             )
         )
-        if codex_bin and os.environ.get("CAPCUT_JEWELRY_FORCE_LOCAL_SCAN") != "1":
-            try:
-                cmd = [
-                    codex_bin,
-                    "exec",
-                    "--skip-git-repo-check",
-                    "--ephemeral",
-                    "-s",
-                    "read-only",
-                    "--output-schema",
-                    str(schema_path),
-                    "-o",
-                    str(raw_out_path),
-                    "-",
-                ]
-                proc = subprocess.run(
-                    cmd,
-                    input=prompt.encode("utf-8"),
-                    capture_output=True,
-                    timeout=timeout_sec,
-                    check=False,
+        if os.environ.get("CAPCUT_JEWELRY_FORCE_LOCAL_SCAN") != "1":
+            from .ai_connections import AIConnections
+            from .ai_providers import CompletionRequest, get_provider
+            from .ai_providers.command_planner import _extract_json_dict
+
+            resolved_settings = ai_settings
+            if resolved_settings is None:
+                try:
+                    env_store_root = os.environ.get("SUNNY_STUDIO_STORE_ROOT")
+                    if env_store_root:
+                        store_dir = Path(env_store_root)
+                    else:
+                        from draft_ai_agent.config import AgentSettings
+
+                        store_dir = AgentSettings().artifact_dir / "agent_jobs"
+                    if (store_dir / "ai_connection.json").is_file():
+                        resolved_settings = AIConnections(store_dir).settings()
+                except Exception:  # noqa: BLE001
+                    resolved_settings = None
+
+            active_provider = (
+                str(
+                    resolved_settings.get("provider")
+                    if isinstance(resolved_settings, dict)
+                    else getattr(resolved_settings, "provider", "codex")
                 )
-                if proc.returncode == 0 and raw_out_path.is_file():
-                    parsed = json.loads(raw_out_path.read_text(encoding="utf-8-sig"))
-                    parsed["scanned_by"] = "codex-login"
-                    return self.submit_daily_scan(production_date, parsed)
-                if not allow_fallback:
-                    stderr = proc.stderr.decode("utf-8", errors="replace").strip()
-                    raise RuntimeError(
-                        f"Codex login scan trả mã lỗi {proc.returncode}: {stderr[:400]}"
+                if resolved_settings is not None
+                else "codex"
+            )
+            try:
+                prov = get_provider(active_provider, resolved_settings)
+                schema_obj = json.loads(schema_path.read_text(encoding="utf-8-sig"))
+                res = prov.complete(
+                    CompletionRequest(
+                        prompt=prompt,
+                        response_schema=schema_obj if active_provider in {"codex", "openai"} else None,
+                        timeout_sec=float(timeout_sec),
                     )
-            except (OSError, subprocess.SubprocessError, ValueError) as exc:
+                )
+                if res.ok:
+                    parsed = res.parsed_json
+                    if not isinstance(parsed, dict):
+                        parsed = _extract_json_dict(res.text)
+                    if isinstance(parsed, dict):
+                        parsed["scanned_by"] = (
+                            "codex-login"
+                            if active_provider == "codex"
+                            else f"{active_provider}:{res.model}"[:80]
+                        )
+                        return self.submit_daily_scan(production_date, parsed)
+                if not allow_fallback:
+                    raise RuntimeError(res.error or f"{active_provider} daily scan không thành công.")
+            except Exception as exc:  # noqa: BLE001
                 if not allow_fallback:
                     raise ValueError(
-                        f"Không chạy được Codex Login: {exc}"
+                        f"Không chạy được {active_provider}: {exc}"
                     ) from exc
-            finally:
-                raw_out_path.unlink(missing_ok=True)
-        elif not allow_fallback:
-            raise ValueError(
-                "Chưa tìm thấy codex CLI trên máy. Hãy chạy `codex login` trước."
-            )
 
         fallback_data = self._heuristic_daily_scan(ctx)
         return self.submit_daily_scan(production_date, fallback_data)

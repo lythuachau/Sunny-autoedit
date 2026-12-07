@@ -96,6 +96,7 @@ def _fallback_catalog(panel: str) -> tuple[CatalogItem, ...]:
             "filters": getattr(lib, "FilterType", ()),
             "effects": getattr(lib, "VideoSceneEffectType", ()),
             "effects2": getattr(lib, "VideoSceneEffectType", ()),
+            "body_effects": getattr(lib, "VideoCharacterEffectType", ()),
         }
         values = (
             {
@@ -138,11 +139,18 @@ def catalog(panel: str) -> tuple[CatalogItem, ...]:
     if not CATALOG_PATH.is_file():
         return _fallback_catalog(panel)
     stat = CATALOG_PATH.stat()
-    return tuple(
+    primary = [
         item
         for item in _load(str(CATALOG_PATH), stat.st_mtime_ns, stat.st_size)
         if item.panel == panel
-    )
+    ]
+    if panel in {"transitions", "filter", "filters", "effects", "effects2", "body_effects"}:
+        seen = {item.resource_id for item in primary}
+        for fb in _fallback_catalog(panel):
+            if fb.resource_id not in seen:
+                primary.append(fb)
+                seen.add(fb.resource_id)
+    return tuple(primary)
 
 
 def cover_path(root: Path, item: CatalogItem) -> Path:

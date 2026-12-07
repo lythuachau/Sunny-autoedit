@@ -38,6 +38,21 @@ class VisualDecision(ProjectModel):
 def review_issues(job) -> list[str]:
     status = visual_status(job)
     issues = [status["label"]] if status["required"] else []
+    if job.verification.get("visual_draft"):
+        audit = job.verification.get("visual_draft_audit", {})
+        try:
+            current = (
+                audit.get("state") == "valid"
+                and audit.get("plan_file_hash") == file_hash(Path(job.plan_path))
+                and audit.get("draft_fingerprint")
+                == draft_fingerprint(Path(job.project_path))
+            )
+        except (OSError, ValueError):
+            current = False
+        if not current:
+            issues.append(
+                "Nháp theo quan sát chưa được soát hoặc đã đổi; cần kiểm tra lại trước khi bàn giao"
+            )
     if job.verification.get("source_placeholder_count"):
         issues.append(
             f"Còn {job.verification['source_placeholder_count']} khung chờ B-roll; chưa sẵn sàng bàn giao hoàn thiện"
@@ -248,6 +263,7 @@ class WorkflowReviews:
                     "image_url": f"/api/editor/review/image?job_id={job.job_id}&project_root={quote(str(project.root), safe='')}&shot_index={item['shot_index']}",
                     "review_method": item["record"].get("review_method", "unverified"),
                     "placeholder": item.get("placeholder", False),
+                    "source_fit": item.get("source_fit"),
                 }
                 for item in items
             ],

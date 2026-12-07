@@ -22,6 +22,7 @@ EXCLUDED = {
     "db",
     "re_artifacts",
 }
+BINARY_SUFFIXES = {".png", ".wav", ".woff", ".woff2", ".ttf"}
 SECRET = re.compile(
     r"(?:sk-|fe_oa_|ghp_|gho_|github_pat_)[A-Za-z0-9_=-]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"
 )
@@ -68,7 +69,7 @@ def release_files(root: Path, kind: str):
     suffixes = (
         {".py"}
         if kind == "workstation"
-        else {".py", ".json", ".html", ".js", ".css", ".ps1", ".cmd", ".bat", ".png"}
+        else {".py", ".json", ".html", ".js", ".css", ".ps1", ".cmd", ".bat", ".png", ".wav"}
     )
     files = []
     for source in sources:
@@ -77,8 +78,8 @@ def release_files(root: Path, kind: str):
                 not path.is_file()
                 or any(part in EXCLUDED for part in path.relative_to(root).parts)
                 or (
-                    path.suffix not in suffixes
-                    and path.name not in {"neko_LICENSE.txt", "neko_GPL-3.0.txt"}
+                    path.suffix.lower() not in suffixes
+                    and path.name not in {"neko_LICENSE.txt", "neko_GPL-3.0.txt", "LICENSE"}
                 )
             ):
                 continue
@@ -86,7 +87,7 @@ def release_files(root: Path, kind: str):
                 raise ValueError("Source chứa liên kết: " + str(path.relative_to(root)))
             if path.stat().st_size > 10 * 1024**2:
                 raise ValueError("Source vượt giới hạn: " + str(path.relative_to(root)))
-            if path.suffix != ".png" and SECRET.search(
+            if path.suffix.lower() not in BINARY_SUFFIXES and SECRET.search(
                 path.read_text(encoding="utf-8-sig")
             ):
                 raise ValueError(
@@ -100,6 +101,9 @@ def release_files(root: Path, kind: str):
             for name in (
                 "requirements.lock.txt",
                 "requirements.txt",
+                "Cai_Moi_Truong.bat",
+                "Kiem_Tra_Moi_Truong.bat",
+                "Chay_Sunny_Editor.bat",
                 "capcut-mate/LICENSE",
                 "capcut-mate/NOTICE",
                 "config/__init__.py",

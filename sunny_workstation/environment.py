@@ -119,6 +119,14 @@ def inspect_environment(home: Path, config: dict, project_root=""):
         ffmpeg or "Chưa cài · vẫn nhận/gửi draft được; bấm Bổ sung thành phần.",
         optional=True,
     )
+    ffprobe = shutil.which("ffprobe") or ""
+    check(
+        "ffprobe",
+        "FFprobe",
+        bool(ffprobe),
+        ffprobe or "Chưa có ffprobe trong PATH · cần bổ sung FFmpeg đầy đủ (gồm ffprobe.exe) để phân tích video & tạo SRT.",
+        optional=True,
+    )
     free = shutil.disk_usage(home).free
     check(
         "disk",

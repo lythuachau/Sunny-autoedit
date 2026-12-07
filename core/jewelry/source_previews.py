@@ -472,42 +472,70 @@ def stream_preview(
     cache_control: str = "private, max-age=86400, immutable",
 ):
     with path.open("rb") as stream:
-        size = path.stat().st_size
-        start, end = 0, size - 1
-        value = handler.headers.get("Range", "")
-        if value:
-            match = re.fullmatch(r"bytes=(\d*)-(\d*)", value)
-            if not match or not any(match.groups()):
-                handler.send_response(416)
-                handler.send_header("Content-Range", f"bytes */{size}")
-                handler.send_header("Content-Length", "0")
-                handler.end_headers()
-                return
-            a, b = match.groups()
-            start = int(a) if a else max(0, size - int(b))
-            end = min(int(b), size - 1) if a and b else size - 1
-            if start > end or start >= size:
-                handler.send_response(416)
-                handler.send_header("Content-Range", f"bytes */{size}")
-                handler.send_header("Content-Length", "0")
-                handler.end_headers()
-                return
-        handler.send_response(206 if value else 200)
-        handler.send_header("Content-Type", content_type)
-        handler.send_header("Accept-Ranges", "bytes")
-        handler.send_header("Cache-Control", cache_control)
-        handler.send_header("Content-Length", str(end - start + 1))
-        if value:
-            handler.send_header("Content-Range", f"bytes {start}-{end}/{size}")
-        handler.end_headers()
-        stream.seek(start)
-        remaining = end - start + 1
-        try:
-            while remaining:
-                block = stream.read(min(64 * 1024, remaining))
-                if not block:
-                    break
-                handler.wfile.write(block)
-                remaining -= len(block)
-        except (BrokenPipeError, ConnectionResetError):
+        stream_preview_file(
+            handler, stream, content_type=content_type, cache_control=cache_control
+        )
+
+
+def stream_preview_file(
+    handler,
+    stream,
+    *,
+    content_type: str,
+    cache_control: str = "private, no-store",
+):
+    size = os.fstat(stream.fileno()).st_size
+    start, end = 0, size - 1
+    head = getattr(handler, "command", "GET") == "HEAD"
+    value = (
+        ""
+        if head or handler.headers.get("If-Range")
+        else handler.headers.get("Range", "")
+    )
+    if value:
+        match = re.fullmatch(r"bytes=(\d*)-(\d*)", value) if len(value) <= 128 else None
+        if not match or not any(match.groups()):
+            handler.send_response(416)
+            handler.send_header("Content-Range", f"bytes */{size}")
+            handler.send_header("Content-Length", "0")
+            handler.send_header("Cache-Control", cache_control)
+            handler.send_header("X-Content-Type-Options", "nosniff")
+            handler.end_headers()
             return
+        a, b = match.groups()
+        start = int(a) if a else max(0, size - int(b))
+        end = min(int(b), size - 1) if a and b else size - 1
+        if start > end or start >= size:
+            handler.send_response(416)
+            handler.send_header("Content-Range", f"bytes */{size}")
+            handler.send_header("Content-Length", "0")
+            handler.send_header("Cache-Control", cache_control)
+            handler.send_header("X-Content-Type-Options", "nosniff")
+            handler.end_headers()
+            return
+    handler.send_response(206 if value else 200)
+    handler.send_header("Content-Type", content_type)
+    handler.send_header("Accept-Ranges", "bytes")
+    handler.send_header("Cache-Control", cache_control)
+    handler.send_header("X-Content-Type-Options", "nosniff")
+    handler.send_header("Cross-Origin-Resource-Policy", "same-origin")
+    handler.send_header("Referrer-Policy", "no-referrer")
+    handler.send_header("Content-Length", str(end - start + 1))
+    if value:
+        handler.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+    handler.end_headers()
+    if head:
+        return
+    stream.seek(start)
+    remaining = end - start + 1
+    try:
+        while remaining:
+            block = stream.read(min(64 * 1024, remaining))
+            if not block:
+                handler.close_connection = True
+                return
+            handler.wfile.write(block)
+            remaining -= len(block)
+    except (BrokenPipeError, ConnectionResetError):
+        handler.close_connection = True
+        return

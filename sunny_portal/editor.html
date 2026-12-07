@@ -1,9 +1,12 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-aura-theme="dark" data-aura-element="arcane">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sunny Gems · Editor Atelier</title>
+
+<link rel="modulepreload" href="/ui/aura_clash_bridge.js">
+<link rel="modulepreload" href="/ui/vendor/aura-clash-ui/src/bundle.js">
 <link rel="icon" type="image/png" href="data:image/png;base64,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" /></link>
 <style>
   :root, [data-theme="crystal-3d"] {
@@ -301,12 +304,6 @@
     padding: 0 8px;
   }
 
-  .step-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 18px;
-  }
   .badge-3d {
     display: inline-flex;
     align-items: center;
@@ -848,13 +845,10 @@ body[data-theme="atelier"] .atelier-day input { border:0; background:transparent
 .atelier-connection { display:block; text-align:right; margin-top:4px; color:#afc0d1; font-size:10px; }
 .atelier-connection[data-state="ready"] { color:#abdbc3; }
 .atelier-connection[data-state="error"] { color:#f0b3bd; }
-body[data-theme="atelier"] .step-tabs { display:grid; grid-template-columns:repeat(4,1fr); gap:0; margin:0 0 20px; border:1px solid #b8c9da25; border-radius:14px; padding:6px; background:#0c1f32; }
-body[data-theme="atelier"] .step-tabs .btn-3d { justify-content:flex-start; gap:11px; min-height:55px; border-radius:9px; background:transparent; border-color:transparent; box-shadow:none; color:#afc0d1; padding:9px 14px; }
 .atelier-step-number { width:28px; height:28px; border:1px solid #b8c9da32; display:grid; place-items:center; border-radius:8px; font:12px Georgia,serif; flex-shrink:0; }
 .atelier-step-copy { text-align:left; font-size:12px; }
 .atelier-step-copy small { display:block; font-size:10px; font-weight:400; opacity:.75; margin-top:1px; }
-body[data-theme="atelier"] .step-tabs .btn-primary-3d { color:#efd7aa; background:#e7ca9610; border-color:#e7ca9642; }
-.step-tabs .btn-primary-3d .atelier-step-number { background:#e7ca96; border-color:#e7ca96; color:#172a3c; }
+.atelier-mode-tab.btn-primary-3d .atelier-step-number { background:#e7ca96; border-color:#e7ca96; color:#172a3c; }
 body[data-theme="atelier"] .grid-2 { grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr); gap:20px; }
 body[data-theme="atelier"] .atelier-build-grid { grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr); align-items:start; }
 body[data-theme="atelier"] .atelier-records-card { border-color:#d5b77970; }
@@ -934,12 +928,13 @@ body[data-theme="atelier"] .toast-3d { font-family:inherit; border-width:1px; ba
   body[data-theme="atelier"] .grid-2:not(.atelier-build-grid) { grid-template-columns:1fr; }
   .atelier-records { min-height:190px; max-height:386px; }
   .atelier-step-copy small { display:none; }
-  body[data-theme="atelier"] .step-tabs .btn-3d { padding:8px 10px; gap:8px; }
 }
 @media (max-width:820px) { body[data-theme="atelier"] .atelier-build-grid { grid-template-columns:1fr; } }
 @media (max-width:700px) { .atelier-topbar { flex-wrap:wrap; } .atelier-app-nav { order:3; margin:0 auto; } }
 @media (max-width:600px) {
   body[data-theme="atelier"] { padding:14px; }
+  .atelier-shell, #editorWorkspace, #editorStudioMain, .studio-mode-pane { min-width:0; max-width:100%; }
+  .shared-strip-items { min-width:0; }
   body[data-theme="atelier"] .card-3d { padding:17px; }
   .atelier-topbar { padding:12px 14px!important; gap:10px; }
   .atelier-brand { gap:8px; } .atelier-brand span { font-size:24px; } .atelier-brand img { width:32px; height:40px; }
@@ -953,17 +948,13 @@ body[data-theme="atelier"] .toast-3d { font-family:inherit; border-width:1px; ba
   .atelier-day { width:145px; padding:8px 10px; }
   .atelier-day input { font-size:11px!important; width:100%; }
   .atelier-day label { font-size:8px; } .atelier-connection { font-size:9px; }
-  body[data-theme="atelier"] .step-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
-  body[data-theme="atelier"] .step-tabs .btn-3d { min-height:49px; font-size:11px; }
   .atelier-step-copy { font-size:11px; }
   .atelier-panel-head { gap:8px; flex-wrap:wrap; }
   .atelier-panel-head h2 { font-size:16px; }
   .atelier-selection-toolbar { padding:13px; font-size:10px; }
   .atelier-records { padding:0 13px; }
   .atelier-connection-controls { grid-template-columns:1fr; }
-  #editorTab3 div[style*="grid-template-columns"],.settings-body-3d div[style*="grid-template-columns"] { grid-template-columns:minmax(0,1fr)!important; }
-  #editorTab3 input { min-width:0!important; }
-  #editorTab3 .input-3d,#editorTab3 .select-3d { max-width:100%; }
+  .settings-body-3d div[style*="grid-template-columns"] { grid-template-columns:minmax(0,1fr)!important; }
   .atelier-footer { font-size:9px; flex-wrap:wrap; }
   body[data-theme="atelier"] .modal-backdrop-3d { padding:6px; }
   body[data-theme="atelier"] .settings-shell-3d { height:96dvh; width:100%; border-radius:12px; }
@@ -988,12 +979,8 @@ body[data-theme="atelier"] { background:#08172a; }
 #atelierLetterGlitch canvas { display:block; width:100%; height:100%; opacity:.9; }
 #atelierLetterGlitch::after { content:""; position:absolute; inset:0; background:radial-gradient(ellipse at 48% 42%,#08172a65,transparent 75%),linear-gradient(180deg,#08172a15,#08172a50); }
 .atelier-shell { position:relative; z-index:1; }
-body[data-theme="atelier"] .step-tabs .atelier-specular { position:relative; isolation:isolate; overflow:visible; border-color:transparent; }
 .atelier-specular>span { position:relative; z-index:2; }
 .atelier-specular .specular-button__light { position:absolute; inset:-24px; z-index:1; display:block; width:calc(100% + 48px); height:calc(100% + 48px); pointer-events:none; }
-body[data-theme="atelier"] .step-tabs .atelier-specular:active { transform:scale(.97); }
-body[data-theme="atelier"] .step-tabs .atelier-specular[data-specular-renderer="static"] { border-color:#aebdca55; box-shadow:inset 0 1px #ffffff0d; }
-@media (max-width:600px) { .step-tabs { overflow:clip; overflow-clip-margin:6px; } }
 .atelier-environment-head { display:flex; align-items:center; justify-content:space-between; gap:14px; }
 .atelier-environment-head h2 { margin:0; flex:1; min-width:0; }
 .atelier-environment-toggle { display:flex; align-items:center; gap:12px; width:100%; border:0; padding:0; background:none; color:inherit; text-align:left; cursor:pointer; font:inherit; min-height:40px; }
@@ -1018,7 +1005,7 @@ body[data-theme="atelier"] .atelier-shell {
   --atelier-glass-tint:radial-gradient(ellipse at 0% 0%,#b2d8fa06,transparent 60%),linear-gradient(135deg,#dceaff07,#91b0d002 55%,#eed6a804);
   --atelier-glass-inner-tint:radial-gradient(ellipse at 0% 0%,#b2d8fa03,transparent 60%),linear-gradient(135deg,#dceaff04,#081b2d08 55%,#eed6a802);
 }
-body[data-theme="atelier"] .atelier-shell :is(.card-3d,.atelier-day,.step-tabs) {
+body[data-theme="atelier"] .atelier-shell :is(.card-3d,.atelier-day) {
   position:relative;
   isolation:isolate;
   background:var(--atelier-glass-grain),var(--atelier-glass-tint);
@@ -1042,7 +1029,7 @@ body[data-theme="atelier"] .atelier-shell :is(.audit-batch-header,.audit-batch-b
 body[data-theme="atelier"] .atelier-shell .audit-batch-header:hover { background:#e7ca9610; }
 body[data-theme="atelier"] .atelier-shell .audit-batch-tab.is-open { border-color:#e7ca9690; }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-  body[data-theme="atelier"] .atelier-shell :is(.card-3d,.atelier-day,.step-tabs) {
+  body[data-theme="atelier"] .atelier-shell :is(.card-3d,.atelier-day) {
     background:var(--atelier-glass-grain),var(--atelier-glass-tint),#102338eb;
     background-size:180px 180px,auto,auto,auto;
   }
@@ -1110,7 +1097,7 @@ body[data-theme="atelier"] .atelier-checklist-summary { margin-bottom:18px; bord
 .atelier-checklist-summary ul { margin:14px 0 0; padding-left:20px; display:grid; gap:8px; font-size:12px; color:var(--text-muted); }
 .atelier-checklist-summary p { border-top:1px solid var(--border-3d); padding-top:12px; margin:14px 0 0; font-size:11px; color:var(--text-muted); overflow-wrap:anywhere; }
 .atelier-shoot-list { display:grid; gap:20px; min-width:0; }
-body[data-theme="atelier"] #editorTab2 .atelier-shoot-card { padding:20px; border-radius:14px; min-width:0; }
+.atelier-shoot-card { padding:20px; border-radius:14px; min-width:0; }
 .atelier-shoot-card[hidden],.atelier-checklist-summary[hidden],#checklistFilterEmpty[hidden] { display:none; }
 .atelier-shoot-header { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px; }
 .atelier-shoot-identity { flex:1 1 320px; min-width:0; }
@@ -1141,8 +1128,8 @@ body[data-theme="atelier"] .atelier-shoot-identity h3 { margin:6px 0 12px; font-
 body[data-theme="atelier"] .atelier-scene-modes .btn-3d { min-height:36px; padding:7px 10px; font-size:11px; }
 body[data-theme="atelier"] .atelier-scene-modes [aria-pressed="true"] { color:#efd7aa; background:#e7ca9618; border-color:#e7ca9660; }
 .atelier-scene-grid { display:grid; grid-template-columns:minmax(0,1fr); align-items:stretch; gap:12px; min-width:0; max-height:520px; overflow:auto; scrollbar-gutter:stable; padding:5px 7px 5px 5px; }
-body[data-theme="atelier"] #editorTab2 .atelier-scene-tile { display:flex; flex-direction:column; align-items:stretch; gap:10px; width:100%; min-width:0; margin:0; padding:14px; border-radius:11px; color:var(--text-main); font:inherit; text-align:left; cursor:pointer; transition:border-color .18s,transform .18s; }
-body[data-theme="atelier"] #editorTab2 .atelier-scene-tile:hover { border-color:#e7ca9670; transform:translateY(-1px); }
+.atelier-scene-tile { display:flex; flex-direction:column; align-items:stretch; gap:10px; width:100%; min-width:0; margin:0; padding:14px; border-radius:11px; color:var(--text-main); font:inherit; text-align:left; cursor:pointer; transition:border-color .18s,transform .18s; }
+.atelier-scene-tile:hover { border-color:#e7ca9670; transform:translateY(-1px); }
 .atelier-scene-tile:focus-visible { outline-offset:1px!important; }
 .atelier-scene-tile-head { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:6px; color:#e7ca96; font-size:11px; font-weight:600; }
 .atelier-scene-tile-head .atelier-scene-time { color:#b6c9d9; font-weight:400; }
@@ -1161,11 +1148,11 @@ body[data-theme="atelier"] .atelier-beat-strip .btn-3d { flex:0 0 auto; min-heig
 .atelier-scene-navigation { display:flex; gap:8px; }
 .atelier-scene-navigation .btn-3d { min-width:40px; }
 .atelier-scene-detail-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0; }
-body[data-theme="atelier"] #editorTab2 .atelier-scene-pane { padding:16px; border-radius:11px; min-width:0; }
+.atelier-scene-pane { padding:16px; border-radius:11px; min-width:0; }
 .atelier-scene-pane h5 { font-size:11px; margin:0 0 10px; color:#afc0d1; font-weight:500; }
 .atelier-scene-pane blockquote { margin:0; color:#e7eef5; font-size:14px; line-height:1.8; overflow-wrap:anywhere; }
 .atelier-scene-pane p { margin:10px 0 0; font-size:13px; line-height:1.75; color:#c5d4e1; overflow-wrap:anywhere; }
-body[data-theme="atelier"] #editorTab2 .atelier-sentence-card { padding:14px; border-radius:11px; min-width:0; }
+.atelier-sentence-card { padding:14px; border-radius:11px; min-width:0; }
 .atelier-sentence-card blockquote { margin:12px 0 0; font-size:13px; line-height:1.75; color:#d2dfe9; overflow-wrap:anywhere; }
 .atelier-checklist-empty { padding:28px 16px; text-align:center; font-size:13px; line-height:1.8; color:var(--text-muted); }
 .atelier-checklist-empty p { margin:6px 0 0; }
@@ -1173,7 +1160,7 @@ body[data-theme="atelier"] #editorTab2 .atelier-sentence-card { padding:14px; bo
 @media (min-width:820px) { .atelier-scene-detail-grid { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); } }
 @media (min-width:1180px) { .atelier-scene-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:600px) {
-  body[data-theme="atelier"] #editorTab2 .atelier-shoot-card { padding:14px; }
+  .atelier-shoot-card { padding:14px; }
   .atelier-shoot-identity { flex-basis:100%; }
   .atelier-shoot-actions { width:100%; justify-content:space-between; }
   .atelier-shoot-stock { align-items:flex-start; }
@@ -1333,6 +1320,26 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
   body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:10px; }
   .atelier-selection-footer { flex-wrap:wrap; }
 }
+html[data-editor-layout="simple"] .editor-legacy-copy,
+html:not([data-editor-layout="simple"]) .editor-home-support,
+html:not([data-editor-layout="simple"]) .editor-build-options > summary,
+html:not([data-editor-layout="simple"]) .editor-build-history > summary { display:none; }
+.editor-home-support { display:grid; gap:10px; margin-top:14px; }
+.editor-home-support > details, .editor-build-history { margin-top:12px; }
+.editor-home-support summary, .editor-build-options > summary, .editor-build-history > summary { cursor:pointer; font-weight:700; }
+.editor-home-support details > section, .editor-build-history[open] > summary { margin-top:12px; margin-bottom:12px; }
+.editor-build-options { margin-bottom:10px; }
+.editor-build-options[open] > summary { margin-bottom:12px; }
+.editor-latest-drafts { margin-top:14px; }
+.editor-latest-list { display:grid; gap:8px; margin:12px 0 0; padding:0; list-style:none; }
+.editor-latest-list li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; }
+.editor-latest-list strong { overflow-wrap:anywhere; }
+.sw-library-groups > summary { cursor:pointer; font-weight:700; }
+.sw-library-groups > .sw-sku-grid { margin-top:12px; }
+html[data-editor-layout="simple"] body[data-theme="atelier"] .atelier-build-grid .atelier-records-card { contain:none; min-height:0; }
+html[data-editor-layout="simple"] .atelier-record-excerpt,
+html[data-editor-layout="simple"] .atelier-record-copy > small { display:none; }
+html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:auto; }
 </style>
 <style id="atelier-sku-safety-style">
 .atelier-taxonomy-chip .atelier-sku-archive { color:var(--text-muted); font-size:11px; }
@@ -1366,8 +1373,18 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
 <link rel="stylesheet" href="/editor-assets/editor_workflow.css">
 <link rel="stylesheet" href="/editor-assets/editor_workstation.css">
 <link rel="stylesheet" href="/editor-assets/editor_presentation_preview.css">
+<link rel="stylesheet" href="/editor-assets/editor_unified_v5.css">
+<link rel="stylesheet" href="/editor-assets/capcut_workbench_v5.css">
+<link rel="stylesheet" href="/editor-assets/editor_elevenlabs_stt.css">
+<link rel="stylesheet" href="/editor-assets/studio_product_scope.css">
+<link rel="stylesheet" href="/editor-assets/source_workspace.css">
+<link rel="stylesheet" href="/editor-assets/editor_settings_workspace.css">
+<link rel="stylesheet" href="/editor-assets/editor_ai_connection.css">
+<link rel="stylesheet" href="/editor-assets/aura_clash_theme.css">
+<link rel="stylesheet" href="/editor-assets/editor_ui_inspector.css">
 <link rel="stylesheet" href="/sunnytool/editor_web.css"><link rel="stylesheet" href="/sunnytool/studio_neko.css"></head>
-<body data-theme="atelier" data-studio-cursor="editor" data-web-editor-shell="true"><div id="sunnyEditorShell">
+<body data-theme="aura-clash" data-studio-cursor="editor" data-web-editor-shell="true"><div id="sunnyEditorShell">
+
 <div id="atelierLetterGlitch" aria-hidden="true"><canvas></canvas></div>
 
 
@@ -1375,10 +1392,13 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
 <div class="atelier-shell">
   <header class="card-3d atelier-topbar">
     <a class="atelier-brand" href="/editor" aria-label="Sunny Gems · Editor"><img src="/editor-assets/sunny_gems_logo.png" alt=""><span class="studio-brand-shine">Sunny Gems</span></a>
-    <nav class="atelier-app-nav" aria-label="Chuyển ứng dụng"><a href="/content">Content</a><a href="/editor" aria-current="page">Editor Studio</a></nav>
+    <nav class="atelier-app-nav" aria-label="Ứng dụng hiện tại">
+      <a href="/editor" aria-current="page">🎬 Editor Studio</a>
+    </nav>
     <div class="atelier-header-actions">
-      <button class="btn-3d" title="Tải lại hồ sơ và dữ liệu NAS" aria-label="Tải lại dữ liệu" disabled aria-disabled="true"><svg class="atelier-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/></path><path d="M6.1 6.1A8 8 0 0 1 19.7 10M4.3 14A8 8 0 0 0 17.9 17.9"/></path></svg></button>
-      <button class="btn-3d" id="topSettingsBtn" aria-haspopup="dialog" aria-label="Cấu hình Studio" title="Cấu hình Studio" disabled aria-disabled="true"><svg class="atelier-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-.7 3-2 .9-2.6-.9L2 9l2.1 2v2L2 15l1.7 3 2.6-.9 2 .9.7 3h6l.7-3 2-.9 2.6.9 1.7-3-2.1-2v-2l2.1-2-1.7-3-2.6.9-2-.9L15 3Z"/></path><circle cx="12" cy="12" r="3"/></circle></svg><span class="atelier-settings-label">Cấu hình</span></button>
+      <button class="btn-3d" title="Tải lại danh sách bài và dữ liệu mới nhất" aria-label="Tải lại dữ liệu" disabled aria-disabled="true"><svg class="atelier-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/></path><path d="M6.1 6.1A8 8 0 0 1 19.7 10M4.3 14A8 8 0 0 0 17.9 17.9"/></path></svg></button>
+      <button class="btn-3d" id="topSettingsBtn" aria-haspopup="dialog" aria-label="Cài đặt phong cách, kỹ năng & AI" title="Cài đặt phong cách, kỹ năng & AI" disabled aria-disabled="true"><svg class="atelier-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-.7 3-2 .9-2.6-.9L2 9l2.1 2v2L2 15l1.7 3 2.6-.9 2 .9.7 3h6l.7-3 2-.9 2.6.9 1.7-3-2.1-2v-2l2.1-2-1.7-3-2.6.9-2-.9L15 3Z"/></path><circle cx="12" cy="12" r="3"/></circle></svg><span class="atelier-settings-label">Cài đặt &amp; Mở rộng</span></button>
+      <span id="uiInspectorTriggerHost"></span>
       <span class="atelier-avatar" aria-label="Không gian Editor">SG</span>
     </div>
   </header>
@@ -1387,25 +1407,25 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     <div class="atelier-welcome-tools">
       <div class="card-3d atelier-environment-card atelier-environment-compact">
         <div class="atelier-environment-head">
-          <h2><button type="button" id="atelierEnvironmentToggle" class="atelier-environment-toggle" title="Kiểm tra và liên kết PC đang sử dụng" aria-expanded="false" aria-controls="atelierEnvironmentBody"><span class="atelier-menu-icon" aria-hidden="true"><i></i><i></i></span><span class="atelier-environment-title">Máy trạm của tôi<small id="wsSubtitle">Kiểm tra · Cài đặt · Cập nhật</small></span></button></h2>
+          <h2><button type="button" id="atelierEnvironmentToggle" class="atelier-environment-toggle" title="Kiểm tra CapCut & công cụ dựng trên PC này" aria-expanded="false" aria-controls="atelierEnvironmentBody"><span class="atelier-menu-icon" aria-hidden="true"><i></i><i></i></span><span class="atelier-environment-title">Máy trạm của tôi<small id="wsSubtitle">Kiểm tra · Cài đặt · Cập nhật</small></span></button></h2>
           <span class="badge-3d badge-stock" id="wsBadge">Đang kiểm tra kết nối…</span>
         </div>
         <div id="atelierEnvironmentBody" class="atelier-environment-reveal" role="region" aria-labelledby="atelierEnvironmentToggle" data-motion-state="closed" hidden inert><div class="atelier-environment-content">
           <p id="wsMessage" role="status"></p>
-          <button type="button" id="wsPrimary" class="btn-3d btn-primary-3d ws-primary">Kiểm tra &amp; liên kết PC</button>
+          <button type="button" id="wsPrimary" class="btn-3d btn-primary-3d ws-primary">Kiểm tra PC này</button>
           <div id="wsDetails"></div><div id="wsPairing" hidden></div>
-          <section class="ws-updates"><h3>Phiên bản máy trạm</h3><p id="wsVersionText" class="atelier-caption">Đang đọc nguồn phát hành…</p><div class="ws-actions"><button type="button" id="wsReleaseCheck" class="btn-3d" disabled aria-disabled="true">Kiểm tra GitHub</button><button type="button" id="wsUpdate" class="btn-3d btn-primary-3d" disabled>Cập nhật máy này</button></div></section>
-          <details id="wsAdmin" hidden><summary>Quản trị nguồn phát hành · máy chủ</summary><label for="wsRepo">Repository GitHub</label><input class="input-3d mono" id="wsRepo" autocomplete="off" disabled aria-disabled="true"><button type="button" id="wsRepoSave" class="btn-3d" disabled aria-disabled="true">Lưu nguồn phát hành</button><p class="atelier-caption">Repo private dùng đăng nhập GitHub CLI trên máy chủ; không lưu token trong trình duyệt.</p><div id="wsServerUpdate"></div></details>
-          <details class="ws-server-details"><summary>CapCut trên máy chủ · không phải PC đã ghép đôi</summary>
+          <section class="ws-updates"><h3>Phiên bản máy trạm</h3><p id="wsVersionText" class="atelier-caption">Đang kiểm tra phiên bản…</p><div class="ws-actions"><button type="button" id="wsReleaseCheck" class="btn-3d" disabled aria-disabled="true">Kiểm tra bản mới</button><button type="button" id="wsUpdate" class="btn-3d btn-primary-3d" disabled>Cập nhật máy này</button></div></section>
+          <details id="wsAdmin" hidden><summary>Nguồn cập nhật nâng cao</summary><label for="wsRepo">Nguồn phát hành nội bộ</label><input class="input-3d mono" id="wsRepo" autocomplete="off" disabled aria-disabled="true"><button type="button" id="wsRepoSave" class="btn-3d" disabled aria-disabled="true">Lưu nguồn</button><p class="atelier-caption">Cập nhật tự động qua máy chủ nội bộ.</p><div id="wsServerUpdate"></div></details>
+          <details class="ws-server-details"><summary>Thông tin CapCut &amp; thư mục dựng trên PC</summary>
           <span class="badge-3d badge-stock" id="localCapcutBadge">Đang kiểm tra…</span>
-          <p>Ứng dụng và đường dẫn dưới đây thuộc máy chủ đang chạy Editor.</p>
+          <p>Ứng dụng và đường dẫn dùng để mở và lưu bản dựng trên PC hiện tại.</p>
         <div class="atelier-environment-fields">
           <div class="field-group">
-            <label class="field-label" for="realCapcutExe">Đường dẫn CapCut.exe thực tế</label>
+            <label class="field-label" for="realCapcutExe">Đường dẫn CapCut</label>
             <input class="input-3d mono" id="realCapcutExe" value="Đang kiểm tra..." readonly disabled aria-disabled="true">
           </div>
           <div class="field-group">
-            <label class="field-label" for="realDraftsDir">Thư mục nháp CapCut thực tế (com.lveditor.draft)</label>
+            <label class="field-label" for="realDraftsDir">Thư mục bản dựng CapCut trên PC</label>
             <input class="input-3d mono" id="realDraftsDir" value="Đang kiểm tra..." readonly disabled aria-disabled="true">
           </div>
           <div class="field-group" style="margin-bottom:0;">
@@ -1416,239 +1436,1022 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
 
         <div class="atelier-environment-actions" style="display:flex; flex-wrap:wrap; gap:10px;">
           <button class="btn-3d btn-primary-3d" disabled aria-disabled="true">
-            ⚙️ Kiểm tra / Tự động cài CapCut PC
+            ⚙️ Kiểm tra / Cài đặt CapCut PC
           </button>
           <button class="btn-3d btn-secondary-3d" disabled aria-disabled="true">
-            📂 Mở thư mục com.lveditor.draft thật
+            📂 Mở thư mục dự án CapCut
           </button>
         </div>
           </details>
         </div></div>
       </div>
-      <div class="atelier-day"><label for="shootDateInput">Ngày làm việc</label><input class="input-3d mono" type="date" id="shootDateInput" aria-describedby="editorDateMode" disabled aria-disabled="true"><button type="button" class="atelier-date-mode" id="editorDateMode" disabled>Hôm nay · Tự động</button><span class="atelier-connection" id="atelierConnection" role="status" data-state="loading">Đang tải dữ liệu NAS…</span></div>
+      <div class="atelier-day"><label for="shootDateInput">Ngày làm việc</label><input class="input-3d mono" type="date" id="shootDateInput" aria-describedby="editorDateMode" disabled aria-disabled="true"><select class="select-3d mono" id="recentWorkingDatesSel" aria-label="Ngày làm việc gần đây" style="max-width:146px; font-size:12px;" disabled aria-disabled="true"><option value="">Ngày gần đây…</option></select><button type="button" class="atelier-date-mode" id="editorDateMode" disabled>Hôm nay · Tự động</button><span class="atelier-connection" id="atelierConnection" role="status" data-state="loading">Đang tải dữ liệu…</span></div>
     </div>
   </section>
-  <nav class="step-tabs" role="tablist" aria-label="Các khu vực Editor"><button class="btn-3d" role="tab" id="tabBtn1" aria-controls="editorTab1" aria-selected="false" disabled aria-disabled="true"><span class="atelier-step-number">01</span><span class="atelier-step-copy">Hồ sơ &amp; nguồn<small>Kịch bản · audio · video</small></span></button><button class="btn-3d" role="tab" id="tabBtn2" aria-controls="editorTab2" aria-selected="false" disabled aria-disabled="true"><span class="atelier-step-number">02</span><span class="atelier-step-copy">Gợi ý cảnh quay<small>Tùy chọn · không chặn dựng</small></span></button><button class="btn-3d" role="tab" id="tabBtn3" aria-controls="editorTab3" aria-selected="false" disabled aria-disabled="true"><span class="atelier-step-number">03</span><span class="atelier-step-copy">Thư viện<small>SKU · biến thể · thuộc tính</small></span></button><button class="btn-3d" role="tab" id="tabBtn4" aria-controls="editorTab4" aria-selected="false" disabled aria-disabled="true"><span class="atelier-step-number">04</span><span class="atelier-step-copy">Dựng & bàn giao<small>CapCut & nhật ký</small></span></button></nav>
+  <div id="uiInspectorMount"></div>
   <button type="button" id="wsHandoffNotice" class="btn-3d" hidden disabled aria-disabled="true"></button>
   <section id="wsTasks" class="card-3d ws-task-panel" hidden><h2>Tác vụ máy trạm của tôi</h2><ol id="wsTaskList"></ol></section>
   <main id="editorWorkspace" tabindex="-1">
 
 
 
-<section class="view-panel active" id="editorTab1">
-  <div id="sourceProfilesRoot" class="source-app sw-profiles-layout">
-    <aside class="sw-panel sw-profile-sidebar" aria-labelledby="swProfilesHeading">
-      <div class="sw-between"><h2 id="swProfilesHeading">Hồ sơ trong ngày</h2><span class="badge-3d badge-stock" id="realContentsBadge">Đang tải…</span></div>
-      <p class="sw-small">Chọn bài để xem kịch bản, nghe audio và chuẩn bị nguồn.</p>
-      <label class="sw-field"><span>Tìm hồ sơ</span><input id="swProfileSearch" type="search" placeholder="Tên bài hoặc lời thoại…" autocomplete="off" disabled aria-disabled="true"></label>
-      <div id="realNasContentsContainer" class="sw-profile-list" role="group" aria-label="Chọn hồ sơ trong ngày"><div class="sw-empty">Đang tải hồ sơ từ NAS…</div></div>
-      <p id="swProfileCount" class="sw-small" role="status" aria-live="polite"></p>
-    </aside>
-    <div class="sw-profile-main">
-      <section id="sourceProfileDetail" class="sw-panel sw-profile-detail" tabindex="-1" aria-label="Chi tiết hồ sơ đang chọn"></section>
-      <div id="sourceWorkspaceRoot"></div>
-    </div>
-  </div>
-</section>
+<section id="editorStudioMain" class="atelier-studio-main">
+  
+  <nav class="atelier-mode-bar" role="tablist" aria-label="Quy trình tạo và chỉnh sửa video">
+    <button type="button" class="btn-3d atelier-mode-tab btn-primary-3d" role="tab" id="modeTab_create" data-studio-mode-tab="create" data-studio-mode="create" aria-selected="true" disabled aria-disabled="true">
+      <span class="atelier-step-number">1</span>
+      <span class="atelier-step-copy">🎬 Tạo &amp; Dựng clip<small id="modeTabCreateCount">Audio · Kịch bản · B-roll · Dựng 8 bước</small></span>
+    </button>
+    <button type="button" class="btn-3d atelier-mode-tab" role="tab" id="modeTab_timeline" data-studio-mode-tab="timeline" data-studio-mode="review" aria-selected="false" disabled aria-disabled="true">
+      <span class="atelier-step-number">2</span>
+      <span class="atelier-step-copy">✂️ Timeline &amp; Chỉnh sửa<small id="modeTabTimelineCount">Xem trước 9:16 · Chỉnh sửa · Mở CapCut</small></span>
+    </button>
+    <button type="button" class="btn-3d atelier-mode-tab" role="tab" id="modeTab_srt" data-studio-mode-tab="srt" data-studio-mode="srt" aria-selected="false" disabled aria-disabled="true">
+      <span class="atelier-step-number">3</span>
+      <span class="atelier-step-copy">🎙️ Tạo srt<small id="modeTabSrtCount">Xuất audio Draft · ElevenLabs · Chèn SRT</small></span>
+    </button>
+  </nav>
 
-
-
-
-<section class="view-panel" id="editorTab2">
-  <div class="card-3d atelier-checklist-panel">
-    <div class="atelier-checklist-heading">
-      <div>
-        <h2>Gợi ý cảnh quay · <span id="scanDateTitle">—</span></h2>
-        <p>Chưa biết quay gì? Tham khảo ý tưởng theo câu thoại, góc máy và hành động.</p>
-        <p class="atelier-caption"><strong>Tùy chọn.</strong> Không cần quay đủ các cảnh này để dựng. Gợi ý không tự đổi sản phẩm, giỏ video hay nhãn nguồn.</p>
-      </div>
-      <button class="btn-3d btn-primary-3d" id="btnEditorRunScan" title="Tạo ý tưởng tham khảo từ kịch bản, không thêm yêu cầu nguồn bắt buộc" disabled aria-disabled="true">✦ Tạo / làm mới gợi ý</button>
-    </div>
-    <div class="atelier-checklist-toolbar">
-      <label class="sw-suggestion-picker">Kịch bản<select id="editorSuggestionContent" class="select-3d" disabled aria-disabled="true"><option value="">Tất cả hồ sơ</option></select></label>
-      <div class="atelier-checklist-filters" role="group" aria-label="Lọc gợi ý theo nguồn tham khảo">
-        <button class="btn-3d" id="fltAll" aria-pressed="true" disabled aria-disabled="true">Tất cả</button>
-        <button class="btn-3d" id="fltNeed" aria-pressed="false" disabled aria-disabled="true">Chưa có nguồn tham khảo</button>
-        <button class="btn-3d" id="fltStock" aria-pressed="false" disabled aria-disabled="true">Có nguồn tham khảo</button>
-      </div>
-      <span id="checklistVisibleCount" role="status" aria-live="polite">Đang tải gợi ý…</span>
-    </div>
-    <details id="editorDailySummaryBanner" class="subcard-3d atelier-checklist-summary" hidden></details>
-    <div id="checklistTable">
-      <div id="checklistTbody" class="atelier-shoot-list" role="list" aria-label="Kịch bản và cảnh quay gợi ý">
-        <div class="atelier-checklist-empty" role="listitem">Đang đọc gợi ý từ NAS…</div>
-      </div>
-      <p id="checklistFilterEmpty" class="atelier-checklist-empty" role="status" hidden>Không có kịch bản phù hợp bộ lọc này.</p>
-    </div>
-  </div>
-</section>
-
-
-
-
-<section class="view-panel" id="editorTab3">
-  <div class="card-3d atelier-broll-workspace">
-    <div class="atelier-flow-heading">
-      <div><p class="atelier-eyebrow">Nguồn hình cho mỗi câu chuyện</p><h2>Kho B-roll</h2><p class="atelier-caption">Tìm nguồn đã có, bổ sung video và quản lý thuộc tính ở cùng một nơi.</p></div>
-      <span class="badge-3d" id="realMetaCountBadge">Đang tải kho…</span>
-    </div>
-    <div class="atelier-broll-nav" role="tablist" aria-label="Công việc trong kho B-roll">
-      <button type="button" id="brollPaneTab-library" role="tab" aria-selected="true" aria-controls="brollPane-library" disabled aria-disabled="true">Thư viện</button>
-      <button type="button" id="brollPaneTab-upload" role="tab" aria-selected="false" aria-controls="brollPane-upload" tabindex="-1" disabled aria-disabled="true">Tải lên</button>
-      <button type="button" id="brollPaneTab-taxonomy" role="tab" aria-selected="false" aria-controls="brollPane-taxonomy" tabindex="-1" disabled aria-disabled="true">Danh mục</button>
-    </div>
-    <section id="brollPane-library" class="atelier-broll-pane" role="tabpanel" aria-labelledby="brollPaneTab-library">
-      <div id="brollLibrarySummary" class="atelier-library-summary" aria-live="polite">Đang đọc danh sách video từ NAS…</div>
-      <div class="atelier-library-filters">
-        <div class="atelier-library-search"><label class="field-label" for="brollLibrarySearch">Tìm trong kho</label><input type="search" id="brollLibrarySearch" class="input-3d" placeholder="Tên tệp, sản phẩm hoặc mô tả…" disabled aria-disabled="true"></div>
-        <div><label class="field-label" for="brollLibrarySku">Sản phẩm / SKU</label><select id="brollLibrarySku" class="select-3d" disabled aria-disabled="true"><option value="">Tất cả sản phẩm</option></select></div>
-        <div><label class="field-label" for="brollLibraryColor">Màu sắc</label><select id="brollLibraryColor" class="select-3d" disabled aria-disabled="true"><option value="">Tất cả màu</option></select></div>
-        <div><label class="field-label" for="brollLibraryVariant">Biến thể</label><select id="brollLibraryVariant" class="select-3d" disabled aria-disabled="true"><option value="">Tất cả biến thể</option></select></div>
-      </div>
-      <div class="atelier-library-results"><span id="brollLibraryResultCount" role="status">Đang tải…</span><button type="button" class="atelier-text-action" disabled aria-disabled="true">Xóa bộ lọc</button></div>
-      <div id="realMetaItemsContainer" class="atelier-library-grid" role="list" aria-label="Video B-roll trên NAS"><div class="atelier-flow-empty">Đang tải thư viện…</div></div>
-      <button type="button" class="btn-3d atelier-library-more" id="brollLibraryMore" hidden disabled aria-disabled="true">Xem thêm video</button>
-    </section>
-    <section id="brollPane-upload" class="atelier-broll-pane" role="tabpanel" aria-labelledby="brollPaneTab-upload" hidden>
-      <div class="atelier-upload-layout">
-        <section class="subcard-3d atelier-upload-attributes" id="cardStep3A" aria-labelledby="brollAttributesTitle">
-          <div class="atelier-flow-subheading"><div><span class="atelier-flow-step">01 · Phân loại</span><h3 id="brollAttributesTitle">Thông tin nguồn hình</h3></div><button type="button" class="atelier-text-action" disabled aria-disabled="true">Sửa danh mục</button></div>
-          <div class="field-group"><label class="field-label" for="skuSelect">Sản phẩm / SKU <span id="skuCountHint"></span></label><select class="select-3d" id="skuSelect" disabled aria-disabled="true"></select><p class="atelier-field-hint">Chưa có sản phẩm? Thêm tại tab Danh mục trước khi chọn video.</p></div>
-          <div class="atelier-upload-field-grid">
-            <div class="field-group"><label class="field-label" for="colorSelect" id="lblGroupColors">Màu sắc</label><select class="select-3d" id="colorSelect" disabled aria-disabled="true"></select></div>
-            <div class="field-group"><label class="field-label" for="variantSelect" id="lblGroupVariants">Biến thể / Hạng</label><select class="select-3d" id="variantSelect" disabled aria-disabled="true"></select></div>
-            <div class="field-group"><label class="field-label" for="otherSelect" id="lblGroupOthers">Thuộc tính khác / Tình trạng</label><select class="select-3d" id="otherSelect" disabled aria-disabled="true"></select></div>
-            <div class="field-group"><label class="field-label" for="uploadModeSelect">Cách gắn mô tả</label><select class="select-3d" id="uploadModeSelect" disabled aria-disabled="true"><option value="cluster">Dùng chung cho cả nhóm</option><option value="individual">Riêng từng video</option></select></div>
-          </div>
-          <div id="customTaxonomyUploadFields" class="atelier-upload-field-grid"></div>
-          <div class="field-group"><label class="field-label" for="brollDescInput">Góc máy / mô tả cảnh quay</label><input class="input-3d" id="brollDescInput" placeholder="Ví dụ: Cận mặt đá, ánh sáng tự nhiên…" disabled aria-disabled="true"></div>
-          <details class="atelier-flow-details"><summary>Đường dẫn lưu trên NAS</summary><p class="mono atelier-file-path" id="nasPathPreview"></p></details>
-        </section>
-        <section class="subcard-3d atelier-upload-queue" aria-labelledby="brollUploadTitle">
-          <div class="atelier-flow-subheading"><div><span class="atelier-flow-step">02 · Chọn &amp; tải lên</span><h3 id="brollUploadTitle">Video chờ tải</h3></div><span class="badge-3d" id="uploadStateBadge">Chưa chọn file</span></div>
-          <p class="atelier-caption">Mỗi bộ thuộc tính tạo một nhóm riêng. Video chỉ được gửi lên NAS khi anh bấm Tải lên.</p>
-          <input type="file" id="realBrollInput" multiple accept=".mp4,.mov,.mkv,.avi,.webm,.m4v" hidden disabled aria-disabled="true">
-          <input type="file" id="appendTabBrollInput" multiple accept=".mp4,.mov,.mkv,.avi,.webm,.m4v" hidden disabled aria-disabled="true">
-          <button type="button" id="btnPickBrollVideos" class="btn-3d btn-secondary-3d atelier-pick-videos" disabled>+ Chọn video từ máy</button>
-          <div class="broll-variant-tabs-bar" id="brollVariantTabsBar" style="display:none;" role="tablist" aria-label="Các nhóm video B-roll"></div>
-          <div class="subcard-3d" id="realSelectedFilesBox"><div class="atelier-flow-empty">Chọn sản phẩm và thuộc tính, sau đó thêm video vào hàng chờ.</div></div>
-          <div id="brollUploadProgress" class="atelier-upload-progress" aria-live="polite" hidden><div class="track-3d"><div class="fill-3d" id="uploadProgressFill" style="width:0%;"></div></div><div class="atelier-library-results"><span id="uploadProgressText">Chưa có video trong hàng chờ.</span><span class="mono" id="uploadPercentText">0%</span></div></div>
-          <div class="atelier-upload-actions">
-            <button type="button" class="btn-3d btn-primary-3d" id="btnUploadBrollReal" disabled>Tải nhóm đang chọn lên NAS</button>
-            <button type="button" class="btn-3d btn-success-3d" id="btnUploadAllBrollTabs" style="display:none;" disabled aria-disabled="true">Tải tất cả nhóm chờ</button>
-            <button type="button" class="btn-3d btn-success-3d" id="resumeBtn" style="display:none;" disabled aria-disabled="true">Tiếp tục tải đang dở</button>
-          </div>
-        </section>
-      </div>
-    </section>
-    <section id="brollPane-taxonomy" class="atelier-broll-pane" role="tabpanel" aria-labelledby="brollPaneTab-taxonomy" hidden>
-      <div class="atelier-flow-subheading"><div><h3>Danh mục dùng chung</h3><p class="atelier-caption">Thêm hoặc sửa lựa chọn tại đây; chọn thuộc tính của video trong tab Tải lên.</p></div><button type="button" class="btn-3d btn-secondary-3d" disabled aria-disabled="true">+ Nhóm thuộc tính</button></div>
-      <div class="atelier-taxonomy-grid">
-        <section class="subcard-3d atelier-taxonomy-products"><h4>Sản phẩm / SKU</h4><div class="atelier-taxonomy-add"><div><label class="field-label" for="newSkuInput">Tên sản phẩm mới</label><input class="input-3d" id="newSkuInput" placeholder="Nhập tên sản phẩm…" disabled aria-disabled="true"></div><button type="button" class="btn-3d btn-primary-3d" disabled aria-disabled="true">+ Thêm</button></div><p class="atelier-field-hint">Ngừng sử dụng chỉ ẩn SKU khỏi tải lên và dựng mới, giữ nguyên toàn bộ tệp trên NAS.</p><div id="skuChipsContainer" class="chip-grid atelier-taxonomy-chips"></div><details class="atelier-sku-archives"><summary id="archivedSkuSummary">SKU đã ngừng sử dụng</summary><div id="archivedSkuList" class="atelier-sku-archive-list"></div></details></section>
-        <section class="subcard-3d"><div class="atelier-flow-subheading"><h4 data-taxonomy-label="colors">Màu sắc</h4><button type="button" class="atelier-text-action" disabled aria-disabled="true">Đổi tên</button></div><div class="atelier-taxonomy-add"><div><label class="field-label" for="newColorInput">Thêm giá trị</label><input class="input-3d" id="newColorInput" placeholder="Tên màu…" disabled aria-disabled="true"></div><button type="button" class="btn-3d" disabled aria-disabled="true">+ Thêm</button></div><div id="colorChipsContainer" class="chip-grid atelier-taxonomy-chips"></div></section>
-        <section class="subcard-3d"><div class="atelier-flow-subheading"><h4 data-taxonomy-label="variants">Biến thể / Hạng</h4><button type="button" class="atelier-text-action" disabled aria-disabled="true">Đổi tên</button></div><div class="atelier-taxonomy-add"><div><label class="field-label" for="newVariantInput">Thêm giá trị</label><input class="input-3d" id="newVariantInput" placeholder="Tên biến thể…" disabled aria-disabled="true"></div><button type="button" class="btn-3d" disabled aria-disabled="true">+ Thêm</button></div><div id="variantChipsContainer" class="chip-grid atelier-taxonomy-chips"></div></section>
-        <section class="subcard-3d"><div class="atelier-flow-subheading"><h4 data-taxonomy-label="others">Thuộc tính khác / Tình trạng</h4><button type="button" class="atelier-text-action" disabled aria-disabled="true">Đổi tên</button></div><div class="atelier-taxonomy-add"><div><label class="field-label" for="newOtherInput">Thêm giá trị</label><input class="input-3d" id="newOtherInput" placeholder="Tên thuộc tính…" disabled aria-disabled="true"></div><button type="button" class="btn-3d" disabled aria-disabled="true">+ Thêm</button></div><div id="otherChipsContainer" class="chip-grid atelier-taxonomy-chips"></div></section>
-      </div>
-      <div id="customTaxonomyGroupsBox" class="atelier-taxonomy-grid"></div>
-      <details class="atelier-flow-details atelier-taxonomy-maintenance"><summary>Quản lý nâng cao</summary><p class="atelier-caption">Các thao tác tại đây thay đổi danh mục dùng chung trên NAS.</p><button type="button" class="btn-3d" disabled aria-disabled="true">Xóa toàn bộ thuộc tính</button></details>
-    </section>
-  </div>
-</section>
-
-
-
-
-<section class="view-panel" id="editorTab4">
-<div class="grid-2 atelier-build-grid"><div class="card-3d atelier-records-card">
-  <div class="atelier-panel-head"><div><p class="atelier-eyebrow">Từ Content đến khung hình</p><h2>Chọn hồ sơ để dựng</h2></div><span class="badge-3d" id="atelierRecordCount">Đang tải…</span></div>
-  <p class="atelier-caption">Chọn hồ sơ có audio, rồi xem đối chiếu B-roll trước khi dựng.</p>
-  <div class="atelier-paper"><div class="atelier-selection-toolbar"><label><input type="checkbox" id="atelierSelectAll" disabled>Chọn tất cả hồ sơ có audio</label><span id="atelierReadyCount">—</span></div><div id="realBuildPacketsBox" class="atelier-records"><div class="atelier-empty">Đang tải hồ sơ từ NAS…</div></div></div>
-  <div class="atelier-selection-footer" aria-live="polite"><span id="atelierSelectedCount">Chưa chọn hồ sơ</span><span id="atelierSelectedDuration">Tổng audio: —</span></div>
-</div><div class="card-3d atelier-build-card">
-  <div class="atelier-panel-head"><div><p class="atelier-eyebrow">Nhịp dựng của bạn</p><h2>Cấu hình bản dựng</h2></div><button class="btn-3d" disabled aria-disabled="true"><svg class="atelier-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-.7 3-2 .9-2.6-.9L2 9l2.1 2v2L2 15l1.7 3 2.6-.9 2 .9.7 3h6l.7-3 2-.9 2.6.9 1.7-3-2.1-2v-2l2.1-2-1.7-3-2.6.9-2-.9L15 3Z"/></path><circle cx="12" cy="12" r="3"/></circle></svg> Tinh chỉnh</button></div>
-  <p class="atelier-caption">Ghép kịch bản, audio và B-roll thành dự án CapCut.</p>
+  
+  
+  
+  <div id="modePane_create" class="studio-mode-pane active" role="tabpanel" aria-labelledby="modeTab_create">
+    <div class="unified-mode-layout">
       
-      <div class="subcard-3d" style="margin-bottom:10px; padding:10px 12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-          <span style="font-size:12px; font-weight:800; color:var(--primary);" id="step4ActiveCfgTitle">Cấu hình đang áp dụng</span>
-          <button class="btn-3d" style="padding:3px 9px; font-size:11px;" disabled aria-disabled="true">Nhịp 3–5s / câu</button>
-        </div>
-        <details class="atelier-config-details"><summary>Thông số cấu hình đang áp dụng</summary><div id="step4ActiveCfgChips" style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px; line-height:1.45;">
-          Đang tải thông số cấu hình từ jobs.sqlite3...
-        </div></details><div class="atelier-build-facts"><span>Kho B-roll <b id="atelierBrollCount">—</b></span><span>Sản phẩm <b id="atelierSkuCount">—</b></span></div>
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+      <aside class="card-3d unified-mode-sidebar">
+        <div class="sw-between">
           <div>
-            <label class="field-label" for="buildMinShotInput" style="font-size:10.5px;">Nhịp ngắn nhất (s)</label>
-            <input type="number" step="0.1" min="0.3" max="10" class="input-3d mono" style="padding:6px 9px; font-size:12.5px;" id="buildMinShotInput" value="2.8" disabled aria-disabled="true">
+            <p class="atelier-eyebrow" style="margin:0;">Bài trong ngày</p>
+            <h3 style="margin:2px 0 0;">📋 Danh sách bài</h3>
           </div>
-          <div>
-            <label class="field-label" for="buildTargetShotInput" style="font-size:10.5px;">Nhịp mục tiêu (s)</label>
-            <input type="number" step="0.1" min="0.3" max="10" class="input-3d mono" style="padding:6px 9px; font-size:12.5px;" id="buildTargetShotInput" value="3.8" disabled aria-disabled="true">
-          </div>
-          <div>
-            <label class="field-label" for="buildMaxShotInput" style="font-size:10.5px;">Nhịp dài nhất (s)</label>
-            <input type="number" step="0.1" min="0.3" max="10" class="input-3d mono" style="padding:6px 9px; font-size:12.5px;" id="buildMaxShotInput" value="5.0" disabled aria-disabled="true">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="badge-3d badge-stock" id="m2ListCountBadge">0 bài</span>
+            <button type="button" class="btn-3d" style="padding:4px 8px; font-size:11.5px;" title="Tạo bài mới" disabled aria-disabled="true">+ Bài mới</button>
           </div>
         </div>
-        <div class="atelier-build-toggles" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-3d);">
-          <label class="toggle-pill-3d" style="padding:5px 10px; font-size:11.5px;" title="Sản phẩm được khóa theo xác nhận của bài; thiếu nguồn đúng sẽ dùng khung chờ">
-            <input type="checkbox" id="strictSkuMatchChk" checked disabled>
-            <span>Chỉ dùng B-roll đúng SKU</span>
-          </label>
-          <label class="toggle-pill-3d" style="padding:5px 10px; font-size:11.5px;" title="Tự cắt khoảng nghỉ dài (>0.42s) & căn chữ sát nhịp nói bằng FFmpeg + Groq Whisper/AudioLab">
-            <input type="checkbox" id="smartAudioTrimChk" disabled aria-disabled="true">
-            <span>Lọc khoảng lặng &amp; căn chữ thông minh</span>
+        <div id="m2ScriptListBox" class="sw-profile-list"></div>
+        <details class="create-advanced-drawer" id="m2BatchDrawer" style="margin-top:4px;">
+          <summary>📦 Dựng nhiều bài cùng lúc</summary>
+          <div style="margin-top:8px;">
+            <div class="unified-select-toolbar" style="margin-bottom:6px;">
+              <label><input type="checkbox" id="atelierSelectAll" disabled> Chọn tất cả có audio</label>
+              <span id="atelierReadyCount">—</span>
+            </div>
+            <label class="toggle-pill-3d" style="font-size:11.5px; padding:4px 9px; margin-bottom:8px;">
+              <input type="checkbox" id="m2ShowAllChk" disabled aria-disabled="true">
+              <span>Hiện cả bài Người nói + B-roll</span>
+            </label>
+            <div class="unified-build-footer" id="m2BatchBuildFooter" style="margin-top:0;">
+              <div class="atelier-selection-footer" aria-live="polite" style="margin:0 0 8px; padding:0; border:0;">
+                <span id="atelierSelectedCount">Chưa chọn bài</span>
+                <span id="atelierSelectedDuration">Tổng audio: —</span>
+              </div>
+              <div id="atelierBuildReadiness" class="m2-readiness-box"></div>
+              <button class="btn-3d btn-primary-3d" id="btnBuildRealCapcut" style="width:100%;" disabled aria-disabled="true">
+                🚀 Dựng các bài đã chọn →
+              </button>
+            </div>
+          </div>
+        </details>
+      </aside>
+
+      
+      <div class="unified-mode-main">
+        
+        <section id="folderIntakeCard" class="card-3d mode-step-card fi-card">
+          <details id="folderIntakeDetails">
+            <summary class="fi-summary-bar">
+              <span>📂 <b>Dựng nhanh từ thư mục thô</b> (Audio + B-roll lẫn lộn · Tự lọc cảnh lạ &amp; tạo Storyboard 15s)</span>
+            </summary>
+            <div class="fi-bar-body">
+              <div class="fi-path-row">
+                <input type="text" class="input-3d mono" id="fiFolderPathInput" placeholder="Dán đường dẫn thư mục (VD: D:\Bao\111926) hoặc bấm Chọn thư mục…" disabled aria-disabled="true">
+                <button type="button" class="btn-3d" disabled aria-disabled="true">📂 Chọn thư mục…</button>
+                <button type="button" class="btn-3d btn-primary-3d" id="fiScanBtn" disabled aria-disabled="true">🔎 Quét thư mục</button>
+              </div>
+              <div id="folderIntakeWorkspace" hidden></div>
+            </div>
+          </details>
+        </section>
+
+        
+        <section class="card-3d mode-step-card">
+          <div class="sw-between" style="flex-wrap:wrap; gap:8px;">
+            <div>
+              <p class="atelier-eyebrow" style="margin:0;">Bước 1 · Nhập giọng đọc &amp; lời thoại</p>
+              <h3 style="margin:2px 0 0;">🎙️ Giọng đọc &amp; Kịch bản</h3>
+            </div>
+            <button type="button" class="atelier-text-action" disabled aria-disabled="true">+ Làm mới ô nhập</button>
+          </div>
+
+          <div id="srcEditingBanner" class="subcard-3d src-editing-banner" hidden style="border-color:rgba(0,193,205,.5); background:rgba(0,193,205,.09); align-items:center; justify-content:space-between; gap:8px; padding:8px 12px;">
+            <span id="srcEditingBannerText" style="font-size:12.5px; color:#d8f5f8;"></span>
+            <button type="button" class="btn-3d" style="padding:4px 9px; font-size:11px;" disabled aria-disabled="true">✕ Hủy sửa (Tạo bài mới)</button>
+          </div>
+
+          <div class="codex-quick-grid">
+            <div>
+              <label class="field-label" for="srcTitleInput">Tên bài / Chủ đề video (tùy chọn — tự tạo từ kịch bản hoặc sau khi nghe audio)</label>
+              <input class="input-3d" id="srcTitleInput" placeholder="Để trống để tự tạo tiêu đề từ kịch bản hoặc sau khi nghe audio…" disabled aria-disabled="true">
+            </div>
+            <div>
+              <div class="sw-between" style="margin-bottom:4px;">
+                <span class="field-label" style="margin:0;">Kiểu dựng</span>
+                <span class="badge-3d badge-stock" id="srcSmartSuggestBadge" style="font-size:10.5px;">✨ Audio + 100% B-roll</span>
+              </div>
+              <div class="mode-seg-group" role="radiogroup" aria-label="Chọn kiểu dựng">
+                <button type="button" class="mode-seg-btn is-active" id="srcModeBtn_audio" data-src-mode="audio_full_broll" disabled aria-disabled="true">
+                  🎙️ Audio + B-roll
+                </button>
+                <button type="button" class="mode-seg-btn" id="srcModeBtn_talking" data-src-mode="talking_head_broll" disabled aria-disabled="true">
+                  🎬 Người nói + B-roll
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="step1-io-grid">
+            <div class="step1-audio-col">
+              <div class="subcard-3d" style="padding:10px 12px;">
+                <div class="sw-between" style="gap:8px; flex-wrap:wrap;">
+                  <b style="font-size:13px;">⬆ Chọn file giọng đọc / video ghi âm từ máy (WAV, MP3, M4A, MOV, MP4)</b>
+                  <input type="file" id="srcAudioFileInput" accept="audio/*,video/quicktime,video/mp4,.wav,.mp3,.m4a,.aac,.flac,.ogg,.mov,.mp4,.m4v,.mkv,.webm" hidden disabled aria-disabled="true">
+                  <button type="button" class="btn-3d btn-secondary-3d" style="padding:6px 12px; font-size:12px;" disabled aria-disabled="true">📂 Chọn Audio / .MOV</button>
+                </div>
+                <div id="srcAttachedAudioBox" style="margin-top:8px;">
+                  <span class="atelier-caption">Chưa chọn file giọng đọc — hỗ trợ file audio (.wav, .mp3, .m4a) và video ghi âm (.mov, .mp4, tự tách tiếng).</span>
+                </div>
+              </div>
+
+              <details class="create-advanced-drawer">
+                <summary>🎙️ Hoặc tạo giọng đọc AI bằng Vibi TTS (<span id="srcVibiCreditBadge" style="font-weight:500;">Đang kiểm tra…</span>)</summary>
+                <div style="margin-top:10px;">
+                  <div class="sw-between" style="margin-bottom:8px;">
+                    <b style="font-size:12.5px; color:#e7ca96;">Tạo giọng từ lời kịch bản bên dưới</b>
+                    <span class="atelier-caption" id="srcVibiEstimate" style="margin:0;">Ước tính: ~0 credits</span>
+                  </div>
+                  <div class="codex-quick-grid">
+                    <div>
+                      <label class="field-label" for="vibiProviderSel">Giọng AI</label>
+                      <select class="select-3d" id="vibiProviderSel" disabled aria-disabled="true">
+                        <option value="elevenlabs">ElevenLabs · Tự nhiên</option>
+                        <option value="minimax">MiniMax · Rõ nét HD</option>
+                        <option value="capcut">CapCut Voice · Tiếng Việt</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="field-label" for="vibiVoiceSel">Mẫu giọng đọc</label>
+                      <select class="select-3d" id="vibiVoiceSel" disabled aria-disabled="true">
+                        <option value="" disabled selected>Nhập Vibi API key trong Cài đặt để tải giọng…</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="mode-btn-row" style="margin-top:10px;">
+                    <button type="button" class="btn-3d" disabled aria-disabled="true">🔊 Nghe thử</button>
+                    <button type="button" class="btn-3d btn-primary-3d" id="btnRunVibiTts" disabled aria-disabled="true">✨ Tạo giọng &amp; gắn vào bài</button>
+                  </div>
+                  <div id="srcVibiProgressWrap" hidden style="margin-top:8px;">
+                    <progress id="srcVibiProgressBar" class="workflow-progress" max="100" value="0"></progress>
+                    <p class="atelier-caption" id="srcVibiStatusText" style="margin:4px 0 0;"></p>
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            <div class="step1-script-col">
+              <div class="sw-between" style="margin-top:2px;">
+                <label class="field-label" for="srcScriptTextarea" style="margin:0;">Lời kịch bản (tùy chọn — dùng để đối chiếu phụ đề)</label>
+                <div style="display:flex; gap:8px;">
+                  <input type="file" id="srcTxtFileInput" accept=".txt" hidden disabled aria-disabled="true">
+                  <button type="button" class="atelier-text-action" disabled aria-disabled="true">📄 Nhập file .txt</button>
+                </div>
+              </div>
+              <textarea class="input-3d" id="srcScriptTextarea" rows="3" placeholder="Nhập hoặc dán lời thoại kịch bản… Nếu đã có file thu âm, hệ thống tự tách chữ tạo phụ đề." disabled aria-disabled="true"></textarea>
+
+              <div class="mode-btn-row" style="justify-content:flex-end;">
+                <button type="button" class="btn-3d btn-primary-3d" id="btnSaveSingleNas" disabled aria-disabled="true">💾 Lưu bài &amp; gắn Audio</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        
+        <section class="card-3d mode-step-card">
+          <div class="m2-workspace-head">
+            <div>
+              <p class="atelier-eyebrow" style="margin:0;">Bước 2 · Chọn video quay sản phẩm</p>
+              <h3 id="m2ActiveScriptTitle" style="margin:2px 0 0;">Tạo bài mới</h3>
+            </div>
+            <div class="mode-btn-row">
+              <button type="button" class="btn-3d btn-secondary-3d" id="btnOpenBrollLibrary" disabled aria-disabled="true">📚 Kho B-roll chung</button>
+            </div>
+          </div>
+          <div id="m2CanvasMount">
+            <div id="m2ProductScopeMount"></div>
+            <div id="sharedSourceCanvasPod" class="source-app shared-canvas-pod">
+              <section id="sourceProfileDetail" class="sw-panel sw-profile-detail" tabindex="-1" aria-label="Chi tiết bài đang chọn"></section>
+              <div id="sourceWorkspaceRoot"></div>
+            </div>
+          </div>
+        </section>
+
+        
+        <section class="card-3d mode-step-card">
+          <div class="sw-between" style="flex-wrap:wrap; gap:8px;">
+            <div>
+              <p class="atelier-eyebrow" style="margin:0;">Bước 3 · Dựng tự động: Cắt lặng · Phụ đề · B-roll · Màu da · Chuyển cảnh · SFX · Hiệu ứng chữ</p>
+              <h3 style="margin:2px 0 0;">🚀 Phong cách &amp; Tự dựng 8 bước</h3>
+            </div>
+            <button type="button" class="atelier-text-action" disabled aria-disabled="true">⚙ Chỉnh phong cách &amp; kỹ năng →</button>
+          </div>
+          <div class="mode-3col-grid">
+            <div>
+              <label class="field-label" for="m2PacingPresetSel">Nhịp chuyển cảnh B-roll</label>
+              <select class="select-3d" id="m2PacingPresetSel" disabled aria-disabled="true">
+                <option value="2.8,3.8,5.0">Chuẩn trang sức (2.8s – 5.0s · mục tiêu 3.8s)</option>
+                <option value="1.2,2.4,3.2">Nhịp nhanh TikTok (1.2s – 3.2s · mục tiêu 2.4s)</option>
+                <option value="3.5,4.5,6.0">Chậm sang trọng (3.5s – 6.0s · mục tiêu 4.5s)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="m2TransModeSel">Kiểu chuyển cảnh</label>
+              <select class="select-3d" id="m2TransModeSel" disabled aria-disabled="true">
+                <option value="semantic">Tự động theo nội dung câu</option>
+                <option value="balanced">Xoay vòng đa dạng hiệu ứng</option>
+                <option value="dissolve_only">Chỉ Hòa tan mềm (350ms)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="m2MotionSel">Chuyển động &amp; Màu sắc</label>
+              <select class="select-3d" id="m2MotionSel" disabled aria-disabled="true">
+                <option value="gentle_zoom">Thu phóng nhẹ + Màu &amp; Da Studio</option>
+                <option value="color_only">Giữ khung tĩnh + Màu &amp; Da Studio</option>
+                <option value="raw">Giữ nguyên ảnh &amp; màu gốc</option>
+              </select>
+            </div>
+          </div>
+          <div class="mode-toggles-inline">
+            <label class="toggle-pill-3d"><input type="checkbox" id="m2SmartTrimChk" checked disabled aria-disabled="true"><span>🔇 Cắt khoảng lặng</span></label>
+            <label class="toggle-pill-3d"><input type="checkbox" id="m2VoiceLayersChk" checked disabled aria-disabled="true"><span>🎙️ Giọng 2 lớp</span></label>
+            <label class="toggle-pill-3d"><input type="checkbox" id="m2HighlightCapChk" checked disabled aria-disabled="true"><span>💬 Phụ đề nổi bật từ khóa</span></label>
+          </div>
+          <div class="mode-primary-actions">
+            <button type="button" class="btn-3d btn-primary-3d" disabled aria-disabled="true">🚀 Tự dựng 8 bước &amp; Mở Timeline →</button>
+          </div>
+
+          <section id="sharedStudioSummaryStrip" class="shared-studio-strip" aria-label="Cấu hình đang áp dụng" style="margin-top:6px;">
+            <div class="shared-strip-items">
+              <div class="shared-strip-cell"><span>⏱️ Nhịp cắt</span><b id="mainSummaryPacing">2.8s – 5.0s · mục tiêu 3.8s</b><small id="mainSummaryTrim">Cắt khoảng lặng: Bật</small></div>
+              <div class="shared-strip-cell"><span>🎞️ Chuyển cảnh</span><b id="mainSummaryTransitions">Đang tải…</b><small id="mainSummaryTransMode">Tự động theo câu · 350ms</small></div>
+              <div class="shared-strip-cell"><span>🤖 Trợ lý AI</span><b id="mainSummaryCodex">codex · medium</b><small id="mainSummaryCodexState">🟢 Sẵn sàng</small></div>
+              <div class="shared-strip-cell"><span>🎬 Thư viện</span><b id="mainSummaryStt">Tách phụ đề tự động</b><small><span id="atelierBrollCount">—</span> · <span id="atelierSkuCount">—</span> · <span id="step4ActiveCfgTitle">Auto bật</span></small></div>
+            </div>
+            <button type="button" class="btn-3d btn-secondary-3d" disabled aria-disabled="true">⚙ Cài đặt chi tiết</button>
+          </section>
+        </section>
+
+        
+        <details class="create-advanced-drawer" id="createAdvancedDrawer">
+          <summary>⚙️ Tùy chọn nâng cao (Sản phẩm SKU · Check TikTok · Nhập lô · Danh sách ngày)</summary>
+          <div class="create-advanced-body">
+            <div class="codex-quick-grid">
+              <div>
+                <label class="field-label" for="srcSkuSelect">Sản phẩm chính (SKU · tùy chọn)</label>
+                <select class="select-3d" id="srcSkuSelect" disabled aria-disabled="true"></select>
+              </div>
+              <div class="mode-btn-row" style="align-items:flex-end; padding-bottom:2px;">
+                <button type="button" class="btn-3d" id="btnOpenProductInventory" disabled aria-disabled="true">🔍 Đối soát nhãn SKU</button>
+                <button type="button" class="btn-3d" id="btnQuickTaxonomyTerm" disabled aria-disabled="true">+ Phân loại cảnh</button>
+              </div>
+            </div>
+
+            <div class="mode-btn-row">
+              <button type="button" class="btn-3d btn-secondary-3d" disabled aria-disabled="true">🛡️ Check từ cấm TikTok</button>
+              <button type="button" class="btn-3d" disabled aria-disabled="true">🔍 Rà soát cả ngày</button>
+            </div>
+            <div id="srcViolationBox" class="subcard-3d" hidden style="border-color:rgba(245,158,11,.45);"></div>
+
+            <div id="srcSubPane_batch" class="subcard-3d">
+              <div class="sw-between" style="flex-wrap:wrap; gap:8px;">
+                <div>
+                  <h4 style="margin:0;">📦 Nhập lô nhiều file (.txt + Audio · Tự ghép cặp theo tên)</h4>
+                  <p class="atelier-caption" style="margin:3px 0 0;">Hỗ trợ tối đa 100 cặp file cùng lúc.</p>
+                </div>
+                <div class="mode-btn-row">
+                  <input type="file" id="srcBatchFilesInput" accept=".txt,audio/*,video/quicktime,video/mp4,.wav,.mp3,.m4a,.aac,.flac,.ogg,.mov,.mp4,.m4v,.mkv,.webm" multiple hidden disabled aria-disabled="true">
+                  <button type="button" class="btn-3d btn-secondary-3d" disabled aria-disabled="true">+ Chọn nhiều file</button>
+                  <button type="button" class="btn-3d btn-primary-3d" id="btnSubmitBatchNas" disabled>🚀 Lưu cả lô</button>
+                </div>
+              </div>
+              <div id="srcBatchListBox" class="storyboard-list" style="margin-top:10px;"></div>
+            </div>
+
+            <div id="srcSubPane_list" class="subcard-3d">
+              <div class="sw-between" style="flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <h4 style="margin:0;">📋 Tất cả bài trong ngày (<span id="srcDailyCountPill">0</span>)</h4>
+                <div class="mode-btn-row">
+                  <button type="button" class="sw-tax-pill is-active" data-src-filter="all" disabled aria-disabled="true">Tất cả</button>
+                  <button type="button" class="sw-tax-pill" data-src-filter="talking_head_broll" disabled aria-disabled="true">🎬 Người nói</button>
+                  <button type="button" class="sw-tax-pill" data-src-filter="audio_full_broll" disabled aria-disabled="true">🎙️ Audio 100%</button>
+                </div>
+                <input type="search" class="input-3d" id="srcListSearch" style="max-width:240px;" placeholder="🔎 Tìm bài trong ngày…" disabled aria-disabled="true">
+              </div>
+              <div id="srcDailyListBox" class="storyboard-list"></div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  
+  
+  
+  <div id="modePane_timeline" class="studio-mode-pane" role="tabpanel" aria-labelledby="modeTab_timeline" hidden>
+    <section id="embeddedTimelineWorkbench" class="card-3d tl-workbench cc-wb" tabindex="-1" aria-label="Timeline & Chỉnh sửa video">
+      <header class="cc-wb-chrome">
+        <div class="cc-wb-topbar">
+          <div class="cc-wb-left">
+            <div class="cc-wb-brand" title="Timeline chỉnh sửa trực tiếp">
+              <svg class="cc-ico cc-ico-brand" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/></rect>
+                <path d="M7 4.5v15M17 4.5v15M2.5 9.5h4.5M2.5 14.5h4.5M17 9.5h4.5M17 14.5h4.5"/></path>
+              </svg>
+              <h2 class="cc-wb-heading">Timeline</h2>
+            </div>
+            <span class="cc-topbar-sep" aria-hidden="true"></span>
+            <div class="cc-wb-tools" role="toolbar" aria-label="Công cụ Timeline">
+              <button type="button" class="cc-btn" id="ccWbAddLayerBtn" aria-expanded="false" disabled aria-disabled="true">
+                <svg class="cc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></path></svg>
+                <span>+ Thêm lớp</span>
+                <svg class="cc-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></path></svg>
+              </button>
+              <button type="button" class="cc-btn cc-btn-ai" id="ccWbCmdBtn" aria-expanded="false" title="Sửa nhanh và ra lệnh AI tiếng Việt (Ctrl+K)" disabled aria-disabled="true">
+                <svg class="cc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/></path><path d="M19 3v3M20.5 4.5h-3"/></path></svg>
+                <span>✨ Trợ lý AI</span>
+                <kbd class="cc-kbd">Ctrl+K</kbd>
+              </button>
+              <button type="button" class="cc-btn" id="ccWbMoreBtn" aria-expanded="false" title="Kiểm tra bản dựng và thông tin dự án" disabled aria-disabled="true">
+                <span>⋯ Thêm</span>
+                <svg class="cc-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></path></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="cc-wb-right">
+            <div class="cc-wb-status-group">
+              <span class="cc-status-pill is-local" id="embTlRevBadge" title="Trạng thái lưu bản dựng">
+                <span class="cc-dot" aria-hidden="true"></span>
+                <span class="cc-status-text">Đã lưu</span>
+              </span>
+            </div>
+
+            <span class="cc-topbar-sep" aria-hidden="true"></span>
+
+            <div class="cc-icon-group" role="group" aria-label="Hoàn tác và hiển thị">
+              <button type="button" class="cc-icon-btn" id="embTlUndoBtn" disabled title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác">
+                <svg class="cc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/></path><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></path></svg>
+              </button>
+              <button type="button" class="cc-icon-btn" id="ccWbRedoBtn" disabled title="Làm lại (Ctrl+Y)" aria-label="Làm lại">
+                <svg class="cc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/></path><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></path></svg>
+              </button>
+              <button type="button" class="cc-icon-btn" id="ccWbFullscreenBtn" title="Toàn màn hình" aria-label="Toàn màn hình" aria-pressed="false" disabled aria-disabled="true">
+                <svg class="cc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></path></svg>
+              </button>
+            </div>
+
+            <span class="cc-topbar-sep" aria-hidden="true"></span>
+
+            <div class="cc-handoff-group">
+              <button type="button" class="cc-btn cc-btn-secondary" id="ccWbSaveDraftBtn" title="Lưu bản dựng hiện tại" disabled aria-disabled="true">
+                <span>💾 Lưu</span>
+              </button>
+              <button type="button" class="cc-btn cc-btn-secondary" id="embTlSendNasBtn" title="Gửi bản dựng lên máy chủ NAS" disabled aria-disabled="true">
+                <span>☁️ Gửi NAS</span>
+              </button>
+              <button type="button" class="cc-btn cc-btn-primary" id="ccWbOpenCapcutBtn" title="Tự động lưu thay đổi và mở ngay trong CapCut PC" disabled aria-disabled="true">
+                <span>🎬 Lưu &amp; Mở CapCut ↗</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="ccWbPopoverHost" class="cc-wb-popover-host" hidden></div>
+        <div id="ccWbLintDrawer" class="cc-wb-lint-drawer" hidden></div>
+
+        <div class="cc-wb-source-row">
+          <div class="cc-wb-source-left">
+            <div class="cc-seg-control" role="tablist" aria-label="Lọc bản dựng">
+              <button type="button" class="cc-seg-tab is-active" role="tab" aria-selected="true" tabindex="0" data-wb-src-filter="all" disabled aria-disabled="true">
+                Trong ngày <span class="cc-seg-count" data-wb-src-count="all">0</span>
+              </button>
+              <button type="button" class="cc-seg-tab" role="tab" aria-selected="false" tabindex="-1" data-wb-src-filter="sunny_nas" disabled aria-disabled="true">
+                <span class="cc-src-dot is-nas" aria-hidden="true"></span>Sunny NAS <span class="cc-seg-count" data-wb-src-count="sunny_nas">0</span>
+              </button>
+              <button type="button" class="cc-seg-tab" role="tab" aria-selected="false" tabindex="-1" data-wb-src-filter="local_capcut" title="Các dự án CapCut ngoài mở từ máy tính" disabled aria-disabled="true">
+                <span class="cc-src-dot is-local" aria-hidden="true"></span>Draft ngoài <span class="cc-seg-count" data-wb-src-count="local_capcut">0</span>
+              </button>
+            </div>
+            <button type="button" class="btn-3d" style="padding:4px 10px; font-size:11.5px; opacity:0.86;" title="Mở một thư mục dự án CapCut có sẵn trên PC" disabled aria-disabled="true">📂 Mở dự án CapCut ngoài…</button>
+            <button type="button" class="cc-active-hidden-pill" id="ccWbActiveHiddenPill" hidden title="Bản dựng đang mở nằm ngoài bộ lọc hiện tại — bấm để hiện lại" disabled aria-disabled="true"></button>
+          </div>
+
+          <div class="cc-wb-meta-wrap">
+            <span class="cc-wb-meta-summary mono" id="ccWbDraftMetaSummary">1080×1920 · 30fps</span>
+            <button type="button" class="cc-remix-alert" id="ccWbRemixAlertBtn" hidden title="Tự cắt ghép nhạc nền vừa khít cuối video" disabled aria-disabled="true">
+              <svg class="cc-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/></path><circle cx="6" cy="18" r="3"/></circle><circle cx="18" cy="16" r="3"/></circle></svg>
+              <span>Khớp nhạc cuối bài</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="emb-tl-draft-bar" id="embTlDraftSelector" role="tablist" aria-label="Chọn bản dựng"></div>
+      </header>
+
+      <div class="cc-wb-stage-v5" id="embTlBody">
+        <div class="cc-wb-pane cc-wb-preview-stage">
+          <div class="cc-wb-preview-bar">
+            <span class="mono" style="font-size:11px; color:#9eb3c5;">9:16 Xem trước · Bấm chọn lớp · Double-click sửa chữ</span>
+            <div class="mode-btn-row" style="gap:5px;">
+              <button type="button" class="cc-mini-chip" id="ccWbSafeZoneBtn" disabled aria-disabled="true">📱 Khung an toàn TikTok</button>
+              <button type="button" class="cc-mini-chip" id="ccWbCompareBtn" disabled aria-disabled="true">⚖️ So sánh ảnh gốc</button>
+            </div>
+          </div>
+          <div class="emb-tl-monitor">
+            <canvas id="embTlCanvas" width="360" height="640" aria-label="Khung xem trước video dọc 9:16"></canvas>
+            <textarea id="ccWbInlineTextEditor" class="cc-inline-text-editor" rows="2" hidden aria-label="Sửa chữ trực tiếp trên khung xem trước" disabled aria-disabled="true"></textarea>
+          </div>
+          <div class="emb-tl-transport">
+            <button type="button" class="btn-3d btn-primary-3d" id="embTlPlayBtn" style="padding:5px 12px; font-size:12px;" disabled aria-disabled="true">▶ Phát</button>
+            <input type="range" id="embTlScrub" min="0" max="1000" value="0" aria-label="Thanh tua thời gian" disabled aria-disabled="true">
+            <span class="mono" id="embTlClock" style="font-size:12px; white-space:nowrap; color:#e7ca96;">00:00:00:00 / 00:00:30:00</span>
+          </div>
+          <p id="embTlStatusMsg" class="atelier-caption" role="status" style="margin:2px 0 0; text-align:center; color:#c5f0e2;">Bấm vào bất kỳ clip nào trên Timeline hoặc khung hình để mở bảng chỉnh sửa bên phải.</p>
+        </div>
+
+        <aside id="ccWbInspectorDrawer" class="cc-wb-pane cc-wb-inspector-drawer" aria-label="Bảng thông số clip đang chọn">
+          <div class="cc-wb-inspector-head">
+            <b id="embTlSelectedLabel" style="font-size:12.5px; color:#f7efe0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Thông số clip</b>
+            <div class="mode-btn-row" style="gap:4px;">
+              <button type="button" class="cc-mini-chip" id="ccWbPinBtn" title="Ghim bảng chỉnh sửa" disabled aria-disabled="true">📌</button>
+              <button type="button" class="cc-mini-chip" title="Đóng bảng (Esc)" disabled aria-disabled="true">✕</button>
+            </div>
+          </div>
+          <div class="cc-wb-inspector-tabs" id="ccWbInspectorTabs"></div>
+          <div class="cc-wb-inspector-body" id="ccWbInspectorBody"></div>
+        </aside>
+      </div>
+
+      <div class="cc-wb-tl-toolbar">
+        <div class="mode-btn-row" style="gap:6px;">
+          <button type="button" class="cc-tl-tool-btn" title="Tách đoạn tại kim phát (B)" disabled aria-disabled="true">✂ Tách (B)</button>
+          <button type="button" class="cc-tl-tool-btn" title="Cắt bỏ phần bên trái kim phát" disabled aria-disabled="true">◧ Cắt trái</button>
+          <button type="button" class="cc-tl-tool-btn" title="Cắt bỏ phần bên phải kim phát" disabled aria-disabled="true">◨ Cắt phải</button>
+          <button type="button" class="cc-tl-tool-btn" title="Nhân đôi clip đang chọn" disabled aria-disabled="true">⧉ Nhân đôi</button>
+          <button type="button" class="cc-tl-tool-btn" title="Xóa đối tượng đang chọn (Del)" disabled aria-disabled="true">🗑 Xóa</button>
+          <button type="button" class="cc-tl-tool-btn" title="Đánh dấu điểm quan trọng tại vị trí đang phát" disabled aria-disabled="true">◆ Đánh dấu</button>
+        </div>
+        <div class="mode-btn-row" style="gap:7px; margin-left:auto;">
+          <button type="button" class="cc-mini-chip is-active" id="ccWbMagnetBtn" title="Tự động nối kín khoảng trống khi kéo hoặc cắt clip" disabled aria-disabled="true">🧲 Nối liền</button>
+          <button type="button" class="cc-mini-chip is-active" id="ccWbSnapBtn" title="Tự bắt dính mép clip khi kéo" disabled aria-disabled="true">📐 Bắt dính</button>
+          <label class="cc-wb-zoom-wrap">
+            <span>🔍 Thu phóng</span>
+            <input type="range" id="ccWbZoomSlider" min="12" max="90" step="2" value="26" aria-label="Thu phóng Timeline" disabled aria-disabled="true">
           </label>
         </div>
       </div>
 
-      <details class="atelier-paths"><summary>Đường dẫn lưu &amp; bàn giao</summary><div class="subcard-3d mono" id="realBuildPathsBox" style="font-size:11px; line-height:1.8;"></div></details>
-
-      <section id="atelierBuildReadiness" class="subcard-3d atelier-build-readiness" aria-label="Đối chiếu nguồn trước khi dựng" aria-live="polite"></section>
-      <div class="atelier-build-actions" style="gap:10px;">
-        <button class="btn-3d btn-primary-3d" id="btnBuildRealCapcut" disabled aria-disabled="true">
-          Dựng dự án CapCut →
-        </button>
-        <button class="btn-3d btn-secondary-3d" disabled aria-disabled="true">
-          Mở thư mục CapCut máy chủ
-        </button>
+      <div class="cc-wb-timeline-scroll" id="ccWbTimelineScroll">
+        <div class="cc-wb-timeline-canvas" id="ccWbTimelineCanvas">
+          <div class="cc-wb-ruler-row">
+            <span class="cc-wb-track-ctrl-col mono" style="font-size:10px; color:#8ba6bc;">LỚP · 🔒 👁 🔊</span>
+            <span class="cc-gutter-col mono" style="font-size:9.5px; color:#8ba6bc; text-align:center;">ẢNH</span>
+            <div class="cc-wb-ruler" id="ccWbRuler"></div>
+          </div>
+          <div class="emb-tl-tracks" id="embTlTracksBox" aria-label="Danh sách các lớp video, âm thanh và chữ trên Timeline"></div>
+        </div>
       </div>
-    </div></div>
-<section id="workflowTaskPanel" class="card-3d workflow-task-panel" aria-label="Tiến độ dựng hồ sơ" hidden></section>
+      <div class="cc-dual-scroll-wrap" title="Kéo thanh để cuộn hoặc thu phóng nhanh vùng thời gian">
+        <div class="cc-dual-scroll-track" id="ccWbDualScrollTrack">
+          <div class="cc-dual-scroll-thumb" id="ccWbDualScrollThumb">
+            <span class="cc-dual-handle" data-scroll-handle="left"></span>
+            <span class="cc-dual-handle" data-scroll-handle="right"></span>
+          </div>
+        </div>
+      </div>
+
+      <div id="ccWbContextMenu" class="cc-context-menu" hidden></div>
+    </section>
+
+    <details id="editorBuildHistory" class="card-3d editor-build-history" style="margin-top:14px;">
+      <summary>📋 Lịch sử dựng &amp; bàn giao</summary>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:10px 0;">
+        <div>
+          <h2 style="font-size:17px;">Kết quả dựng &amp; bàn giao</h2>
+          <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+            Theo dõi các bản đã dựng trong ngày, tải về hoặc đồng bộ NAS.
+          </p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-3d" id="btnToggleAllAuditTabs" style="padding:6px 12px; font-size:12px;" title="Mở rộng hoặc thu gọn chi tiết các lượt dựng" disabled aria-disabled="true">
+            📂 Mở tất cả chi tiết
+          </button>
+          <details class="atelier-history-maintenance"><summary>Dọn bản nháp cũ</summary><div class="subcard-3d"><p class="atelier-caption">Xem trước danh sách nháp máy chủ chưa sửa. Giữ nguyên NAS, B-roll và lịch sử dựng.</p><button type="button" class="btn-3d" disabled aria-disabled="true">Xem nháp có thể cất</button></div></details>
+          <button class="btn-3d" style="padding:6px 12px; font-size:12px;" disabled aria-disabled="true">
+            Tải lại kết quả
+          </button>
+        </div>
+      </div>
+      <div id="buildAuditHistoryBox">
+        <div class="subcard-3d" style="font-size:12.5px; opacity:0.8;">Chưa có lượt dựng nào được ghi nhận hoặc đang tải nhật ký...</div>
+      </div>
+    </details>
+  </div>
+
+  
+  
+  
+  <div id="modePane_srt" class="studio-mode-pane" role="tabpanel" aria-labelledby="modeTab_srt" hidden>
+<section id="elevenLabsSttWorkspace" class="elstt-workspace elstt-vfx-host" aria-label="Tạo SRT bằng ElevenLabs cho Draft CapCut">
+  
+  <div class="card-3d elstt-topbar-card">
+    <div class="elstt-topbar-profile">
+      <div class="elstt-topbar-title">
+        <span class="elstt-title-pill">🎙️ Tạo SRT</span>
+      </div>
+      <div class="elstt-profile-bar">
+        <select id="elsttProfileSel" class="select-3d" aria-label="Chọn Profile ElevenLabs" disabled aria-disabled="true"></select>
+        <input type="text" id="elsttProfileName" class="input-3d" placeholder="Tên profile..." aria-label="Tên Profile" disabled aria-disabled="true">
+        <button type="button" class="btn-3d btn-primary-3d elstt-icon-btn" title="Lưu Profile hiện tại" disabled aria-disabled="true">💾 Lưu</button>
+        <button type="button" class="btn-3d btn-secondary-3d elstt-icon-btn" title="Tạo Profile mới" disabled aria-disabled="true">+</button>
+        <button type="button" class="btn-3d elstt-icon-btn elstt-danger-btn" title="Xóa Profile đang chọn" disabled aria-disabled="true">🗑️</button>
+      </div>
+    </div>
+
+    <div class="elstt-key-box">
+      <div class="elstt-key-head">
+        <span class="badge-3d badge-need elstt-mini-badge" id="elsttKeyBadge">…</span>
+        <div class="elstt-credit-bar">
+          <span class="elstt-credit-aura-wrap" id="elsttCreditAuraHost">
+            <button type="button" id="elsttCreditPill" class="elstt-credit-pill is-empty" aria-label="Số điểm API ElevenLabs" disabled aria-disabled="true">
+              <i class="elstt-credit-dot" aria-hidden="true"></i>
+              <span class="elstt-credit-pill-txt" id="elsttCreditPillText">0 ĐIỂM</span>
+              <span class="elstt-credit-mini-track" id="elsttCreditMiniTrack" hidden><i id="elsttCreditMiniFill"></i></span>
+            </button>
+          </span>
+          <button type="button" id="elsttRefreshQuotaBtn" class="elstt-credit-refresh-btn" title="Cập nhật điểm" aria-label="Làm mới số điểm API" disabled aria-disabled="true">↻</button>
+        </div>
+      </div>
+      <div class="elstt-key-row">
+        <input type="password" id="elsttApiKeyInput" class="input-3d mono" placeholder="Khóa API (sk_...)" autocomplete="off" disabled aria-disabled="true">
+        <button type="button" class="btn-3d btn-primary-3d elstt-icon-btn" id="elsttSaveKeyBtn" disabled aria-disabled="true">💾 Lưu</button>
+        <button type="button" class="btn-3d btn-secondary-3d elstt-icon-btn" id="elsttCheckKeyBtn" disabled aria-disabled="true">⚡ Kiểm tra</button>
+        <button type="button" class="btn-3d elstt-icon-btn elstt-danger-btn" title="Xóa khóa API" disabled aria-disabled="true">🗑️</button>
+      </div>
+      <div id="elsttQuotaPanel" class="elstt-quota-panel" hidden></div>
+    </div>
+  </div>
+
+  
+  <div class="elstt-main-stack">
+    
+    <div class="card-3d elstt-card" id="elsttDraftCard">
+        <div class="elstt-card-head">
+          <h3>1. 📂 Chọn Draft</h3>
+        </div>
+        <div class="elstt-path-bar">
+          <input type="text" id="elsttFolderPathInput" class="input-3d mono" placeholder="Đường dẫn thư mục Draft..." disabled aria-disabled="true">
+          <button type="button" class="btn-3d btn-secondary-3d elstt-compact-btn" disabled aria-disabled="true">📂 Chọn</button>
+          <button type="button" class="btn-3d btn-primary-3d elstt-compact-btn" disabled aria-disabled="true">🔍 Quét</button>
+          <button type="button" class="btn-3d elstt-compact-btn" title="Quét thư mục CapCut PC mặc định" disabled aria-disabled="true">⚡ CapCut PC</button>
+        </div>
+        <div class="elstt-draft-toolbar">
+          <label class="elstt-chk-inline">
+            <input type="checkbox" id="elsttSelectAllDraftsChk" disabled aria-disabled="true">
+            <span>Chọn tất cả</span>
+          </label>
+          <span id="elsttSelectedDraftsCount" class="mono elstt-muted">0/0 Draft</span>
+        </div>
+        <div id="elsttDraftList" class="elstt-draft-list"></div>
+
+        
+        <div class="elstt-subblock">
+          <div class="elstt-subhead">
+            <label class="field-label" style="margin:0;">Chọn Track lấy SRT</label>
+            <span id="elsttInspectedDraftName" class="elstt-muted" style="font-size:11px;" hidden></span>
+          </div>
+          <div class="elstt-audio-mode-bar" role="tablist" aria-label="Chọn dãy Track Audio hoặc Video">
+            <button type="button" id="elsttAudioMode_audio_tracks" role="tab" aria-selected="true" class="elstt-mode-pill is-active" disabled aria-disabled="true">🎵 Chọn track Audio</button>
+            <button type="button" id="elsttAudioMode_video_tracks" role="tab" aria-selected="false" class="elstt-mode-pill" disabled aria-disabled="true">🎬 Chọn track Video</button>
+          </div>
+          <div id="elsttTrackList" class="elstt-track-list"><p class="elstt-track-empty">Quét và chọn Draft để hiện các dãy track đang có</p></div>
+        </div>
+      </div>
+
+      
+      <div class="card-3d elstt-card elstt-merged-card" id="elsttMergedConfigCard">
+        <div class="elstt-card-head">
+          <h3>2. ⚙️ Cấu hình &amp; 🎨 Kiểu phụ đề</h3>
+        </div>
+
+        <div class="elstt-merged-layout">
+          
+          <div class="elstt-config-fields">
+            <div class="elstt-grid-4">
+              <div class="field-group">
+                <label class="field-label" for="elsttModelSel">Model</label>
+                <select id="elsttModelSel" class="select-3d" disabled aria-disabled="true">
+                  <option value="scribe_v3">Scribe v3</option>
+                  <option value="scribe_v2">Scribe v2</option>
+                  <option value="scribe_v1">Scribe v1</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="elsttNumbersFormat">Định dạng số (v3)</label>
+                <select id="elsttNumbersFormat" class="select-3d" disabled aria-disabled="true">
+                  <option value="">Tự động</option>
+                  <option value="digits">Chữ số (12, 18K)</option>
+                  <option value="words">Chữ viết</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="elsttLangInput">Ngôn ngữ chính</label>
+                <input type="text" id="elsttLangInput" class="input-3d mono" list="elsttLangOptions" value="vi" placeholder="vi (trống = tự động)" disabled aria-disabled="true">
+                <datalist id="elsttLangOptions">
+                  <option value="vi">Tiếng Việt (vi)</option>
+                  <option value="vie">Tiếng Việt (vie)</option>
+                  <option value="en">English (en)</option>
+                  <option value="">Tự động</option>
+                  <option value="zh">Trung (zh)</option>
+                  <option value="ja">Nhật (ja)</option>
+                  <option value="ko">Hàn (ko)</option>
+                </datalist>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="elsttSecondaryLangs">Ngôn ngữ phụ (v3)</label>
+                <input type="text" id="elsttSecondaryLangs" class="input-3d mono" placeholder="VD: en, zh" disabled aria-disabled="true">
+              </div>
+            </div>
+
+            <div class="elstt-safe-lines-row" id="elsttSafeLinesRow">
+              <div class="field-group" style="margin-bottom:0;">
+                <div class="elstt-subhead" style="margin-bottom:5px;">
+                  <label class="field-label" style="margin:0;">Số dòng phụ đề</label>
+                  <small id="elsttSafeCharsHint" class="mono elstt-safe-hint" title="Tự tính ký tự/dòng và thời lượng tối đa chuẩn TikTok"></small>
+                </div>
+                <div class="elstt-max-lines-stage" id="elsttMaxLinesStage">
+                  <div class="elstt-max-lines-bar" id="elsttMaxLinesBar" data-active-lines="2" role="radiogroup" aria-label="Chọn số dòng phụ đề tối đa">
+                    <button type="button" id="elsttMaxLines_1" class="elstt-lines-pill" role="radio" aria-checked="false" disabled aria-disabled="true">1 dòng</button>
+                    <button type="button" id="elsttMaxLines_2" class="elstt-lines-pill is-active" role="radio" aria-checked="true" disabled aria-disabled="true">2 dòng</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="elstt-subhead" style="margin-bottom:4px;">
+                <label class="field-label" for="elsttKeytermsInput" style="margin:0;">Từ khóa ưu tiên</label>
+              </div>
+              <textarea id="elsttKeytermsInput" class="input-3d mono" rows="2" placeholder="Mỗi dòng 1 tên SP / từ khóa (VD: Sunny Gems)" disabled aria-disabled="true"></textarea>
+            </div>
+
+            <details class="elstt-advanced-details elstt-common-params" id="elsttAdvancedParamsDetails" open>
+              <summary><span class="elstt-common-sum-txt">🎛️ Thông số chung</span></summary>
+              <div class="elstt-adv-body">
+                <div class="elstt-toggle-row" id="elsttCommonTogglesRow">
+                  <label class="toggle-pill-3d elstt-chip" id="elsttPpGlossaryChip" title="Từ điển Sunny">
+                    <input type="checkbox" id="elsttPpGlossary" checked disabled aria-disabled="true">
+                    <span>📚 Từ điển Sunny</span>
+                  </label>
+                  <label class="toggle-pill-3d elstt-chip" title="Chỉ giữ chữ &amp; số, xóa mọi dấu câu &amp; kí hiệu">
+                    <input type="checkbox" id="elsttPpStripPunct" checked disabled aria-disabled="true">
+                    <span>✂️ Dọn dấu câu</span>
+                  </label>
+                  <label class="toggle-pill-3d elstt-chip" title="Chia câu theo ranh giới ý Tiếng Việt, nối khít gap ≤0.2s &amp; gọn từ lặp">
+                    <input type="checkbox" id="elsttPpSmartViSplit" checked disabled aria-disabled="true">
+                    <span>🧠 Chia câu thông minh</span>
+                  </label>
+                  <label class="toggle-pill-3d elstt-chip" id="elsttPpBalancedWrapChip" title="Khi chọn 2 dòng thì chia cân đối, tránh dòng 2 lẻ 1 từ">
+                    <input type="checkbox" id="elsttPpBalancedWrap" checked disabled aria-disabled="true">
+                    <span>⚖️ 2 dòng cân đối</span>
+                  </label>
+                </div>
+
+                <div class="elstt-grid-2 elstt-common-fields-grid">
+                  <div class="field-group elstt-aura-field" style="margin-bottom:0;">
+                    <label class="field-label" for="elsttNumSpeakers">Số người nói</label>
+                    <input type="number" id="elsttNumSpeakers" class="input-3d mono" min="1" max="32" placeholder="Trống = tự động (1–32)" disabled aria-disabled="true">
+                    <small class="elstt-adv-hint">1–32 · Trống = tự động</small>
+                  </div>
+                  <div class="field-group elstt-aura-field" style="margin-bottom:0;">
+                    <label class="field-label" for="elsttEntityDetect">Thực thể (v2 / v3)</label>
+                    <select id="elsttEntityDetect" class="select-3d" disabled aria-disabled="true">
+                      <option value="">Tắt — Không quét</option>
+                      <option value="offensive_language">offensive_language — Từ nhạy cảm TikTok</option>
+                      <option value="pii">pii — Thông tin cá nhân</option>
+                      <option value="pii,offensive_language">pii,offensive_language — Cá nhân + nhạy cảm</option>
+                      <option value="pii,phi,pci">pii,phi,pci — Cá nhân + Y tế + Thẻ</option>
+                      <option value="all">all — Tất cả</option>
+                    </select>
+                    <small class="elstt-adv-hint" id="elsttEntityHint">Chỉ dùng trên <b>Scribe v2 / v3</b> · Trống = tắt</small>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            
+            <div class="elstt-subblock elstt-style-subblock">
+              <div class="elstt-subhead" style="margin-bottom:6px;">
+                <span class="elstt-sub-title">Kiểu phụ đề CapCut</span>
+                <small class="mono elstt-muted" style="font-size:10.5px;">Khóa tâm ngang · Kéo dọc trên Preview</small>
+              </div>
+
+              <div class="elstt-style-compact-bar">
+                <div class="field-group elstt-compact-fg">
+                  <label class="field-label" for="elsttStyleFont">Font</label>
+                  <select id="elsttStyleFont" class="select-3d elstt-ctrl-sm" disabled aria-disabled="true"></select>
+                </div>
+                <div class="field-group elstt-compact-fg">
+                  <label class="field-label" for="elsttStyleSize">Cỡ chữ</label>
+                  <input type="number" id="elsttStyleSize" class="input-3d mono elstt-ctrl-sm" min="2" max="40" step="0.5" value="8" disabled aria-disabled="true">
+                </div>
+                <div class="field-group elstt-compact-fg">
+                  <label class="field-label" for="elsttStyleColor">Màu chữ</label>
+                  <input type="color" id="elsttStyleColor" class="input-3d elstt-color-inp elstt-ctrl-sm" value="#FFFFFF" disabled aria-disabled="true">
+                </div>
+                <div class="field-group elstt-compact-fg">
+                  <label class="field-label" for="elsttStyleBorderWidth">Viền</label>
+                  <input type="number" id="elsttStyleBorderWidth" class="input-3d mono elstt-ctrl-sm" min="0" max="100" step="1" value="12" disabled aria-disabled="true">
+                </div>
+                <div class="field-group elstt-compact-fg">
+                  <label class="field-label" for="elsttStyleBorderColor">Màu viền</label>
+                  <input type="color" id="elsttStyleBorderColor" class="input-3d elstt-color-inp elstt-ctrl-sm" value="#000000" disabled aria-disabled="true">
+                </div>
+                <div class="field-group elstt-compact-fg">
+                  <label class="field-label" for="elsttTikTokSafeMode">Vùng an toàn TikTok</label>
+                  <select id="elsttTikTokSafeMode" class="select-3d elstt-ctrl-sm" disabled aria-disabled="true">
+                    <option value="tiktok_standard" selected>TikTok chuẩn (14%)</option>
+                    <option value="tiktok_shop">TikTok Shop (20%)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="elstt-tiktok-safe-controls elstt-shadow-controls-card" id="elsttShadowPanel">
+                <div class="elstt-toggle-row" id="elsttStyleTogglesRow">
+                  <label class="toggle-pill-3d elstt-chip" title="Hiện khung an toàn TikTok trên Preview CapCut 9:16">
+                    <input type="checkbox" id="elsttTikTokSafeZone" checked disabled aria-disabled="true">
+                    <span>Lưới an toàn</span>
+                  </label>
+                  <label class="toggle-pill-3d elstt-chip" title="Bật/tắt hiệu ứng đổ bóng chữ phụ đề CapCut">
+                    <input type="checkbox" id="elsttShadowEnabled" checked disabled aria-disabled="true">
+                    <span>Đổ bóng phụ đề</span>
+                  </label>
+                </div>
+
+                <div class="elstt-shadow-top-bar">
+                  <div class="elstt-shadow-inline-color">
+                    <label class="elstt-shadow-inline-lbl" for="elsttShadowColorHex">Màu bóng (#HEX)</label>
+                    <input type="color" id="elsttShadowColorPicker" class="input-3d elstt-color-inp elstt-shadow-swatch" value="#000000" aria-label="Chọn màu bóng phụ đề" disabled aria-disabled="true">
+                    <input type="text" id="elsttShadowColorHex" class="input-3d mono elstt-shadow-hex-inp" value="#000000" maxlength="7" placeholder="#000000" disabled aria-disabled="true">
+                  </div>
+                  <button type="button" id="elsttShadowResetBtn" class="btn-3d btn-secondary-3d elstt-shadow-reset-btn" disabled aria-disabled="true">↺ Mặc định</button>
+                </div>
+
+                <fieldset class="elstt-shadow-fieldset" id="elsttShadowFieldset">
+                  <div class="elstt-shadow-grid">
+                    <div class="elstt-shadow-row-item">
+                      <label class="elstt-shadow-row-lbl" for="elsttShadowOpacity">Độ mờ / Opacity (%)</label>
+                      <input type="range" id="elsttShadowOpacityRange" min="0" max="100" step="1" value="100" aria-label="Độ mờ / Opacity (%)" disabled aria-disabled="true">
+                      <input type="number" id="elsttShadowOpacity" class="input-3d mono elstt-shadow-num" min="0" max="100" step="1" value="100" disabled aria-disabled="true">
+                    </div>
+
+                    <div class="elstt-shadow-row-item">
+                      <label class="elstt-shadow-row-lbl" for="elsttShadowBlur">Độ nhòe / Blur</label>
+                      <input type="range" id="elsttShadowBlurRange" min="0" max="100" step="1" value="15" aria-label="Độ nhòe / Blur" disabled aria-disabled="true">
+                      <input type="number" id="elsttShadowBlur" class="input-3d mono elstt-shadow-num" min="0" max="100" step="1" value="15" disabled aria-disabled="true">
+                    </div>
+
+                    <div class="elstt-shadow-row-item">
+                      <label class="elstt-shadow-row-lbl" for="elsttShadowDistance">Khoảng cách</label>
+                      <input type="range" id="elsttShadowDistanceRange" min="0" max="100" step="1" value="5" aria-label="Khoảng cách" disabled aria-disabled="true">
+                      <input type="number" id="elsttShadowDistance" class="input-3d mono elstt-shadow-num" min="0" max="100" step="1" value="5" disabled aria-disabled="true">
+                    </div>
+
+                    <div class="elstt-shadow-row-item">
+                      <label class="elstt-shadow-row-lbl" for="elsttShadowAngle">Góc (°)</label>
+                      <input type="range" id="elsttShadowAngleRange" min="-180" max="180" step="1" value="-45" aria-label="Góc (°)" disabled aria-disabled="true">
+                      <input type="number" id="elsttShadowAngle" class="input-3d mono elstt-shadow-num" min="-180" max="180" step="1" value="-45" disabled aria-disabled="true">
+                    </div>
+                  </div>
+                </fieldset>
+              </div>
+            </div>
+          </div>
+
+          
+          <aside class="elstt-capcut-preview" id="elsttCapcutPreviewBox" aria-label="Xem trước hiển thị trong CapCut">
+            <div class="elstt-cc-pv-head">
+              <span class="elstt-cc-pv-title"><i class="elstt-cc-pv-dot" aria-hidden="true"></i>Preview CapCut</span>
+              <span class="mono elstt-cc-pv-ratio" id="elsttPreviewModelPill">9:16 · Y -26%</span>
+            </div>
+            <div class="elstt-cc-stage" id="elsttCapcutStage" data-safe-mode="tiktok_standard" title="Kéo lên hoặc xuống để chỉnh độ cao phụ đề">
+              <div class="elstt-tt-overlay" id="elsttTikTokOverlay" aria-hidden="true">
+                <div class="elstt-tt-danger elstt-tt-danger-top">
+                  <div class="elstt-tt-mock-top">
+                    <div class="elstt-tt-mock-tabs"><span>Following</span><b>For You</b></div>
+                  </div>
+                </div>
+                <div class="elstt-tt-danger elstt-tt-danger-left"></div>
+                <div class="elstt-tt-danger elstt-tt-danger-right">
+                  <div class="elstt-tt-icons">
+                    <span class="is-avatar"></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span class="is-disc"></span>
+                  </div>
+                </div>
+                <div class="elstt-tt-danger elstt-tt-danger-bottom">
+                  <div class="elstt-tt-mock-shop" id="elsttTtShopBar">TikTok Shop</div>
+                  <div class="elstt-tt-mock-caption">
+                    <b>@sunnygems</b>
+                    <i id="elsttTtBottomLabel">Dưới 14% · CapCut</i>
+                  </div>
+                </div>
+                <div class="elstt-tt-safe-box" id="elsttTtSafeBox">
+                  <svg class="elstt-tt-safe-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+                    <polygon id="elsttTtSafePolygon" points="3,14 97,14 97,42 86,42 86,86 3,86" /></polygon>
+                  </svg>
+                </div>
+                <div class="elstt-tt-width-guide" id="elsttTtWidthGuide"></div>
+              </div>
+              <div class="elstt-cc-center-axis" aria-hidden="true"></div>
+              <div class="elstt-cc-stage-hud">
+                <span class="mono" id="elsttPreviewCueHud">#1/2</span>
+                <span class="mono" id="elsttPreviewFontHud">Mặc định</span>
+              </div>
+              <div id="elsttStylePreviewText" class="elstt-style-preview-text">Mẫu phụ đề CapCut</div>
+            </div>
+            <div class="elstt-pv-safety-banner is-safe" id="elsttPreviewSafetyBanner" role="status">Trong vùng an toàn TikTok</div>
+            <div class="elstt-cc-tracks" id="elsttCapcutMiniTracks" aria-label="Chọn câu mẫu xem trước"></div>
+          </aside>
+        </div>
+      </div>
+
+    
+    <div class="card-3d elstt-card elstt-run-card" id="elsttRunCard">
+      <div class="elstt-run-actions">
+        <div class="elstt-run-seal-stage" id="elsttRunSealStage">
+          <button type="button" id="elsttRunBtn" class="btn-3d btn-primary-3d elstt-hero-cta" disabled>
+            🚀 Tạo &amp; chèn SRT
+          </button>
+        </div>
+        <label class="toggle-pill-3d elstt-chip" title="Gọi lại API ElevenLabs mới, bỏ qua cache">
+          <input type="checkbox" id="elsttBypassCacheChk" disabled aria-disabled="true">
+          <span>🔄 Bỏ qua cache</span>
+        </label>
+      </div>
+      <div id="elsttProgressBox" class="elstt-progress-box" hidden>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+          <b id="elsttProgressMsg">Đang xử lý…</b>
+        </div>
+        <div class="track-3d" style="height:10px; margin:2px 0;">
+          <div id="elsttProgressFill" class="fill-3d" style="width:10%;"></div>
+        </div>
+        <div id="elsttJobItems" class="elstt-job-items"></div>
+      </div>
+    </div>
+
+    
+    <div class="card-3d elstt-card elstt-timeline-card" id="elsttTimelineCard">
+          <div class="elstt-card-head" style="margin-bottom:2px;">
+            <h3>4. 🎧 Timeline &amp; SRT</h3>
+            <div class="elstt-tl-head-right">
+              <span id="elsttCueCounter" class="mono elstt-muted" style="font-size:11.5px;">0 câu</span>
+              <div class="elstt-view-switch" role="tablist" aria-label="Chế độ xem SRT">
+                <button type="button" id="elsttViewTab_timeline" class="elstt-view-pill is-active" role="tab" aria-selected="true" disabled aria-disabled="true">🎚️ Timeline</button>
+                <button type="button" id="elsttViewTab_raw" class="elstt-view-pill" role="tab" aria-selected="false" disabled aria-disabled="true">📄 SRT thô</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="elstt-tl-draft-bar">
+            <select id="elsttResultDraftSel" class="select-3d" aria-label="Draft đang nghe và đối chiếu SRT" disabled aria-disabled="true">
+              <option value="">(Chọn Draft để nghe &amp; xem SRT)</option>
+            </select>
+            <button type="button" class="btn-3d btn-secondary-3d elstt-compact-btn" id="elsttLoadAudioBtn" title="Xuất lại audio từ Draft" disabled aria-disabled="true">🔄 Audio</button>
+          </div>
+          <audio id="elsttAudioEl" preload="metadata" hidden></audio>
+
+          <div id="elsttResultPills" class="elstt-result-pills"></div>
+          <div id="elsttResultPaths" class="elstt-meta-paths" hidden></div>
+
+          
+          <div id="elsttTimelineView" class="elstt-tl-view">
+            
+            <div class="elstt-tl-monitor" id="elsttTimelineMonitor" aria-label="Phụ đề tại thời điểm hiện tại">
+              <div class="elstt-tl-monitor-hud">
+                <span class="mono" id="elsttMonitorCueBadge">—</span>
+                <span class="elstt-monitor-safety-pill" id="elsttMonitorSafetyPill" hidden></span>
+                <span class="mono" id="elsttMonitorAudioState">Chưa tải audio</span>
+              </div>
+              <div class="elstt-tl-monitor-text" id="elsttMonitorText">Chọn Draft để nghe &amp; đối chiếu</div>
+            </div>
+
+            
+            <div class="elstt-transport-bar" id="elsttTransportBar">
+              <div class="elstt-transport-btns">
+                <button type="button" class="btn-3d elstt-tl-btn" id="elsttPrevCueBtn" title="Câu trước" disabled aria-disabled="true">⏮</button>
+                <button type="button" class="btn-3d btn-primary-3d elstt-tl-play-btn" id="elsttPlayPauseBtn" title="Phát / Tạm dừng (Space)" disabled aria-disabled="true">▶️</button>
+                <button type="button" class="btn-3d elstt-tl-btn" id="elsttNextCueBtn" title="Câu tiếp theo" disabled aria-disabled="true">⏭</button>
+              </div>
+              <span class="mono elstt-time-readout" id="elsttTimeReadout">00:00.00 / 00:00.00</span>
+              <div class="elstt-transport-right">
+                <select id="elsttSpeedSel" class="select-3d elstt-speed-sel" aria-label="Tốc độ phát" disabled aria-disabled="true">
+                  <option value="0.75">0.75×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="1.25">1.25×</option>
+                  <option value="1.5">1.5×</option>
+                </select>
+                <div class="elstt-zoom-group">
+                  <button type="button" class="btn-3d elstt-tl-btn" id="elsttZoomOutBtn" title="Thu nhỏ timeline" disabled aria-disabled="true">−</button>
+                  <span class="mono elstt-zoom-lbl" id="elsttZoomLabel">100%</span>
+                  <button type="button" class="btn-3d elstt-tl-btn" id="elsttZoomInBtn" title="Phóng to timeline" disabled aria-disabled="true">+</button>
+                </div>
+                <label class="elstt-chk-inline elstt-follow-chk" title="Tự cuộn theo con trỏ phát">
+                  <input type="checkbox" id="elsttAutoFollowChk" checked disabled aria-disabled="true">
+                  <span>🎯</span>
+                </label>
+              </div>
+            </div>
+
+            
+            <div class="elstt-tl-viewport" id="elsttTimelineViewport">
+              <div class="elstt-tl-stage" id="elsttTimelineStage">
+                <div class="elstt-tl-ruler" id="elsttTimelineRuler" title="Bấm hoặc kéo để tua audio"></div>
+                <div class="elstt-tl-lane elstt-tl-wave-lane" id="elsttWaveLane">
+                  <span class="elstt-tl-lane-tag">🎙️ Audio</span>
+                  <canvas id="elsttWaveformCanvas" class="elstt-wave-canvas"></canvas>
+                </div>
+                <div class="elstt-tl-lane elstt-tl-srt-lane" id="elsttSrtTrackLane">
+                  <span class="elstt-tl-lane-tag">💬 SRT</span>
+                  <div class="elstt-tl-cues-track" id="elsttTimelineCueBlocks"></div>
+                </div>
+                <div class="elstt-tl-playhead" id="elsttPlayhead" style="left:0px;"></div>
+              </div>
+            </div>
+
+            
+            <div class="elstt-cue-list-head">
+              <span>📋 Danh sách câu</span>
+              <div class="elstt-cue-head-actions">
+                <button type="button" class="btn-3d elstt-tl-mini-btn" id="elsttAddCueBtn" title="Thêm câu SRT tại thời điểm hiện tại" disabled aria-disabled="true">+ Câu</button>
+              </div>
+            </div>
+            <div id="elsttCueList" class="elstt-cue-list"></div>
+          </div>
+
+          
+          <div id="elsttRawSrtView" class="elstt-raw-view" hidden>
+            <textarea id="elsttSrtEditor" class="elstt-srt-textarea" placeholder="Nội dung SRT..." disabled aria-disabled="true"></textarea>
+          </div>
+
+          
+          <div class="elstt-safety-gate-bar" id="elsttSafetyGateBar">
+            <span class="elstt-safety-gate-badge is-idle" id="elsttSafetyGateBadge">🛡️ Chưa có câu SRT</span>
+            <button type="button" class="btn-3d btn-secondary-3d elstt-compact-btn elstt-autofit-btn" id="elsttAutoFitSafeBtn" disabled title="Chia lại câu (từ words[] nếu chưa sửa tay) &amp; căn gọn 1–2 dòng vào vùng an toàn TikTok (0 credit)">✨ Chia lại &amp; căn an toàn</button>
+          </div>
+
+          <div class="elstt-editor-footer">
+            <label class="toggle-pill-3d elstt-chip">
+              <input type="checkbox" id="elsttAlwaysNewTrackChk" disabled aria-disabled="true">
+              <span>➕ Track mới</span>
+            </label>
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              <button type="button" class="btn-3d elstt-compact-btn" id="elsttRestoreRawBtn" disabled title="Khôi phục SRT gốc">↩️ Gốc</button>
+              <button type="button" class="btn-3d elstt-compact-btn" title="Sao chép SRT" disabled aria-disabled="true">📋</button>
+              <button type="button" class="btn-3d elstt-compact-btn" title="Tải file .srt" disabled aria-disabled="true">⬇️</button>
+              <button type="button" class="btn-3d btn-success-3d elstt-apply-cta" id="elsttApplySrtBtn" disabled>✅ Cập nhật Draft</button>
+            </div>
+          </div>
+        </div>
+  </div>
+</section>
+  </div>
+
+  
+  <section id="workflowTaskPanel" class="card-3d workflow-task-panel" aria-label="Tiến độ dựng hồ sơ" hidden></section>
   <p id="workflowConnectionStatus" role="status"></p>
   <section id="workflowTransfer" class="card-3d workflow-transfer" aria-label="Nhận bản sửa từ PC" hidden><p id="workflowTransferStatus" role="status"></p><button type="button" id="workflowTransferCancel" class="btn-3d" disabled aria-disabled="true">Hủy tải gói</button></section>
   <input type="file" id="workflowZipInput" accept=".zip,application/zip" hidden disabled aria-disabled="true">
-<details class="card-3d atelier-resources"><summary>Chuyển cảnh &amp; nguồn B-roll</summary><div class="atelier-resource-content"><div class="atelier-flow-subheading"><h3>Chuyển cảnh cho bản dựng</h3><button type="button" class="atelier-text-action" disabled aria-disabled="true">Mở thư viện B-roll →</button></div><p class="atelier-caption">Các chuyển cảnh đang chọn sẽ được dùng cho lô dựng mới.</p><div class="chip-grid" id="transitionPoolGrid"></div></div></details>
-  
-  <div class="card-3d" style="margin-top:18px;">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
-      <div>
-        <h2 style="font-size:17px;">Kết quả &amp; bàn giao</h2>
-        <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">
-          Tải draft về PC riêng, chỉnh trong CapCut rồi gửi ZIP bản sửa lên NAS; mỗi lần nhận giữ lại phiên bản trước.
-        </p>
-      </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn-3d" id="btnToggleAllAuditTabs" style="padding:6px 12px; font-size:12px;" title="Mở rộng hoặc thu gọn toàn bộ các lượt dựng bên dưới" disabled aria-disabled="true">
-          📂 Mở tất cả chi tiết
-        </button>
-        <details class="atelier-history-maintenance"><summary>Quản lý lịch sử</summary><div class="subcard-3d"><p class="atelier-caption">Xem trước danh sách nháp máy chủ chưa sửa. Giữ nguyên NAS, B-roll và lịch sử dựng.</p><button type="button" class="btn-3d" disabled aria-disabled="true">Xem nháp có thể cất</button></div></details>
-        <button class="btn-3d" style="padding:6px 12px; font-size:12px;" disabled aria-disabled="true">
-          Tải lại kết quả
-        </button>
-      </div>
-    </div>
-    <div id="buildAuditHistoryBox">
-      <div class="subcard-3d" style="font-size:12.5px; opacity:0.8;">Chưa có lượt dựng nào được ghi nhận hoặc đang tải nhật ký...</div>
-    </div>
-  </div>
 </section>
-
 
   </main>
   <details class="atelier-connection-details"><summary>Kết nối NAS &amp; thông tin kỹ thuật</summary><div class="atelier-connection-controls"><div><label class="field-label" for="editorProjectRoot">Thư mục dự án trên NAS</label><input class="input-3d mono" id="editorProjectRoot" value="" placeholder="Dùng đường dẫn NAS đã cấu hình trên máy chủ" disabled aria-disabled="true"></div><button class="btn-3d" disabled aria-disabled="true"><svg class="atelier-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/></path><path d="M6.1 6.1A8 8 0 0 1 19.7 10M4.3 14A8 8 0 0 0 17.9 17.9"/></path></svg> Kết nối lại</button></div><p id="liveHeaderSummary" role="status">Đang đọc dữ liệu từ NAS…</p></details>
   <footer class="atelier-footer"><span>SUNNY GEMS · Kịch bản → B-roll → CapCut</span><span id="themeNamePill" class="theme-current-pill">Atelier</span></footer>
 </div>
+<div id="ccWbSwapVideoModal" class="cc-swap-modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="Đổi nguồn video cho cảnh"></div>
+<input type="file" id="ccWbSwapLocalInput" accept="video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v" hidden disabled aria-disabled="true">
 
 
 
@@ -1679,7 +2482,7 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
     <div class="settings-workspace-3d">
       
       <aside class="settings-sidebar-3d">
-        <button class="btn-3d settings-nav-btn btn-primary-3d" id="stgNav_auto" disabled aria-disabled="true">⚡ 1. Preset &amp; AUTO</button>
+        <button class="btn-3d settings-nav-btn btn-primary-3d" id="stgNav_auto" disabled aria-disabled="true">⚡ 1. Cấu hình bản dựng</button>
         <button class="btn-3d settings-nav-btn" id="stgNav_transitions" disabled aria-disabled="true">🎞️ 2. Chuyển cảnh</button>
         <button class="btn-3d settings-nav-btn" id="stgNav_voice" disabled aria-disabled="true">🎙️ 3. Giọng nói (2 Lớp)</button>
         <button class="btn-3d settings-nav-btn" id="stgNav_image" disabled aria-disabled="true">✨ 4. Hình ảnh &amp; Làn da</button>
@@ -1692,7 +2495,51 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
       
       <main class="settings-body-3d" id="settingsMainBody">
         
-        <div class="stg-pane active" id="stgPane_auto"></div>
+        <div class="stg-pane active" id="stgPane_auto">
+          <div id="stgBuildSetupHost" class="stg-build-setup-host">
+            <div class="card-3d" style="margin-bottom:14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <div>
+                  <h3 style="font-size:16px;">⏱️ Nhịp B-roll &amp; Tùy chọn mặc định</h3>
+                  <p style="font-size:12px; color:var(--text-muted);">Thiết lập mặc định cho các lượt dựng mới.</p>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn-3d" style="padding:4px 9px; font-size:11px;" disabled aria-disabled="true">🎯 Chuẩn 3–5s / câu</button>
+                  <button type="button" class="btn-3d" style="padding:4px 9px; font-size:11px;" disabled aria-disabled="true">⚡ Nhịp nhanh</button>
+                  <button type="button" class="btn-3d" style="padding:4px 9px; font-size:11px;" disabled aria-disabled="true">💎 Chậm sang trọng</button>
+                </div>
+              </div>
+              <div class="subcard-3d" id="editorBuildConfig">
+                <div class="stg-pacing-3col">
+                  <div><label class="field-label" for="buildMinShotInput">Nhịp ngắn nhất (s)</label><input type="number" step="0.1" min="0.3" max="10" class="input-3d mono" id="buildMinShotInput" value="2.8" disabled aria-disabled="true"></div>
+                  <div><label class="field-label" for="buildTargetShotInput">Nhịp mục tiêu (s)</label><input type="number" step="0.1" min="0.3" max="10" class="input-3d mono" id="buildTargetShotInput" value="3.8" disabled aria-disabled="true"></div>
+                  <div><label class="field-label" for="buildMaxShotInput">Nhịp dài nhất (s)</label><input type="number" step="0.1" min="0.3" max="10" class="input-3d mono" id="buildMaxShotInput" value="5.0" disabled aria-disabled="true"></div>
+                </div>
+                <div class="atelier-build-toggles" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-3d);">
+                  <label class="toggle-pill-3d" style="padding:5px 10px; font-size:11.5px;"><input type="checkbox" id="strictSkuMatchChk" checked disabled><span>Chỉ dùng B-roll đúng SKU</span></label>
+                  <label class="toggle-pill-3d" style="padding:5px 10px; font-size:11.5px;"><input type="checkbox" id="smartAudioTrimChk" disabled aria-disabled="true"><span>Lọc khoảng lặng &amp; căn chữ thông minh</span></label>
+                </div>
+                <details class="atelier-config-details" style="margin-top:10px;"><summary>Tóm tắt thông số đang áp dụng</summary><div id="step4ActiveCfgChips" style="font-size:11.5px; color:var(--text-muted); margin-top:6px; line-height:1.5;">Đang tải…</div></details>
+              </div>
+            </div>
+
+            <div class="card-3d" id="editorBuildTransitions" style="margin-bottom:14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <h3 style="font-size:16px;">🎞️ Chuyển cảnh áp dụng cho bản dựng</h3>
+                  <span class="badge-3d badge-stock" id="transitionSelectedBadge" style="font-size:11px; padding:2px 8px;">Đang tải…</span>
+                </div>
+                <div class="atelier-merged-transitions-actions">
+                  <button type="button" class="atelier-text-action" disabled aria-disabled="true">Chọn tất cả</button>
+                  <button type="button" class="atelier-text-action" disabled aria-disabled="true">Bỏ chọn</button>
+                  <button type="button" class="atelier-text-action" disabled aria-disabled="true">Kho 160+ mẫu →</button>
+                </div>
+              </div>
+              <div class="subcard-3d"><div class="chip-grid" id="transitionPoolGrid"></div></div>
+            </div>
+          </div>
+          <div id="stgAutoExtraHost"></div>
+        </div>
         
         <div class="stg-pane" id="stgPane_transitions"></div>
         
@@ -1706,7 +2553,17 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
         
         <div class="stg-pane" id="stgPane_audio"></div>
         
-        <div class="stg-pane" id="stgPane_system"></div>
+        <div class="stg-pane" id="stgPane_skills"></div>
+        
+        <div class="stg-pane" id="stgPane_ai"></div>
+        
+        <div class="stg-pane" id="stgPane_system">
+          <div id="stgSystemDynamicHost"></div>
+          <details class="atelier-paths" style="margin-top:12px;">
+            <summary>📂 Đường dẫn lưu &amp; bàn giao trên PC / NAS</summary>
+            <div class="subcard-3d mono" id="realBuildPathsBox" style="font-size:11px; line-height:1.8; margin-top:8px;"></div>
+          </details>
+        </div>
       </main>
       <aside class="settings-preview-3d" id="stgPresentationPreview" aria-labelledby="stgPreviewHeading" hidden>
         <div class="settings-preview-head"><h3 id="stgPreviewHeading">Xem trước trực tiếp</h3><button type="button" class="btn-3d" id="stgPreviewExpand" aria-expanded="false" disabled aria-disabled="true">Phóng lớn</button></div>
@@ -1743,6 +2600,18 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
 
 <div class="toast-3d" id="toastBox"></div>
 
+<dialog id="sourceLibraryDialog" class="source-library-dialog" aria-labelledby="sourceLibraryDialogTitle">
+  <div class="source-library-dialog-head">
+    <div>
+      <p class="atelier-eyebrow" style="margin:0;">Kho B-roll dùng chung trên NAS &amp; Đối soát nhãn</p>
+      <h2 id="sourceLibraryDialogTitle" style="margin:2px 0 0;">📚 Kho B-roll chung &amp; Thuộc tính</h2>
+    </div>
+    <button type="button" class="btn-3d" disabled aria-disabled="true">✖ Đóng</button>
+  </div>
+  <div id="sourceLibraryAuditHost" style="margin-bottom:12px;"></div>
+  <div id="sourceLibraryRoot"></div>
+</dialog>
+
 <dialog id="atelierSkuDialog" class="atelier-sku-dialog" aria-labelledby="atelierSkuDialogTitle" aria-describedby="atelierSkuDialogDescription">
   <form>
     <p class="atelier-kicker">QUẢN LÝ NGUỒN · KHÔNG XÓA TỆP</p>
@@ -1766,13 +2635,15 @@ body[data-theme="atelier"] .atelier-shell .audit-batch-body { padding:16px; bord
 
 
 
-<link rel="stylesheet" href="/editor-assets/studio_product_scope.css">
 
-<link rel="stylesheet" href="/editor-assets/source_workspace.css">
 
-<link rel="stylesheet" href="/editor-assets/editor_settings_workspace.css">
 
-<link rel="stylesheet" href="/editor-assets/editor_ai_connection.css">
+
+
+
+
+
+
 
 </div><script src="/sunnytool/editor_web.js" defer></script><script src="/sunnytool/neko.js" defer></script><script src="/sunnytool/studio_neko.js" defer></script></body>
 </html>

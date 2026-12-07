@@ -1,0 +1,2840 @@
+/* Aura Clash UI — Midnight Dojo + 4 Elemental Themes (Arcane / Thunder / Solar / Sunny Gold)
+   Scoped strictly to body[data-theme="aura-clash"] so Atelier backup stays 100% intact. */
+
+.ac-slot[hidden],
+#auraClashControlBar[hidden],
+#auraAtelierRestoreBar[hidden] {
+  display: none !important;
+}
+
+/* Zero-FOUC boot gate: keep Midnight Dojo backdrop visible while hiding un-upgraded Atelier shell until Aura Clash mounts */
+html[data-ac-boot="pending"],
+html[data-ac-boot="pending"] body {
+  background-color: #0b0d17 !important;
+}
+html[data-ac-boot="pending"] .atelier-shell {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+/* Horizontal 3-column fallback for native mode bar even if rendered prior to <aura-tabs> shell */
+body[data-theme="aura-clash"] .atelier-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+/* Visible ONLY in Atelier backup mode for 1-click return to Aura Clash */
+#auraAtelierRestoreBar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 2px 0;
+}
+body[data-theme="aura-clash"] #auraAtelierRestoreBar {
+  display: none !important;
+}
+.ac-restore-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(168, 77, 255, 0.55);
+  background: linear-gradient(135deg, #1b1636, #100d24);
+  color: #f3dcff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(168, 77, 255, 0.25);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+.ac-restore-btn:hover {
+  transform: translateY(-1px);
+  border-color: #f056ff;
+  box-shadow: 0 6px 22px rgba(240, 86, 255, 0.35);
+}
+
+/* ========================================================================= */
+/* 4 ELEMENTAL COLOR PALETTES                                                */
+/* ========================================================================= */
+body[data-theme="aura-clash"] {
+  --ac-pri: #a84dff;
+  --ac-sec: #f056ff;
+  --ac-deep: #4c129e;
+  --ac-hot: #fae8ff;
+  --ac-glow: rgba(176, 84, 255, 0.48);
+  --ac-glow-soft: rgba(168, 72, 255, 0.20);
+  --ac-grad: linear-gradient(100deg, #6e22e8 0%, #a83dff 52%, #e852ff 100%);
+  --ac-cta-fg: #ffffff;
+  --ac-surface: rgba(18, 22, 42, 0.86);
+  --ac-surface-strong: rgba(14, 17, 34, 0.94);
+  --ac-surface-sub: rgba(12, 15, 29, 0.84);
+  --ac-line: rgba(186, 206, 255, 0.18);
+  --ac-ink: #eef1ff;
+  --ac-muted: #9aa3c4;
+  --ac-shadow-ink: #05060c;
+
+  /* Sync legacy tokens in editor_3d_studio.html */
+  --bg: #0b0d17;
+  --bg-main: #0b0d17;
+  --surface: #15192b;
+  --surface-2: #101322;
+  --surface-3: rgba(24, 30, 56, 0.94);
+  --surface-strong: rgba(19, 23, 43, 0.94);
+  --border-3d: rgba(186, 206, 255, 0.18);
+  --shadow-wall: #05060c;
+  --shadow-ambient: rgba(0, 0, 0, 0.55);
+  --text-main: #eef1ff;
+  --text-muted: #9aa3c4;
+  --primary: var(--ac-pri);
+  --primary-light: color-mix(in srgb, var(--ac-pri) 20%, rgba(15, 19, 38, 0.96));
+  --primary-wall: var(--ac-deep);
+  --secondary-light: color-mix(in srgb, var(--ac-sec) 16%, rgba(15, 19, 38, 0.96));
+  --secondary-wall: var(--ac-deep);
+  --success-bg: rgba(16, 185, 129, 0.16);
+  --success-wall: #34d399;
+  --warning-bg: rgba(245, 158, 11, 0.16);
+  --warning-wall: #fbbf24;
+  --danger-wall: #f87171;
+  --bevel-top: rgba(226, 236, 255, 0.12);
+  --accent: var(--ac-sec);
+
+  color-scheme: dark;
+  background-color: #0b0d17 !important;
+  background-image: radial-gradient(rgba(186, 206, 255, 0.055) 1px, transparent 1px) !important;
+  background-size: 22px 22px !important;
+  color: var(--ac-ink) !important;
+}
+
+html[data-aura-element="arcane"] body[data-theme="aura-clash"] {
+  --ac-pri: #a84dff;
+  --ac-sec: #f056ff;
+  --ac-deep: #4c129e;
+  --ac-hot: #fae8ff;
+  --ac-glow: rgba(176, 84, 255, 0.48);
+  --ac-glow-soft: rgba(168, 72, 255, 0.22);
+  --ac-grad: linear-gradient(100deg, #6e22e8 0%, #a83dff 52%, #e852ff 100%);
+  --ac-cta-fg: #ffffff;
+}
+html[data-aura-element="thunder"] body[data-theme="aura-clash"] {
+  --ac-pri: #24f0ff;
+  --ac-sec: #ffca2c;
+  --ac-deep: #0e4c86;
+  --ac-hot: #fffee8;
+  --ac-glow: rgba(40, 240, 255, 0.44);
+  --ac-glow-soft: rgba(40, 236, 255, 0.20);
+  --ac-grad: linear-gradient(100deg, #0ea5e9 0%, #24e4ff 52%, #ffca2c 100%);
+  --ac-cta-fg: #081523;
+}
+html[data-aura-element="solar"] body[data-theme="aura-clash"] {
+  --ac-pri: #ff3454;
+  --ac-sec: #ffbe2e;
+  --ac-deep: #7a0c26;
+  --ac-hot: #fff6dc;
+  --ac-glow: rgba(255, 62, 86, 0.46);
+  --ac-glow-soft: rgba(255, 118, 46, 0.22);
+  --ac-grad: linear-gradient(100deg, #cf1240 0%, #ff3856 50%, #ffbe2e 100%);
+  --ac-cta-fg: #ffffff;
+}
+html[data-aura-element="sunny"] body[data-theme="aura-clash"] {
+  --ac-pri: #f0c46a;
+  --ac-sec: #18d8a0;
+  --ac-deep: #6b4a10;
+  --ac-hot: #fff8e2;
+  --ac-glow: rgba(240, 196, 106, 0.46);
+  --ac-glow-soft: rgba(24, 216, 160, 0.20);
+  --ac-grad: linear-gradient(100deg, #b88324 0%, #f0c46a 55%, #18d8a0 100%);
+  --ac-cta-fg: #1b1407;
+}
+
+/* Hide legacy background glitch when Aura Clash WebGL2 Ki Silk Field runs */
+body[data-theme="aura-clash"] #atelierLetterGlitch {
+  display: none !important;
+}
+body[data-theme="aura-clash"] .atelier-shell {
+  position: relative;
+  z-index: 2;
+}
+body[data-theme="aura-clash"] .atelier-hero {
+  padding: 8px 0 4px !important;
+  margin-bottom: 6px !important;
+}
+body[data-theme="aura-clash"] .atelier-workstation h2,
+body[data-theme="aura-clash"] .atelier-workstation-title {
+  white-space: nowrap;
+}
+body[data-theme="aura-clash"] :focus-visible {
+  outline: 2px solid var(--ac-pri) !important;
+  outline-offset: 3px;
+}
+
+/* ========================================================================= */
+/* SURFACES, HEADINGS & CHIPS                                                */
+/* ========================================================================= */
+body[data-theme="aura-clash"] .card-3d {
+  background: linear-gradient(155deg, rgba(21, 26, 48, 0.88) 0%, rgba(11, 14, 26, 0.92) 100%) !important;
+  border: 1px solid var(--ac-line) !important;
+  box-shadow: 0 6px 0 rgba(4, 6, 14, 0.9), 0 18px 34px -14px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(226, 236, 255, 0.14) !important;
+  backdrop-filter: blur(10px);
+  transition: border-color 0.18s ease, box-shadow 0.2s ease;
+}
+body[data-theme="aura-clash"] .card-3d:hover {
+  border-color: color-mix(in srgb, var(--ac-pri) 42%, transparent) !important;
+}
+body[data-theme="aura-clash"] .subcard-3d {
+  background: var(--ac-surface-sub) !important;
+  border: 1px solid var(--ac-line) !important;
+  box-shadow: inset 0 1px 0 rgba(226, 236, 255, 0.08) !important;
+}
+body[data-theme="aura-clash"] .atelier-eyebrow {
+  color: var(--ac-pri) !important;
+  letter-spacing: 0.09em;
+  font-weight: 800;
+}
+body[data-theme="aura-clash"] .atelier-welcome h1 em,
+body[data-theme="aura-clash"] .studio-brand-shine {
+  color: var(--ac-sec) !important;
+  text-shadow: 0 0 18px var(--ac-glow);
+}
+
+/* ========================================================================= */
+/* AURA CLASH HEADER CONTROL BAR                                             */
+/* ========================================================================= */
+#auraClashControlBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(21, 26, 48, 0.90), rgba(11, 13, 25, 0.94));
+  border: 1.5px solid var(--ac-line);
+  box-shadow: 0 4px 0 var(--ac-shadow-ink), 0 0 22px var(--ac-glow-soft), inset 0 1px 0 rgba(226, 236, 255, 0.14);
+}
+.ac-bar-left,
+.ac-bar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ac-bar-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--ac-grad);
+  color: var(--ac-cta-fg);
+  box-shadow: 0 0 14px var(--ac-glow);
+}
+.ac-el-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(8, 10, 20, 0.9);
+  border: 1.5px solid rgba(186, 206, 255, 0.24);
+}
+.ac-el-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #b7c0de;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+.ac-el-btn:hover {
+  color: #ffffff;
+}
+.ac-el-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.ac-el-btn[data-el="arcane"] .ac-el-dot { background: linear-gradient(135deg, #a84dff, #f056ff); box-shadow: 0 0 8px #a84dff; }
+.ac-el-btn[data-el="thunder"] .ac-el-dot { background: linear-gradient(135deg, #24f0ff, #ffca2c); box-shadow: 0 0 8px #24f0ff; }
+.ac-el-btn[data-el="solar"] .ac-el-dot { background: linear-gradient(135deg, #ff3454, #ffbe2e); box-shadow: 0 0 8px #ff3454; }
+.ac-el-btn[data-el="sunny"] .ac-el-dot { background: linear-gradient(135deg, #f0c46a, #18d8a0); box-shadow: 0 0 8px #f0c46a; }
+.ac-el-btn.is-active {
+  background: var(--ac-grad);
+  color: var(--ac-cta-fg);
+  box-shadow: 0 0 14px var(--ac-glow);
+}
+
+.ac-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(186, 206, 255, 0.28);
+  background: rgba(13, 16, 32, 0.92);
+  color: #dce4ff;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 var(--ac-shadow-ink);
+  transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+.ac-pill:hover {
+  border-color: var(--ac-pri);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+.ac-pill:active {
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 0 var(--ac-shadow-ink);
+}
+.ac-pill.is-active {
+  background: #eef1ff;
+  color: #0b0d17;
+  border-color: #eef1ff;
+}
+
+/* ========================================================================= */
+/* NATIVE BUTTONS, TABS, INPUTS & BADGES IN MIDNIGHT DOJO                    */
+/* ========================================================================= */
+body[data-theme="aura-clash"] .btn-3d {
+  background: linear-gradient(155deg, rgba(24, 30, 56, 0.94), rgba(13, 16, 33, 0.96)) !important;
+  border: 1.5px solid rgba(186, 206, 255, 0.24) !important;
+  color: #e9eeff !important;
+  box-shadow: 0 3px 0 var(--ac-shadow-ink), inset 0 1px 0 rgba(226, 236, 255, 0.14) !important;
+}
+body[data-theme="aura-clash"] .btn-3d:hover {
+  border-color: var(--ac-pri) !important;
+  box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 16px var(--ac-glow-soft) !important;
+}
+body[data-theme="aura-clash"] .btn-primary-3d {
+  background: var(--ac-grad) !important;
+  color: var(--ac-cta-fg) !important;
+  border-color: color-mix(in srgb, var(--ac-sec) 72%, #ffffff) !important;
+  font-weight: 800 !important;
+  box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 18px var(--ac-glow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.34) !important;
+}
+body[data-theme="aura-clash"] .btn-primary-3d:hover {
+  box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 26px var(--ac-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+}
+body[data-theme="aura-clash"] .btn-secondary-3d {
+  background: linear-gradient(155deg, #171d3a, #0e1226) !important;
+  color: #cfd8f6 !important;
+}
+body[data-theme="aura-clash"] .input-3d,
+body[data-theme="aura-clash"] .select-3d,
+body[data-theme="aura-clash"] textarea.input-3d {
+  background: rgba(9, 11, 22, 0.92) !important;
+  border: 1.5px solid rgba(186, 206, 255, 0.22) !important;
+  color: #eef1ff !important;
+}
+body[data-theme="aura-clash"] .input-3d:focus,
+body[data-theme="aura-clash"] .select-3d:focus {
+  border-color: var(--ac-pri) !important;
+  box-shadow: 0 0 0 2px var(--ac-glow-soft) !important;
+}
+body[data-theme="aura-clash"] .badge-3d.badge-stock {
+  background: rgba(20, 216, 152, 0.14) !important;
+  border: 1px solid rgba(20, 216, 152, 0.42) !important;
+  color: #9bf5d7 !important;
+}
+body[data-theme="aura-clash"] .badge-3d.badge-need {
+  background: rgba(255, 190, 46, 0.15) !important;
+  border: 1px solid rgba(255, 190, 46, 0.45) !important;
+  color: #ffe49c !important;
+}
+body[data-theme="aura-clash"] .atelier-mode-tab[aria-selected="true"] {
+  background: var(--ac-grad) !important;
+  color: var(--ac-cta-fg) !important;
+  border-color: var(--ac-sec) !important;
+  box-shadow: 0 4px 0 var(--ac-shadow-ink), 0 0 22px var(--ac-glow-soft) !important;
+}
+body[data-theme="aura-clash"] .atelier-mode-tab[aria-selected="true"] small {
+  color: inherit !important;
+  opacity: 0.9;
+}
+
+/* Workbench, Inspector, Timeline Segments & Swap Modal */
+body[data-theme="aura-clash"] {
+  overflow-x: clip;
+}
+body[data-theme="aura-clash"] .tl-workbench.cc-wb {
+  background: linear-gradient(180deg, rgba(13, 16, 32, 0.94), rgba(7, 9, 19, 0.98)) !important;
+  border-color: color-mix(in srgb, var(--ac-pri) 46%, transparent) !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+body[data-theme="aura-clash"] .tl-workbench.cc-wb:not(.is-fullscreen) {
+  overflow: visible !important;
+}
+body[data-theme="aura-clash"] .cc-wb .cc-mini-chip.is-active,
+body[data-theme="aura-clash"] .cc-wb .cc-seg-tab.is-active {
+  background: var(--ac-grad) !important;
+  color: var(--ac-cta-fg) !important;
+  border-color: var(--ac-sec) !important;
+}
+body[data-theme="aura-clash"] .cc-swap-modal {
+  background: #0d1020 !important;
+  border-color: color-mix(in srgb, var(--ac-pri) 48%, transparent) !important;
+}
+body[data-theme="aura-clash"] .cc-swap-tab.is-active {
+  background: var(--ac-grad) !important;
+  border-color: var(--ac-sec) !important;
+  color: var(--ac-cta-fg) !important;
+}
+body[data-theme="aura-clash"] #workflowTaskPanel {
+  border-color: color-mix(in srgb, var(--ac-pri) 45%, transparent) !important;
+}
+
+/* ========================================================================= */
+/* AURA COMPONENT HOST SLOTS (HIDDEN IN ATELIER BACKUP)                      */
+/* ========================================================================= */
+body[data-theme="atelier"] .ac-slot {
+  display: none !important;
+}
+body[data-theme="aura-clash"] .ac-slot {
+  position: relative;
+  z-index: 4;
+}
+body[data-theme="aura-clash"] .ac-slot:has(.aura-hot) {
+  z-index: 40;
+}
+body[data-theme="aura-clash"] .card-3d:has(.aura-hot),
+body[data-theme="aura-clash"] .mode-step-card:has(.aura-hot),
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-card:has(.aura-hot),
+body[data-theme="aura-clash"] .elstt-common-params:has(.aura-hot),
+body[data-theme="aura-clash"] .elstt-shadow-controls-card:has(.aura-hot) {
+  position: relative;
+  z-index: 30;
+}
+
+/* Single unified tab switcher: native bar overlays <aura-tabs> transparently in aura-clash */
+.ac-tabs-shell {
+  position: relative;
+  margin-bottom: 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+body[data-theme="aura-clash"] .ac-tabs-shell .atelier-mode-bar {
+  position: absolute !important;
+  inset: 10px 0 4px !important;
+  z-index: 6 !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  opacity: 0 !important;
+}
+body[data-theme="aura-clash"] .ac-tabs-shell .atelier-mode-bar .atelier-mode-tab {
+  height: 100% !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  cursor: pointer !important;
+}
+
+/* Hide replaced native controls ONLY in Aura Clash mode after Web Components mount (Atelier backup stays intact) */
+html[data-ac-ready="1"] body[data-theme="aura-clash"] #srcTitleInput,
+html[data-ac-ready="1"] body[data-theme="aura-clash"] .mode-seg-group,
+html[data-ac-ready="1"] body[data-theme="aura-clash"] .mode-toggles-inline,
+html[data-ac-ready="1"] body[data-theme="aura-clash"] .mode-primary-actions,
+html[data-ac-ready="1"] body[data-theme="aura-clash"] #embTlSendNasBtn,
+html[data-ac-ready="1"] body[data-theme="aura-clash"] #ccWbOpenCapcutBtn,
+html[data-ac-ready="1"] body[data-theme="aura-clash"] .cc-wb-zoom-wrap,
+html[data-ac-ready="1"] body[data-theme="aura-clash"] .atelier-history-maintenance button[onclick*="cleanupOldBuildsUI"] {
+  display: none !important;
+}
+
+/* Visually suppress legacy toast in Aura Clash while keeping DOM text readable */
+body[data-theme="aura-clash"] #toastBox {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  position: fixed !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+
+/* Step 2 single primary submit button styled directly in Midnight Dojo */
+body[data-theme="aura-clash"] [data-sw="submit"] {
+  background: var(--ac-grad) !important;
+  color: var(--ac-cta-fg) !important;
+  border: 1.5px solid color-mix(in srgb, var(--ac-sec) 72%, #ffffff) !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.02em;
+  box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 18px var(--ac-glow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+}
+body[data-theme="aura-clash"] [data-sw="submit"].done {
+  background: linear-gradient(135deg, #0d9488, #10b981) !important;
+  color: #ecfdf5 !important;
+  border-color: rgba(110, 231, 183, 0.72) !important;
+  box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 16px rgba(16, 185, 129, 0.38) !important;
+}
+
+/* Step 1: exact horizontal baseline & equal 44px height for Title Input + Mode Radio */
+body[data-theme="aura-clash"] .mode-step-card > .codex-quick-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(min(100%, 340px), 430px);
+  gap: 12px;
+  align-items: end;
+}
+@media (max-width: 980px) {
+  body[data-theme="aura-clash"] .mode-step-card > .codex-quick-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+body[data-theme="aura-clash"] .mode-step-card > .codex-quick-grid > div {
+  min-width: 0;
+}
+body[data-theme="aura-clash"] .mode-step-card > .codex-quick-grid label[for="srcTitleInput"] {
+  display: block;
+  margin: 0 0 6px;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body[data-theme="aura-clash"] .mode-step-card > .codex-quick-grid .sw-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+  min-height: 22px;
+  margin-bottom: 6px !important;
+}
+@media (max-width: 640px) {
+  body[data-theme="aura-clash"] .mode-step-card > .codex-quick-grid .sw-between {
+    flex-wrap: wrap;
+  }
+}
+body[data-theme="aura-clash"] #srcSmartSuggestBadge {
+  max-width: min(295px, 100%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
+}
+
+#acTabsSlot,
+#acTitleInputSlot,
+#acModeRadioSlot,
+#acStep3TogglesSlot,
+#acSrtCommonTogglesSlot,
+#acSrtStyleTogglesSlot,
+#acTimelineZoomSliderSlot,
+#acSrtAudioModeSlot,
+#acStep3ActionDeck {
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+#acTabsSlot {
+  margin-bottom: 0;
+}
+#acTitleInputSlot {
+  margin-top: 0;
+}
+#acModeRadioSlot {
+  margin-top: 0;
+}
+#acDropzoneSlot {
+  margin: 4px 0 14px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+body[data-theme="aura-clash"] .codex-quick-grid {
+  gap: 18px !important;
+}
+#acStep3TogglesSlot {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+@media (max-width: 900px) {
+  #acStep3TogglesSlot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Unified "🎛️ Thông số chung" block in Tab 3: 4 Flash-Step <aura-toggle> cards + Ki-Aura fields */
+.ac-srt-toggles-shell {
+  position: relative;
+  z-index: 6;
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+.ac-srt-toggles-shell:has(.aura-hot),
+.ac-srt-toggles-shell:hover {
+  z-index: 45;
+}
+#acSrtCommonTogglesSlot,
+#acSrtStyleTogglesSlot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#acSrtCommonTogglesSlot aura-toggle.is-dimmed,
+#acSrtStyleTogglesSlot aura-toggle.is-dimmed {
+  opacity: 0.44;
+  filter: saturate(0.35);
+  pointer-events: none;
+  transition: opacity 0.18s ease, filter 0.18s ease;
+}
+html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell :is(#elsttCommonTogglesRow, #elsttStyleTogglesRow) {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 6 !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin: 0 !important;
+  opacity: 0 !important;
+}
+html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell :is(#elsttCommonTogglesRow, #elsttStyleTogglesRow) .elstt-chip {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  cursor: pointer !important;
+}
+html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell :is(#elsttCommonTogglesRow, #elsttStyleTogglesRow) .elstt-chip.is-dimmed {
+  cursor: not-allowed !important;
+}
+@media (max-width: 640px) {
+  #acSrtCommonTogglesSlot,
+  #acSrtStyleTogglesSlot,
+  html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell :is(#elsttCommonTogglesRow, #elsttStyleTogglesRow) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+body[data-theme="aura-clash"] .elstt-common-params {
+  position: relative;
+  overflow: visible !important;
+  padding: 10px 12px 12px !important;
+  border-radius: 13px !important;
+  background: linear-gradient(155deg, rgba(16, 20, 42, 0.88), rgba(10, 13, 28, 0.92)) !important;
+  border: 1px solid color-mix(in srgb, var(--ac-pri, #a84dff) 34%, rgba(186, 206, 255, 0.18)) !important;
+  box-shadow: inset 0 1px 0 rgba(226, 236, 255, 0.1), 0 0 18px -8px var(--ac-glow-soft, rgba(168, 72, 255, 0.35));
+  transition: border-color 0.2s ease, box-shadow 0.22s ease;
+}
+body[data-theme="aura-clash"] .elstt-common-params::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--ac-pri, #a84dff), var(--ac-sec, #f056ff), transparent);
+  background-size: 200% 100%;
+  animation: elsttAuraRail 5s linear infinite;
+  pointer-events: none;
+}
+body[data-theme="aura-clash"] .elstt-common-params:hover,
+body[data-theme="aura-clash"] .elstt-common-params:focus-within {
+  border-color: color-mix(in srgb, var(--ac-pri, #a84dff) 58%, rgba(186, 206, 255, 0.24)) !important;
+  box-shadow: inset 0 1px 0 rgba(226, 236, 255, 0.14), 0 0 24px -6px var(--ac-glow-soft, rgba(168, 72, 255, 0.48));
+}
+body[data-theme="aura-clash"] .elstt-common-params > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.02em;
+  color: var(--ac-hot, #fae8ff) !important;
+  padding: 2px 0;
+  user-select: none;
+}
+body[data-theme="aura-clash"] .elstt-common-params > summary::-webkit-details-marker {
+  display: none;
+}
+body[data-theme="aura-clash"] .elstt-common-params > summary::after {
+  content: "▾";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--ac-sec, #f056ff);
+  background: color-mix(in srgb, var(--ac-pri, #a84dff) 18%, rgba(12, 16, 34, 0.9));
+  border: 1px solid color-mix(in srgb, var(--ac-pri, #a84dff) 42%, transparent);
+  box-shadow: 0 0 10px -2px var(--ac-glow-soft, rgba(168, 72, 255, 0.45));
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+}
+body[data-theme="aura-clash"] .elstt-common-params:not([open]) > summary::after {
+  transform: rotate(-90deg);
+}
+body[data-theme="aura-clash"] .elstt-common-params[open] > .elstt-adv-body {
+  animation: acCommonReveal 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes acCommonReveal {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+body[data-theme="aura-clash"] .elstt-aura-field {
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(11, 14, 29, 0.76);
+  border: 1px solid rgba(186, 206, 255, 0.15);
+  transition: border-color 0.18s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+body[data-theme="aura-clash"] .elstt-aura-field:hover {
+  border-color: color-mix(in srgb, var(--ac-pri, #a84dff) 45%, transparent);
+}
+body[data-theme="aura-clash"] .elstt-aura-field:focus-within {
+  border-color: var(--ac-pri, #a84dff);
+  box-shadow: 0 0 18px -4px var(--ac-glow-soft, rgba(168, 72, 255, 0.52)), inset 0 0 12px color-mix(in srgb, var(--ac-pri, #a84dff) 12%, transparent);
+  transform: translateY(-1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-theme="aura-clash"] .elstt-common-params::before,
+  body[data-theme="aura-clash"] .elstt-common-params[open] > .elstt-adv-body {
+    animation: none !important;
+  }
+  body[data-theme="aura-clash"] .elstt-common-params > summary::after,
+  body[data-theme="aura-clash"] .elstt-aura-field {
+    transition: none !important;
+  }
+}
+#acStep3ActionDeck {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 14px;
+}
+#acBuildActionRow {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+#acBuildActionRow aura-button {
+  min-width: min(224px, 100%);
+  max-width: 100%;
+}
+#acTimelineZoomSliderSlot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: min(218px, 100%);
+  max-width: 100%;
+  vertical-align: middle;
+}
+.ac-zoom-lbl {
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0.85;
+  flex: none;
+}
+#acTimelineHoldNasSlot {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+#acTimelineCapcutBtnSlot {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+#acTimelineCapcutBtnSlot aura-button {
+  min-width: min(152px, 100%);
+  max-width: 100%;
+}
+#acCopyPathSlot {
+  margin-top: 8px;
+}
+.ac-copy-hint {
+  font-size: 11px;
+  color: var(--ac-ink-dim);
+  margin: 8px 0 4px;
+  letter-spacing: 0.03em;
+}
+#acCleanupHoldSlot {
+  margin-top: 8px;
+}
+
+/* Floating Cut-in Toast Dock */
+#auraToastDock {
+  position: fixed;
+  right: 18px;
+  bottom: 42px;
+  width: min(410px, calc(100vw - 28px));
+  z-index: 1650;
+  pointer-events: none;
+}
+#auraToastDock aura-toast {
+  pointer-events: none;
+}
+#auraToastDock aura-toast[data-open="true"] {
+  pointer-events: auto;
+}
+body[data-theme="atelier"] #auraToastDock {
+  display: none !important;
+}
+
+/* ========================================================================= */
+/* CẤU HÌNH STUDIO MODAL (#settingsModalOverlay) — MIDNIGHT DOJO REDESIGN    */
+/* ========================================================================= */
+body[data-theme="aura-clash"] .modal-backdrop-3d {
+  background: rgba(4, 6, 15, 0.80) !important;
+  backdrop-filter: blur(12px) !important;
+  padding: 16px !important;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .studio-settings-layout {
+  background: linear-gradient(155deg, rgba(16, 20, 38, 0.98), rgba(9, 11, 22, 0.99)) !important;
+  border: 1.5px solid color-mix(in srgb, var(--ac-pri) 36%, rgba(186, 206, 255, 0.20)) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.85), 0 0 36px var(--ac-glow-soft), inset 0 1px 0 rgba(226, 236, 255, 0.12) !important;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .studio-settings-layout .settings-header-3d {
+  background: rgba(17, 21, 40, 0.96) !important;
+  border-bottom: 1px solid rgba(186, 206, 255, 0.14) !important;
+  padding: 12px 20px !important;
+}
+body[data-theme="aura-clash"] .studio-settings-topbar {
+  background: rgba(11, 14, 28, 0.92) !important;
+  border-bottom: 1px solid rgba(186, 206, 255, 0.14) !important;
+  padding: 8px 18px 0 !important;
+}
+body[data-theme="aura-clash"] .studio-tool {
+  color: #9aa3c4 !important;
+  border-radius: 10px 10px 0 0 !important;
+}
+body[data-theme="aura-clash"] .studio-tool:hover {
+  color: #ffffff !important;
+  background: color-mix(in srgb, var(--ac-pri) 10%, transparent) !important;
+}
+body[data-theme="aura-clash"] .studio-tool[aria-selected="true"] {
+  color: var(--ac-hot) !important;
+  background: color-mix(in srgb, var(--ac-pri) 16%, transparent) !important;
+}
+body[data-theme="aura-clash"] .studio-tool[aria-selected="true"]::after {
+  background: var(--ac-grad) !important;
+  box-shadow: 0 0 12px var(--ac-glow);
+  height: 3px !important;
+}
+body[data-theme="aura-clash"] .studio-mode-switch {
+  background: rgba(8, 10, 20, 0.88) !important;
+  border: 1px solid rgba(186, 206, 255, 0.22) !important;
+}
+body[data-theme="aura-clash"] .studio-mode-switch button {
+  color: #aeb7d6 !important;
+}
+body[data-theme="aura-clash"] .studio-mode-switch button[aria-pressed="true"] {
+  background: var(--ac-grad) !important;
+  color: var(--ac-cta-fg) !important;
+  box-shadow: 0 0 12px var(--ac-glow-soft) !important;
+}
+body[data-theme="aura-clash"] .studio-inspector-head {
+  background: rgba(14, 17, 34, 0.92) !important;
+  border-bottom: 1px solid rgba(186, 206, 255, 0.14) !important;
+  padding: 12px 20px 0 !important;
+}
+body[data-theme="aura-clash"] #studioInspectorTabs button {
+  color: #9aa3c4 !important;
+}
+body[data-theme="aura-clash"] #studioInspectorTabs button:hover {
+  color: #eef1ff !important;
+}
+body[data-theme="aura-clash"] #studioInspectorTabs button[aria-selected="true"] {
+  color: var(--ac-hot) !important;
+  border-bottom-color: var(--ac-pri) !important;
+}
+body[data-theme="aura-clash"] .studio-instant-banner {
+  background: color-mix(in srgb, var(--ac-pri) 14%, rgba(12, 16, 32, 0.92)) !important;
+  border-color: color-mix(in srgb, var(--ac-pri) 46%, transparent) !important;
+  color: var(--ac-hot) !important;
+}
+
+/* Fix legacy toggle-pill-3d / atelier-build-toggles cyan-trough border glitches */
+body[data-theme="aura-clash"] input[type="checkbox"],
+body[data-theme="aura-clash"] input[type="range"] {
+  accent-color: var(--ac-pri);
+}
+body[data-theme="aura-clash"] .atelier-build-toggles {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+}
+body[data-theme="aura-clash"] .toggle-pill-3d,
+body[data-theme="aura-clash"] .atelier-build-toggles .toggle-pill-3d {
+  display: inline-flex !important;
+  width: auto !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  padding: 8px 13px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(186, 206, 255, 0.22) !important;
+  background: rgba(16, 21, 42, 0.88) !important;
+  box-shadow: none !important;
+  color: #e5ebff !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+body[data-theme="aura-clash"] .toggle-pill-3d:hover {
+  border-color: var(--ac-pri) !important;
+}
+body[data-theme="aura-clash"] .toggle-pill-3d:has(input:checked) {
+  border-color: color-mix(in srgb, var(--ac-pri) 62%, transparent) !important;
+  background: color-mix(in srgb, var(--ac-pri) 14%, rgba(16, 21, 42, 0.94)) !important;
+  color: #ffffff !important;
+}
+body[data-theme="aura-clash"] .chip-3d {
+  border: 1px solid rgba(186, 206, 255, 0.22) !important;
+  background: rgba(15, 19, 38, 0.90) !important;
+  color: #cfd8f6 !important;
+  border-radius: 9px !important;
+  box-shadow: none !important;
+}
+body[data-theme="aura-clash"] .chip-3d:hover {
+  border-color: var(--ac-pri) !important;
+  color: #ffffff !important;
+}
+body[data-theme="aura-clash"] .chip-3d.selected {
+  border-color: var(--ac-pri) !important;
+  background: color-mix(in srgb, var(--ac-pri) 20%, rgba(15, 19, 38, 0.96)) !important;
+  color: var(--ac-hot) !important;
+  box-shadow: 0 0 12px var(--ac-glow-soft) !important;
+}
+
+/* Clean flat recessed card & skill hierarchy inside Studio Settings */
+body[data-theme="aura-clash"] #settingsModalOverlay .studio-settings-layout .settings-body-3d {
+  background: transparent !important;
+  padding: 18px 22px 28px !important;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .studio-settings-layout .stg-pane .card-3d {
+  background: rgba(16, 20, 39, 0.78) !important;
+  border: 1px solid rgba(186, 206, 255, 0.15) !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+  padding: 16px 18px !important;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .studio-settings-layout .stg-pane > .card-3d {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .studio-settings-layout .subcard-3d {
+  background: rgba(10, 13, 27, 0.78) !important;
+  border: 1px solid rgba(186, 206, 255, 0.12) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  padding: 14px 16px !important;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .skill-card {
+  background: rgba(13, 17, 34, 0.90) !important;
+  border: 1px solid rgba(186, 206, 255, 0.16) !important;
+  border-radius: 14px !important;
+  padding: 14px 16px !important;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .skill-card.is-enabled {
+  border-color: rgba(186, 206, 255, 0.24) !important;
+  border-left: 3px solid var(--ac-pri) !important;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .stg-accordion {
+  background: rgba(14, 18, 36, 0.88) !important;
+  border: 1px solid rgba(186, 206, 255, 0.16) !important;
+  border-radius: 14px !important;
+  padding: 12px 14px !important;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .stg-accordion > summary {
+  color: var(--ac-hot) !important;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .studio-settings-layout .settings-preview-3d {
+  background: rgba(10, 13, 27, 0.95) !important;
+  border-right: 1px solid rgba(186, 206, 255, 0.14) !important;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .studio-preview-context {
+  border-left: 2px solid var(--ac-pri) !important;
+  color: #c5cde8 !important;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .settings-preview-stage {
+  border: 1px solid color-mix(in srgb, var(--ac-pri) 36%, rgba(186, 206, 255, 0.22));
+  border-radius: 10px !important;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .param-row-3d .track-3d {
+  background: rgba(8, 10, 20, 0.92) !important;
+  border: 1px solid rgba(186, 206, 255, 0.16) !important;
+  box-shadow: none !important;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .param-row-3d .fill-3d {
+  background: var(--ac-grad) !important;
+}
+
+/* ========================================================================= */
+/* 📚 KHO B-ROLL CHUNG & THUỘC TÍNH (#sourceLibraryDialog) — MIDNIGHT DOJO   */
+/* ========================================================================= */
+body[data-theme="aura-clash"] #sourceLibraryDialog {
+  margin: auto !important;
+  width: min(1240px, calc(100vw - 36px)) !important;
+  max-height: calc(100dvh - 36px) !important;
+  padding: 0 !important;
+  border-radius: 20px !important;
+  background: linear-gradient(155deg, rgba(16, 20, 38, 0.98), rgba(9, 11, 22, 0.99)) !important;
+  border: 1.5px solid color-mix(in srgb, var(--ac-pri) 36%, rgba(186, 206, 255, 0.22)) !important;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.84), 0 0 36px var(--ac-glow-soft) !important;
+  color: var(--ac-ink) !important;
+}
+body[data-theme="aura-clash"] #sourceLibraryDialog::backdrop {
+  background: rgba(4, 6, 15, 0.80) !important;
+  backdrop-filter: blur(12px) !important;
+}
+body[data-theme="aura-clash"] #sourceLibraryDialog .source-library-dialog-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin: 0 !important;
+  padding: 14px 22px;
+  background: rgba(14, 18, 36, 0.95);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(186, 206, 255, 0.14);
+}
+body[data-theme="aura-clash"] #sourceLibraryAuditHost {
+  padding: 14px 22px 0;
+  margin-bottom: 0 !important;
+}
+body[data-theme="aura-clash"] #sourceLibraryRoot {
+  padding: 14px 22px 24px;
+}
+
+/* Scope source-app & #sourceLibraryDialog tokens & B-roll Library cards to Midnight Dojo */
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog, .sw-dialog) {
+  --sw-gold: var(--ac-pri);
+  --sw-ink: #eef1ff;
+  --sw-muted: #9aa3c4;
+  --sw-line: rgba(186, 206, 255, 0.18);
+  --sw-mint: #34d399;
+  --sw-glass: rgba(15, 19, 38, 0.86);
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-panel {
+  background: rgba(16, 20, 39, 0.84) !important;
+  border: 1px solid rgba(186, 206, 255, 0.16) !important;
+  border-radius: 16px !important;
+  box-shadow: inset 0 1px 0 rgba(226, 236, 255, 0.08) !important;
+}
+body[data-theme="aura-clash"] #sourceLibraryAuditHost .subcard-3d,
+body[data-theme="aura-clash"] #sourceLibraryAuditHost .card-3d {
+  background: rgba(14, 18, 36, 0.88) !important;
+  border: 1px solid rgba(186, 206, 255, 0.16) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-library-header {
+  padding: 18px 20px !important;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-library-header .sw-title {
+  font-family: inherit !important;
+  font-size: 21px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  margin: 0 0 6px !important;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-library-header .sw-title em {
+  color: var(--ac-sec) !important;
+  font-style: normal;
+  text-shadow: 0 0 14px var(--ac-glow);
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-metrics {
+  gap: 12px;
+  margin: 16px 0 2px;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-metric {
+  background: rgba(10, 13, 27, 0.86);
+  border: 1px solid rgba(186, 206, 255, 0.14);
+  border-left: 3px solid var(--ac-pri);
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-metric strong {
+  color: #ffffff;
+  font-size: 24px;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-sku {
+  border-radius: 15px !important;
+  padding: 18px !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-sku:hover {
+  border-color: color-mix(in srgb, var(--ac-pri) 46%, transparent) !important;
+  box-shadow: 0 0 22px var(--ac-glow-soft) !important;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-sku-total {
+  color: var(--ac-sec) !important;
+  text-shadow: 0 0 14px var(--ac-glow-soft);
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-bar {
+  height: 5px;
+  background: rgba(186, 206, 255, 0.12);
+  border-radius: 999px;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-bar > span {
+  background: var(--ac-grad);
+  border-radius: 999px;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-bar-button {
+  color: #cbd5f0;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-bar-button:hover {
+  color: var(--ac-hot);
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog, .sw-dialog) .sw-button {
+  background: rgba(20, 25, 48, 0.92);
+  border: 1.5px solid rgba(186, 206, 255, 0.24);
+  color: #eef1ff;
+  border-radius: 10px;
+  box-shadow: 0 2.5px 0 var(--ac-shadow-ink);
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog, .sw-dialog) .sw-button:hover:not(:disabled) {
+  border-color: var(--ac-pri);
+  background: color-mix(in srgb, var(--ac-pri) 14%, rgba(20, 25, 48, 0.96));
+  box-shadow: 0 2.5px 0 var(--ac-shadow-ink), 0 0 14px var(--ac-glow-soft);
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog, .sw-dialog) .sw-button.primary {
+  background: var(--ac-grad) !important;
+  color: var(--ac-cta-fg) !important;
+  border-color: color-mix(in srgb, var(--ac-sec) 70%, #ffffff) !important;
+  box-shadow: 0 2.5px 0 var(--ac-shadow-ink), 0 0 16px var(--ac-glow-soft) !important;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) :is(input[type="search"], input[type="text"], select) {
+  background: rgba(9, 11, 22, 0.92) !important;
+  border: 1.5px solid rgba(186, 206, 255, 0.22) !important;
+  border-radius: 10px !important;
+  color: #eef1ff !important;
+  padding: 9px 12px !important;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) :is(input[type="search"], input[type="text"], select):focus {
+  border-color: var(--ac-pri) !important;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ac-glow-soft);
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-card {
+  background: rgba(11, 14, 28, 0.90);
+  border: 1px solid rgba(186, 206, 255, 0.18);
+  border-radius: 13px;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-card:hover {
+  border-color: color-mix(in srgb, var(--ac-pri) 46%, transparent);
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-card.selected {
+  border-color: var(--ac-pri);
+  box-shadow: 0 0 0 1px var(--ac-pri), 0 0 18px var(--ac-glow-soft);
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-management {
+  background: rgba(10, 13, 27, 0.84);
+  border: 1px solid rgba(186, 206, 255, 0.16);
+  border-radius: 14px;
+  padding: 12px 16px;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-term {
+  background: rgba(18, 23, 44, 0.92);
+  border: 1px solid rgba(186, 206, 255, 0.20);
+  border-radius: 999px;
+  padding: 5px 11px;
+  color: #dce4ff;
+}
+body[data-theme="aura-clash"] :is(.source-app, #sourceLibraryDialog) .sw-term button {
+  color: var(--ac-sec);
+  font-weight: 700;
+}
+body[data-theme="aura-clash"] .sw-dialog {
+  margin: auto !important;
+  background: linear-gradient(155deg, rgba(16, 20, 38, 0.98), rgba(9, 11, 22, 0.99)) !important;
+  border: 1.5px solid color-mix(in srgb, var(--ac-pri) 38%, rgba(186, 206, 255, 0.24)) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.86), 0 0 32px var(--ac-glow-soft) !important;
+}
+body[data-theme="aura-clash"] .sw-dialog::backdrop {
+  background: rgba(4, 6, 15, 0.80) !important;
+  backdrop-filter: blur(12px) !important;
+}
+body[data-theme="aura-clash"] .sw-dialog h2 {
+  font-family: inherit !important;
+  font-weight: 800 !important;
+  font-size: 20px !important;
+  color: #ffffff;
+}
+body[data-theme="aura-clash"] .sw-tax-mode-card,
+body[data-theme="aura-clash"] .sw-tax-pill,
+body[data-theme="aura-clash"] .sw-tax-quick-chip {
+  background: rgba(15, 19, 38, 0.90) !important;
+  border-color: rgba(186, 206, 255, 0.22) !important;
+  color: #dce4ff !important;
+}
+body[data-theme="aura-clash"] .sw-tax-mode-card[aria-checked="true"],
+body[data-theme="aura-clash"] .sw-tax-pill.is-active {
+  background: color-mix(in srgb, var(--ac-pri) 20%, rgba(15, 19, 38, 0.96)) !important;
+  border-color: var(--ac-pri) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 12px var(--ac-glow-soft);
+}
+
+/* ========================================================================= */
+/* FULL-AUDIT REMEDIATION: CATALOG CARDS, HISTORY, HEADER, SUBTABS, TABLES   */
+/* ========================================================================= */
+
+/* 1. Catalog items in Chuyển cảnh / Bộ lọc màu & Da / Hiệu ứng + cube-logo */
+body[data-theme="aura-clash"] .cat-item-3d {
+  background: rgba(14, 18, 36, 0.90) !important;
+  border: 1.5px solid rgba(186, 206, 255, 0.18) !important;
+  box-shadow: 0 2px 0 var(--ac-shadow-ink) !important;
+  color: #eef1ff !important;
+}
+body[data-theme="aura-clash"] .cat-item-3d:hover {
+  border-color: color-mix(in srgb, var(--ac-pri) 58%, transparent) !important;
+}
+body[data-theme="aura-clash"] .cat-item-3d.selected {
+  background: color-mix(in srgb, var(--ac-pri) 22%, rgba(14, 18, 36, 0.96)) !important;
+  border-color: var(--ac-pri) !important;
+  box-shadow: 0 0 0 1px var(--ac-pri), 0 0 16px var(--ac-glow-soft) !important;
+  color: #ffffff !important;
+}
+body[data-theme="aura-clash"] .cube-logo {
+  box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 14px var(--ac-glow-soft) !important;
+  border-color: color-mix(in srgb, var(--ac-pri) 45%, rgba(229, 201, 60, 0.65)) !important;
+}
+
+/* 2. History Accordion (Kết quả dựng & bàn giao) layout & unstretched buttons */
+body[data-theme="aura-clash"] #editorBuildHistory > div {
+  align-items: flex-start !important;
+}
+body[data-theme="aura-clash"] #editorBuildHistory > div > div:last-child {
+  align-items: flex-start !important;
+}
+body[data-theme="aura-clash"] #editorBuildHistory > div .btn-3d {
+  align-self: flex-start !important;
+  min-height: 34px !important;
+}
+body[data-theme="aura-clash"] .audit-batch-tab {
+  background: rgba(14, 18, 36, 0.88) !important;
+  border: 1px solid rgba(186, 206, 255, 0.18) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+  margin-bottom: 10px !important;
+}
+body[data-theme="aura-clash"] .audit-batch-tab.is-open {
+  border-color: color-mix(in srgb, var(--ac-pri) 58%, transparent) !important;
+}
+body[data-theme="aura-clash"] .audit-batch-header {
+  display: flex !important;
+  width: 100% !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding: 12px 16px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ac-ink) !important;
+  font: inherit !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+body[data-theme="aura-clash"] .audit-batch-header:hover {
+  background: color-mix(in srgb, var(--ac-pri) 10%, transparent) !important;
+}
+body[data-theme="aura-clash"] .audit-batch-body {
+  padding: 16px !important;
+  border-top: 1px solid rgba(186, 206, 255, 0.14) !important;
+  background: rgba(9, 12, 24, 0.65) !important;
+}
+
+/* 3. Header Workstation card (Máy trạm của tôi), Popover & Date card */
+body[data-theme="aura-clash"] .atelier-welcome,
+body[data-theme="aura-clash"] .atelier-welcome-copy,
+body[data-theme="aura-clash"] .atelier-welcome-tools {
+  min-width: 0;
+  max-width: 100%;
+}
+body[data-theme="aura-clash"] .atelier-environment-compact {
+  position: relative !important;
+  padding: 12px 15px !important;
+  border-radius: 14px !important;
+  min-height: 92px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  align-self: stretch;
+  z-index: 30;
+}
+body[data-theme="aura-clash"] .atelier-environment-compact h2 {
+  font-size: 14px !important;
+  line-height: 1.3 !important;
+  margin: 0 !important;
+}
+body[data-theme="aura-clash"] .atelier-environment-compact .atelier-environment-title {
+  white-space: nowrap;
+}
+body[data-theme="aura-clash"] .atelier-environment-compact .atelier-environment-title small {
+  font-size: 10.5px !important;
+  color: var(--ac-muted) !important;
+  margin-top: 2px;
+}
+body[data-theme="aura-clash"] .atelier-environment-compact .atelier-menu-icon {
+  border-color: color-mix(in srgb, var(--ac-pri) 46%, transparent) !important;
+  background: color-mix(in srgb, var(--ac-pri) 10%, transparent) !important;
+}
+body[data-theme="aura-clash"] .atelier-environment-compact .atelier-menu-icon i {
+  background: var(--ac-hot) !important;
+}
+body[data-theme="aura-clash"] .atelier-environment-compact #localCapcutBadge {
+  max-width: 100%;
+  font-size: 10.5px;
+  line-height: 1.35;
+  white-space: normal;
+  margin-top: 7px;
+  padding: 3px 9px;
+}
+body[data-theme="aura-clash"] .atelier-environment-compact .atelier-environment-reveal {
+  position: absolute !important;
+  top: calc(100% + 10px) !important;
+  right: 0 !important;
+  width: min(440px, calc(100vw - 44px)) !important;
+  border: 1.5px solid color-mix(in srgb, var(--ac-pri) 38%, rgba(186, 206, 255, 0.24)) !important;
+  border-radius: 14px !important;
+  background: linear-gradient(155deg, rgba(16, 20, 40, 0.98), rgba(9, 11, 24, 0.99)) !important;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.85), 0 0 28px var(--ac-glow-soft) !important;
+  z-index: 60 !important;
+}
+body[data-theme="aura-clash"] .atelier-environment-compact .atelier-environment-reveal[data-placement="top"] {
+  top: auto !important;
+  bottom: calc(100% + 10px) !important;
+}
+body[data-theme="aura-clash"] .atelier-environment-fields {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  margin-bottom: 16px;
+}
+body[data-theme="aura-clash"] .atelier-environment-fields .field-group {
+  background: rgba(11, 14, 28, 0.90) !important;
+  border: 1px solid rgba(186, 206, 255, 0.16) !important;
+}
+body[data-theme="aura-clash"] .atelier-day {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  padding: 11px 14px !important;
+}
+body[data-theme="aura-clash"] .atelier-day #recentWorkingDatesSel {
+  max-width: 100% !important;
+  width: 100% !important;
+  font-size: 12px !important;
+  padding: 6px 26px 6px 10px !important;
+}
+
+/* 4. Settings Subtab Layouts + Table/Card Parity */
+body[data-theme="aura-clash"] #stgPane_presentation div[style*="grid-template-columns:1fr 1fr 1fr"]:has(> input[data-preview-position]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  min-width: 0;
+  max-width: 100%;
+}
+body[data-theme="aura-clash"] #stgPane_presentation div[style*="grid-template-columns:1fr 1fr 1fr"] {
+  min-width: 0;
+  max-width: 100%;
+}
+body[data-theme="aura-clash"] #stgPane_presentation div[style*="grid-template-columns:1fr 1fr 1fr"] > * {
+  min-width: 0;
+}
+body[data-theme="aura-clash"] #stgPane_presentation div[style*="grid-template-columns:1fr 1fr 1fr"] input {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay #stgPane_auto div[style*="grid-template-columns:1fr 1fr auto"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto !important;
+  min-width: 0;
+  max-width: 100%;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay #stgPane_auto div[style*="grid-template-columns:1fr 1fr auto"] > div {
+  min-width: 0;
+  max-width: 100%;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay #stgPane_auto div[style*="display:flex"] :is(input, select) {
+  min-width: 0;
+  flex: 1 1 160px;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay #stgPane_auto button.btn-3d,
+body[data-theme="aura-clash"] #settingsModalOverlay #stgSavePresetBtn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+body[data-theme="aura-clash"] #settingsModalOverlay .codex-quick-grid .btn-3d {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+body[data-theme="aura-clash"] .table-3d {
+  width: 100%;
+  border-collapse: collapse;
+}
+body[data-theme="aura-clash"] .table-3d th {
+  background: rgba(11, 14, 28, 0.92) !important;
+  color: var(--ac-muted) !important;
+  border-color: rgba(186, 206, 255, 0.16) !important;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+body[data-theme="aura-clash"] .table-3d td {
+  background: rgba(15, 19, 38, 0.72) !important;
+  color: var(--ac-ink) !important;
+  border: 1px solid rgba(186, 206, 255, 0.14) !important;
+  box-shadow: none !important;
+  font-size: 12px;
+}
+body[data-theme="aura-clash"] .badge-3d {
+  font-size: 10px;
+  font-weight: 600;
+  border: 1px solid rgba(186, 206, 255, 0.22);
+  border-radius: 6px;
+  padding: 4px 8px;
+  box-shadow: none !important;
+}
+body[data-theme="aura-clash"] .atelier-pixel-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 17px;
+  border: 1px solid rgba(186, 206, 255, 0.18) !important;
+  border-radius: 13px;
+  background: rgba(14, 18, 36, 0.88) !important;
+  min-width: 0;
+  min-height: 174px;
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+body[data-theme="aura-clash"] .atelier-pixel-card:hover,
+body[data-theme="aura-clash"] .atelier-pixel-card:focus-visible {
+  border-color: color-mix(in srgb, var(--ac-pri) 58%, transparent) !important;
+  box-shadow: 0 0 20px var(--ac-glow-soft) !important;
+}
+body[data-theme="aura-clash"] .atelier-pixel-card h3 {
+  color: #f8fafc;
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 700;
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+body[data-theme="aura-clash"] .atelier-checklist-filters [aria-pressed="true"],
+body[data-theme="aura-clash"] .atelier-scene-modes [aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ac-pri) 20%, rgba(15, 19, 38, 0.96)) !important;
+  border-color: var(--ac-pri) !important;
+  color: var(--ac-hot) !important;
+  box-shadow: 0 0 12px var(--ac-glow-soft) !important;
+}
+
+/* ========================================================================= */
+/* BƯỚC 2 TỐI GIẢN: CHỌN VIDEO & PHÂN LOẠI + CHỌN VIDEO TRÊN NAS            */
+/* ========================================================================= */
+body[data-theme="aura-clash"] #m2ProductScopeMount,
+body[data-theme="aura-clash"] #sourceProfileDetail {
+  display: none !important;
+}
+body[data-theme="aura-clash"] .sw-nas-drawer {
+  background: rgba(10, 13, 27, 0.84) !important;
+  border: 1px solid rgba(186, 206, 255, 0.16) !important;
+  box-shadow: inset 0 1px 0 rgba(226, 236, 255, 0.05);
+}
+body[data-theme="aura-clash"] .sw-mini-card {
+  background: rgba(15, 19, 38, 0.90) !important;
+  border-color: rgba(186, 206, 255, 0.16) !important;
+}
+body[data-theme="aura-clash"] .sw-mini-card:hover {
+  border-color: var(--ac-pri) !important;
+  box-shadow: 0 0 14px var(--ac-glow-soft);
+}
+body[data-theme="aura-clash"] .sw-mini-btn.is-add {
+  background: color-mix(in srgb, var(--ac-pri) 16%, rgba(16, 20, 40, 0.94));
+  border-color: color-mix(in srgb, var(--ac-pri) 45%, transparent);
+  color: var(--ac-hot);
+}
+body[data-theme="aura-clash"] .sw-mini-btn.is-add:hover:not(:disabled) {
+  background: var(--ac-grad);
+  border-color: color-mix(in srgb, var(--ac-sec) 70%, #ffffff);
+  color: var(--ac-cta-fg);
+}
+body[data-theme="aura-clash"] .sw-button.is-active {
+  background: var(--ac-grad) !important;
+  border-color: color-mix(in srgb, var(--ac-sec) 70%, #ffffff) !important;
+  color: var(--ac-cta-fg) !important;
+  box-shadow: 0 0 14px var(--ac-glow-soft);
+}
+body[data-theme="aura-clash"] .sw-empty-line {
+  background: rgba(10, 14, 28, 0.56);
+  border-color: rgba(186, 206, 255, 0.18);
+  color: var(--ac-ink-dim);
+}
+
+/* ========================================================================= */
+/* THANH TIẾN TRÌNH AURA-METER TẠI 4 VỊ TRÍ XỬ LÝ THẬT                       */
+/* ========================================================================= */
+body[data-theme="aura-clash"] .wf-progress-wrap > progress.workflow-progress,
+body[data-theme="aura-clash"] #srcVibiProgressWrap > #srcVibiProgressBar,
+body[data-theme="aura-clash"] .fi-progress-box > progress.workflow-progress,
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-progress {
+  display: none !important;
+}
+body[data-theme="aura-clash"] .ac-progress-meter-slot {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 24px 0 12px;
+  overflow: visible !important;
+}
+body[data-theme="aura-clash"] #workflowTaskPanel .ac-progress-meter-slot {
+  margin: 46px 0 18px;
+}
+body[data-theme="aura-clash"] .ac-progress-meter-slot[hidden] {
+  display: none !important;
+}
+body[data-theme="aura-clash"] #workflowTaskPanel,
+body[data-theme="aura-clash"] .wf-progress-wrap,
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-canvas-body,
+body[data-theme="aura-clash"] #srcVibiProgressWrap,
+body[data-theme="aura-clash"] #folderIntakePanel .fi-progress-box {
+  overflow: visible !important;
+  min-width: 0;
+  max-width: 100%;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-canvas {
+  overflow: visible !important;
+  contain: layout;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ========================================================================= */
+/* TOÀN BỘ TAB & MODAL: HIỆU ỨNG HÒA SẮC NGUYÊN TỐ & KINETIC HOVER ĐỒNG BỘ   */
+/* ========================================================================= */
+body[data-theme="aura-clash"] :is(.btn-primary-3d, #btnSaveAudioScript, #btnSaveSettings, #btnSaveAiConfig, #embTlPlayBtn, .sw-button.primary) {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.16s cubic-bezier(0.2, 1.5, 0.4, 1), box-shadow 0.18s ease, filter 0.18s ease !important;
+}
+body[data-theme="aura-clash"] :is(.btn-primary-3d, #btnSaveAudioScript, #btnSaveSettings, #btnSaveAiConfig, #embTlPlayBtn, .sw-button.primary)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 22%, rgba(255, 255, 255, 0.36) 48%, transparent 72%);
+  transform: translateX(-130%);
+  transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1);
+  pointer-events: none;
+}
+body[data-theme="aura-clash"] :is(.btn-primary-3d, #btnSaveAudioScript, #btnSaveSettings, #btnSaveAiConfig, #embTlPlayBtn, .sw-button.primary):hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 0 22px var(--ac-glow), inset 0 1px 0 rgba(255, 255, 255, 0.34) !important;
+  filter: brightness(1.06);
+}
+body[data-theme="aura-clash"] :is(.btn-primary-3d, #btnSaveAudioScript, #btnSaveSettings, #btnSaveAiConfig, #embTlPlayBtn, .sw-button.primary):hover:not(:disabled)::after {
+  transform: translateX(130%);
+}
+body[data-theme="aura-clash"] :is(
+  #sourceLibraryDialog .sw-metric,
+  #sourceLibraryDialog .sw-card,
+  #settingsModalOverlay .skill-card,
+  #settingsModalOverlay .studio-settings-layout .subcard-3d,
+  #m2ScriptListBox .unified-profile-btn,
+  #embeddedTimelineWorkbench .emb-tl-draft-card,
+  #createAdvancedDrawer .btn-3d,
+  #editorBuildHistory .subcard-3d
+) {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.16s ease;
+}
+body[data-theme="aura-clash"] :is(
+  #sourceLibraryDialog .sw-metric,
+  #sourceLibraryDialog .sw-card,
+  #settingsModalOverlay .skill-card,
+  #m2ScriptListBox .unified-profile-btn,
+  #embeddedTimelineWorkbench .emb-tl-draft-card
+):hover {
+  border-color: color-mix(in srgb, var(--ac-pri) 58%, rgba(186, 206, 255, 0.3)) !important;
+  box-shadow: 0 0 18px var(--ac-glow-soft), inset 0 1px 0 rgba(226, 236, 255, 0.12) !important;
+}
+body[data-theme="aura-clash"] #createAdvancedDrawer .btn-3d:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--ac-pri) 62%, #ffffff) !important;
+  box-shadow: 0 0 16px var(--ac-glow-soft) !important;
+  transform: translateY(-1px);
+}
+
+/* ========================================================================= */
+/* TAB 1 FULL-WIDTH STUDIO FLOW — ELIMINATE LEFT SIDEBAR DEAD VOID           */
+/* ========================================================================= */
+body[data-theme="aura-clash"] .unified-mode-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+/* Top Horizontal Article Strip (.unified-mode-sidebar) */
+body[data-theme="aura-clash"] .unified-mode-sidebar {
+  padding: 13px 16px;
+  gap: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--ac-pri) 34%, var(--ac-line)) !important;
+}
+body[data-theme="aura-clash"] .unified-mode-sidebar > .sw-between {
+  gap: 10px;
+  align-items: center;
+}
+body[data-theme="aura-clash"] #m2ScriptListBox.sw-profile-list {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 10px;
+  max-height: 216px;
+  overflow-y: auto;
+  margin-top: 2px !important;
+  padding: 2px 4px 4px 2px !important;
+}
+body[data-theme="aura-clash"] #m2ScriptListBox .sw-profile-empty {
+  grid-column: 1 / -1;
+  padding: 12px 16px;
+  text-align: center;
+  border: 1px dashed rgba(186, 206, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(10, 13, 27, 0.45);
+}
+
+/* Compact crisp article cards (override 174px min-height from .atelier-pixel-card) */
+body[data-theme="aura-clash"] #m2ScriptListBox .unified-profile-item.atelier-pixel-card {
+  min-height: 0 !important;
+  padding: 8px 12px !important;
+  border-radius: 12px !important;
+  align-items: center;
+  gap: 8px;
+}
+body[data-theme="aura-clash"] #m2ScriptListBox .unified-profile-btn {
+  gap: 4px;
+  padding: 2px 0;
+}
+body[data-theme="aura-clash"] #m2ScriptListBox .unified-profile-btn strong {
+  margin: 0 !important;
+  font-size: 13px !important;
+  line-height: 1.35 !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+body[data-theme="aura-clash"] #m2ScriptListBox .unified-profile-item.is-active {
+  border-color: var(--ac-pri) !important;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--ac-pri) 16%, rgba(16, 20, 40, 0.94)),
+    rgba(11, 14, 28, 0.94)
+  ) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ac-pri) 55%, transparent), 0 0 18px var(--ac-glow-soft) !important;
+}
+body[data-theme="aura-clash"] #m2ScriptListBox .unified-profile-item.is-build-checked {
+  box-shadow: inset 3px 0 0 var(--ac-sec) !important;
+}
+body[data-theme="aura-clash"] #m2ScriptListBox .unified-profile-item.is-active.is-build-checked {
+  box-shadow: inset 3px 0 0 var(--ac-sec), 0 0 0 1px color-mix(in srgb, var(--ac-pri) 55%, transparent), 0 0 18px var(--ac-glow-soft) !important;
+}
+
+/* Compact Horizontal Batch Drawer (#m2BatchDrawer) */
+body[data-theme="aura-clash"] #m2BatchDrawer {
+  margin-top: 0 !important;
+  padding: 8px 12px;
+}
+body[data-theme="aura-clash"] #m2BatchDrawer[open] > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px !important;
+}
+body[data-theme="aura-clash"] #m2BatchDrawer .unified-select-toolbar {
+  flex: 1 1 260px;
+  margin-bottom: 0 !important;
+}
+body[data-theme="aura-clash"] #m2BatchDrawer .toggle-pill-3d {
+  margin-bottom: 0 !important;
+}
+body[data-theme="aura-clash"] #m2BatchBuildFooter {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(186, 206, 255, 0.14);
+}
+body[data-theme="aura-clash"] #m2BatchBuildFooter .atelier-selection-footer {
+  margin: 0 !important;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+body[data-theme="aura-clash"] #m2BatchBuildFooter .m2-readiness-box {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
+  flex: 1 1 240px;
+}
+body[data-theme="aura-clash"] #m2BatchBuildFooter #btnBuildRealCapcut {
+  width: auto !important;
+  min-width: 220px;
+}
+
+/* Step 1 Balanced 2-Column Body at Full Width */
+@media (min-width: 981px) {
+  body[data-theme="aura-clash"] .mode-step-card > .codex-quick-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(420px, 470px);
+  }
+  body[data-theme="aura-clash"] #srcSmartSuggestBadge {
+    max-width: 360px;
+  }
+}
+body[data-theme="aura-clash"] .step1-io-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+  gap: 14px;
+  margin-top: 6px;
+  align-items: stretch;
+}
+body[data-theme="aura-clash"] .step1-audio-col,
+body[data-theme="aura-clash"] .step1-script-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+body[data-theme="aura-clash"] .step1-audio-col > .create-advanced-drawer {
+  margin-top: 0 !important;
+}
+body[data-theme="aura-clash"] .step1-script-col #srcScriptTextarea {
+  flex: 1 1 auto;
+  min-height: 92px;
+  resize: vertical;
+}
+@media (max-width: 980px) {
+  body[data-theme="aura-clash"] .step1-io-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Step 2 & Step 3 Full-Width Refinement */
+body[data-theme="aura-clash"] .mode-step-card {
+  border-top: 1px solid color-mix(in srgb, var(--ac-pri) 24%, var(--ac-line)) !important;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-empty {
+  min-height: 144px;
+  padding: 20px;
+}
+@media (min-width: 1240px) {
+  body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-grid,
+  body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-nas-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* ========================================================================= */
+/* STEP 2 AURA CLASH SHOWPIECE — COMMAND BAR, HOLOGRAPHIC CARDS, NAS & CTA   */
+/* ========================================================================= */
+@keyframes ac-ki-sheen-idle {
+  0%, 72% { transform: translateX(-140%); }
+  100%    { transform: translateX(150%); }
+}
+@keyframes ac-hud-flash {
+  0%   { transform: scale(1); box-shadow: 0 0 18px var(--ac-glow-soft); }
+  40%  { transform: scale(1.08); box-shadow: 0 0 30px var(--ac-glow), 0 0 12px var(--ac-sec); }
+  100% { transform: scale(1); box-shadow: 0 0 18px var(--ac-glow-soft); }
+}
+@keyframes ac-orb-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.95; }
+  50%      { transform: scale(1.32); opacity: 1; }
+}
+@keyframes ac-drawer-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.992); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes ac-card-aura-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 1.5px var(--ac-pri), 0 0 22px var(--ac-glow), inset 0 0 16px var(--ac-glow-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 1.5px var(--ac-sec), 0 0 30px var(--ac-glow), inset 0 0 22px var(--ac-glow-soft);
+  }
+}
+@keyframes ac-cta-breathe {
+  0%, 100% {
+    box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 18px var(--ac-glow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  }
+  50% {
+    box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 28px var(--ac-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+}
+
+/* Step 2 Canvas Container & Glowing Laser Top Seam */
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-canvas {
+  position: relative;
+  border-radius: 18px !important;
+  border: 1px solid color-mix(in srgb, var(--ac-pri) 30%, rgba(186, 206, 255, 0.16)) !important;
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--ac-pri) 12%, transparent), transparent 58%), rgba(10, 14, 28, 0.88) !important;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.56), 0 0 28px var(--ac-glow-soft), inset 0 1px 0 rgba(226, 236, 255, 0.12) !important;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-canvas::after {
+  content: "";
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, var(--ac-pri) 28%, var(--ac-sec) 72%, transparent 100%);
+  box-shadow: 0 0 14px var(--ac-glow);
+  pointer-events: none;
+  z-index: 6;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .ac-step2-vfx-canvas {
+  pointer-events: none !important;
+}
+
+/* Sticky Command Deck */
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-classifier {
+  z-index: 12;
+  background: radial-gradient(ellipse at 18% 0%, var(--ac-glow-soft), transparent 58%), rgba(12, 16, 34, 0.95) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--ac-pri) 34%, rgba(186, 206, 255, 0.14)) !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-classifier:has(#swNasDrawer:not([hidden])) {
+  position: relative;
+  top: auto;
+}
+
+/* Hide native fallback dropzone in Aura Clash mode (Atelier backup stays visible) */
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swDropzone {
+  display: none !important;
+}
+
+/* Chamfered NAS Vault Action Button (#swToggleNasBtn) */
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swToggleNasBtn {
+  position: relative;
+  overflow: hidden;
+  border-radius: 5px 14px 5px 14px !important;
+  background: linear-gradient(155deg, rgba(22, 28, 54, 0.94), rgba(11, 15, 31, 0.96)) !important;
+  border: 1.5px solid color-mix(in srgb, var(--ac-pri) 36%, rgba(186, 206, 255, 0.24)) !important;
+  color: #eef3ff !important;
+  transition: transform 0.16s cubic-bezier(0.2, 1.5, 0.4, 1), border-color 0.18s ease, box-shadow 0.2s ease, filter 0.18s ease;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swToggleNasBtn.primary {
+  background: var(--ac-grad) !important;
+  color: var(--ac-cta-fg) !important;
+  border-color: color-mix(in srgb, var(--ac-sec) 72%, #ffffff) !important;
+  font-weight: 800;
+  box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 20px var(--ac-glow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.36) !important;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swToggleNasBtn.primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 20%, rgba(255, 255, 255, 0.40) 48%, transparent 72%);
+  animation: ac-ki-sheen-idle 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swToggleNasBtn.primary svg {
+  stroke: currentColor;
+  filter: none;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swToggleNasBtn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  border-color: var(--ac-pri) !important;
+  box-shadow: 0 4px 0 var(--ac-shadow-ink), 0 0 24px var(--ac-glow) !important;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swToggleNasBtn.is-active {
+  background: var(--ac-grad) !important;
+  color: var(--ac-cta-fg) !important;
+  border-color: color-mix(in srgb, var(--ac-sec) 72%, #ffffff) !important;
+  font-weight: 800;
+  box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 26px var(--ac-glow), inset 0 1px 0 rgba(255, 255, 255, 0.38) !important;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swToggleNasBtn.is-active svg {
+  stroke: currentColor;
+  filter: none;
+}
+
+/* Elemental HUD Counter Badge ([data-sw-selected]) */
+body[data-theme="aura-clash"] #sourceWorkspaceRoot [data-sw-selected] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ac-pri) 14%, rgba(10, 14, 30, 0.94));
+  border: 1.5px solid color-mix(in srgb, var(--ac-pri) 56%, transparent);
+  box-shadow: 0 0 18px var(--ac-glow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  color: var(--ac-hot);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot [data-sw-selected]::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ac-sec);
+  box-shadow: 0 0 10px var(--ac-sec), 0 0 4px #ffffff;
+  animation: ac-orb-pulse 2s ease-in-out infinite;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot [data-sw-selected].ac-hud-flash {
+  animation: ac-hud-flash 0.45s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+/* Unified Compact Selection & Classification Bar (#swUnifiedBar) */
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-unified-bar {
+  background: linear-gradient(155deg, rgba(16, 20, 40, 0.90), rgba(10, 13, 27, 0.94)) !important;
+  border: 1px solid color-mix(in srgb, var(--ac-pri) 26%, rgba(186, 206, 255, 0.16)) !important;
+  border-radius: 13px !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(226, 236, 255, 0.10);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-unified-bar:has(#swBulkDrawer[open]) {
+  border-color: color-mix(in srgb, var(--ac-pri) 58%, transparent) !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.44), 0 0 22px var(--ac-glow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-unified-bar .sw-selection {
+  background: transparent !important;
+  border: 0 !important;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-unified-bar #swBulkDrawer.sw-bulk-drawer {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-unified-bar .sw-bulk-inline {
+  border-top: 1px solid color-mix(in srgb, var(--ac-pri) 28%, rgba(186, 206, 255, 0.14));
+  background: radial-gradient(ellipse at 20% 0%, var(--ac-glow-soft), transparent 65%);
+  animation: ac-drawer-in 0.2s ease-out;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-classify-toggle.is-active {
+  background: color-mix(in srgb, var(--ac-pri) 22%, rgba(16, 20, 42, 0.94)) !important;
+  border-color: var(--ac-pri) !important;
+  color: var(--ac-hot) !important;
+  box-shadow: 0 0 14px var(--ac-glow-soft) !important;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-bulk-actions [data-sw="apply"] {
+  border-radius: 5px 11px 5px 11px !important;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-selection .sw-button:hover:not(:disabled) {
+  border-color: var(--ac-pri);
+  box-shadow: 0 2px 0 var(--ac-shadow-ink), 0 0 14px var(--ac-glow-soft);
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-selection .sw-button.danger:not(:disabled):hover {
+  border-color: #f87171 !important;
+  box-shadow: 0 2px 0 var(--ac-shadow-ink), 0 0 16px rgba(248, 113, 113, 0.42) !important;
+}
+
+/* Elemental Holographic Video Cards (#swGrid .sw-card) */
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swGrid .sw-card {
+  position: relative;
+  background: linear-gradient(165deg, rgba(18, 23, 46, 0.94) 0%, rgba(9, 12, 24, 0.96) 100%) !important;
+  border: 1px solid color-mix(in srgb, var(--ac-pri) 22%, rgba(186, 206, 255, 0.16)) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(226, 236, 255, 0.12);
+  transition: transform 0.2s cubic-bezier(0.2, 1.4, 0.4, 1), border-color 0.2s ease, box-shadow 0.22s ease;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swGrid .sw-card::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--ac-pri), var(--ac-sec), transparent);
+  opacity: 0.35;
+  transition: opacity 0.2s ease, box-shadow 0.2s ease;
+  pointer-events: none;
+  z-index: 5;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swGrid .sw-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--ac-pri) !important;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.56), 0 0 22px var(--ac-glow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swGrid .sw-card:hover::after,
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swGrid .sw-card.selected::after {
+  opacity: 1;
+  box-shadow: 0 0 10px var(--ac-glow);
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swGrid .sw-card .sw-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 20%, rgba(255, 255, 255, 0.28) 48%, transparent 74%);
+  transform: translateX(-130%);
+  transition: transform 0.48s cubic-bezier(0.2, 0.9, 0.25, 1);
+  pointer-events: none;
+  z-index: 4;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swGrid .sw-card:hover .sw-thumb::after {
+  transform: translateX(130%);
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swGrid .sw-card.selected {
+  border-color: var(--ac-pri) !important;
+  animation: ac-card-aura-pulse 2.2s ease-in-out infinite;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swGrid .sw-card .sw-selection-mark {
+  background: var(--ac-grad);
+  color: var(--ac-cta-fg);
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 14px var(--ac-glow);
+}
+
+/* Badges, Tags, Duration Pill & Hover Preview HUD */
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-card .sw-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.36);
+  color: #6ee7b7;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-card .sw-badge::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-card .sw-badge.new {
+  background: color-mix(in srgb, var(--ac-pri) 16%, rgba(12, 16, 34, 0.9));
+  border-color: color-mix(in srgb, var(--ac-pri) 52%, transparent);
+  color: var(--ac-hot);
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-card .sw-badge.warn {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-tag {
+  background: color-mix(in srgb, var(--ac-pri) 12%, rgba(12, 16, 32, 0.9));
+  border: 1px solid color-mix(in srgb, var(--ac-pri) 36%, rgba(186, 206, 255, 0.2));
+  color: var(--ac-hot);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-weight: 650;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-duration {
+  background: rgba(8, 11, 24, 0.84);
+  border: 1px solid color-mix(in srgb, var(--ac-pri) 38%, rgba(255, 255, 255, 0.18));
+  backdrop-filter: blur(6px);
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-quick-state {
+  background: color-mix(in srgb, var(--ac-pri) 28%, rgba(7, 10, 22, 0.92)) !important;
+  border: 1px solid var(--ac-pri);
+  color: var(--ac-hot) !important;
+  box-shadow: 0 0 12px var(--ac-glow-soft);
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-card-foot {
+  border-top: 1px solid rgba(186, 206, 255, 0.10);
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-card-foot button[data-sw="edit"]:hover {
+  color: var(--ac-hot);
+  text-shadow: 0 0 8px var(--ac-glow-soft);
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-card-foot button[data-sw="remove"]:hover {
+  color: #fca5a5;
+  text-shadow: 0 0 8px rgba(248, 113, 113, 0.45);
+}
+
+/* Inline NAS Vault Drawer (#swNasDrawer & .sw-mini-card) */
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-nas-drawer {
+  border-top: 2px solid color-mix(in srgb, var(--ac-pri) 62%, var(--ac-sec)) !important;
+  background: radial-gradient(ellipse at 50% 0%, var(--ac-glow-soft), transparent 62%), rgba(10, 13, 27, 0.90) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.50), 0 0 24px var(--ac-glow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  animation: ac-drawer-in 0.22s ease-out;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swNasMeta {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ac-pri) 14%, rgba(10, 14, 30, 0.92));
+  border: 1px solid color-mix(in srgb, var(--ac-pri) 42%, transparent);
+  color: var(--ac-hot);
+  font-weight: 750;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-mini-card {
+  transition: transform 0.18s cubic-bezier(0.2, 1.4, 0.4, 1), border-color 0.18s ease, box-shadow 0.2s ease;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-mini-card:hover {
+  transform: translateY(-2px);
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-mini-card.is-added {
+  border-color: rgba(52, 211, 153, 0.58) !important;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.22);
+}
+
+/* Expand Bar & Step 2 Submit Footer */
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swBasketExpandBar .sw-button {
+  position: relative;
+  overflow: hidden;
+  border-radius: 5px 14px 5px 14px !important;
+  border-color: color-mix(in srgb, var(--ac-pri) 44%, rgba(186, 206, 255, 0.24));
+  background: linear-gradient(155deg, rgba(22, 28, 54, 0.92), rgba(11, 14, 28, 0.96));
+  color: var(--ac-hot);
+  box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 14px var(--ac-glow-soft);
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swBasketExpandBar .sw-button:hover {
+  border-color: var(--ac-pri);
+  box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 22px var(--ac-glow);
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swBasketFooter .sw-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(11, 15, 31, 0.88);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot #swBasketFooter .sw-tag::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot [data-sw="submit"] {
+  position: relative;
+  overflow: hidden;
+  border-radius: 5px 14px 5px 14px !important;
+  transition: transform 0.16s cubic-bezier(0.2, 1.5, 0.4, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot [data-sw="submit"]:not(.done):not(:disabled) {
+  animation: ac-cta-breathe 2.6s ease-in-out infinite;
+}
+body[data-theme="aura-clash"] #sourceWorkspaceRoot [data-sw="submit"]:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 0 var(--ac-shadow-ink), 0 0 30px var(--ac-glow) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-theme="aura-clash"] #sourceWorkspaceRoot [data-sw-selected]::before,
+  body[data-theme="aura-clash"] #sourceWorkspaceRoot [data-sw-selected].ac-hud-flash,
+  body[data-theme="aura-clash"] #sourceWorkspaceRoot #swToggleNasBtn.primary::after,
+  body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-unified-bar .sw-bulk-inline,
+  body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-nas-drawer,
+  body[data-theme="aura-clash"] #sourceWorkspaceRoot #swGrid .sw-card.selected,
+  body[data-theme="aura-clash"] #sourceWorkspaceRoot [data-sw="submit"]:not(.done):not(:disabled),
+  body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-hero-cta:not(:disabled),
+  body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-tl-play-btn.is-playing,
+  body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-tl-monitor.is-playing::after,
+  body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-pv-safety-banner.is-danger {
+    animation: none !important;
+  }
+}
+
+/* ========================================================================= */
+/* TAB 3: TẠO SRT — AURA CLASH GALLERY EFFECTS (SCOPED TO AURA-CLASH ONLY)   */
+/* ========================================================================= */
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-audio-mode-bar,
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace #elsttProgressBox .track-3d {
+  display: none !important;
+}
+
+body[data-theme="aura-clash"] #acSrtAudioModeSlot {
+  margin-top: 6px;
+}
+body[data-theme="aura-clash"] #acSrtAudioModeSlot aura-radio {
+  display: block;
+  width: 100%;
+}
+body[data-theme="aura-clash"] #acSrtProgressSlot {
+  margin: 4px 0 2px;
+}
+
+/* Midnight Dojo holographic top-edge sheen + elemental rim on all 4 stacked cards */
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-card {
+  position: relative;
+  overflow: visible !important;
+  border-radius: 14px !important;
+  border-color: color-mix(in srgb, var(--ac-pri) 26%, rgba(186, 206, 255, 0.18)) !important;
+  box-shadow:
+    0 5px 0 rgba(4, 6, 14, 0.9),
+    0 18px 34px -16px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 color-mix(in srgb, var(--ac-hot) 24%, transparent) !important;
+}
+body[data-theme="aura-clash"] .elstt-topbar-card::before,
+body[data-theme="aura-clash"] .elstt-run-card::before {
+  left: 16px;
+  right: 16px;
+  border-radius: 999px;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ac-pri) 72%, transparent), color-mix(in srgb, var(--ac-sec) 72%, transparent), transparent);
+  opacity: 0.65;
+  transition: opacity 0.2s ease;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-card:hover::before {
+  opacity: 1;
+}
+
+/* Aura-ignited toggle chips (.elstt-chip) with elemental energy rim */
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-chip {
+  position: relative;
+  overflow: hidden;
+  border-radius: 7px 14px 7px 14px !important;
+  background: rgba(12, 16, 34, 0.84) !important;
+  border: 1px solid rgba(186, 206, 255, 0.2) !important;
+  transition: border-color 0.16s ease, box-shadow 0.18s ease, transform 0.14s ease, background 0.18s ease;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-chip:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--ac-pri) 58%, transparent) !important;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-chip:has(input:checked) {
+  border-color: color-mix(in srgb, var(--ac-pri) 75%, var(--ac-sec)) !important;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ac-pri) 22%, rgba(14, 18, 38, 0.96)),
+    color-mix(in srgb, var(--ac-sec) 14%, rgba(12, 16, 34, 0.96))
+  ) !important;
+  color: var(--ac-hot) !important;
+  box-shadow:
+    0 2px 0 rgba(4, 6, 14, 0.85),
+    0 0 14px -2px var(--ac-glow-soft),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+/* Preview CapCut 9:16: Neutral Pro-Studio Monitor Frame (Zero AI neon clutter) */
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-capcut-preview {
+  position: relative;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: #0a0d16;
+  box-shadow:
+    0 14px 30px -16px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-cc-stage {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 10px 24px -12px rgba(0, 0, 0, 0.82);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-capcut-preview:has(.elstt-pv-safety-banner.is-safe) .elstt-cc-stage {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-capcut-preview:has(.elstt-pv-safety-banner.is-danger) .elstt-cc-stage {
+  border-color: rgba(248, 113, 113, 0.52);
+}
+
+/* 12 · Thunderclap Bar (01 Stance on 1 dòng / 02 Flash-Cleave on 2 dòng — ZERO copy) */
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-safe-lines-row.ac-hot-elevated {
+  z-index: 42;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace #elsttMergedConfigCard.ac-hot-elevated,
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace #elsttRunCard.ac-hot-elevated {
+  z-index: 44;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-max-lines-bar {
+  padding: 5px;
+  border-radius: 14px;
+  background: linear-gradient(155deg, rgba(22, 30, 56, 0.94) 0%, rgba(12, 16, 32, 0.96) 100%);
+  border: 2px solid rgba(132, 178, 240, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(168, 212, 255, 0.14),
+    inset 0 -2px 8px rgba(0, 0, 0, 0.52);
+  transition: transform 150ms cubic-bezier(0.2, 1.5, 0.4, 1), border-color 180ms ease, box-shadow 180ms ease;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-max-lines-bar.stance,
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-max-lines-bar[data-active-lines="1"] {
+  border-color: rgba(44, 238, 255, 0.62);
+  box-shadow:
+    0 0 20px rgba(36, 236, 255, 0.26),
+    inset 0 0 16px rgba(36, 236, 255, 0.12);
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-max-lines-bar.stance {
+  border-color: #2ceeff;
+  transform: translateY(1px) scale(0.996);
+  box-shadow:
+    0 0 28px rgba(36, 236, 255, 0.48),
+    inset 0 0 20px rgba(36, 236, 255, 0.18);
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-max-lines-bar.cleaving {
+  border-color: #ffe26a;
+  transform: scale(1.014);
+  box-shadow:
+    0 0 36px rgba(255, 198, 42, 0.72),
+    0 0 22px rgba(36, 244, 255, 0.58);
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-lines-pill {
+  position: relative;
+  height: 36px;
+  border-radius: 6px 12px 6px 12px !important;
+  border: 1.8px solid rgba(154, 188, 244, 0.28) !important;
+  background: linear-gradient(180deg, #253055 0%, #141b33 100%) !important;
+  color: #e6f0ff !important;
+  font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif !important;
+  font-style: italic;
+  font-size: 13px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 1.5px 0 rgba(4, 6, 14, 0.92);
+  transition: transform 140ms cubic-bezier(0.2, 1.6, 0.4, 1), background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+/* 1 dòng = 01 Stance (Cyan-Turquoise Grounding Arc) */
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace #elsttMaxLines_1:hover,
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace #elsttMaxLines_1.is-active {
+  border-color: #46f6ff !important;
+  background: linear-gradient(180deg, #1b3656 0%, #10203a 100%) !important;
+  color: #ffffff !important;
+  box-shadow:
+    0 0 18px rgba(56, 244, 255, 0.48),
+    inset 0 0 12px rgba(64, 244, 255, 0.24) !important;
+}
+/* 2 dòng = 02 Flash-Cleave (Golden Z-Lightning Cleave) */
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace #elsttMaxLines_2:hover,
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace #elsttMaxLines_2.is-active {
+  border-color: #ffe27a !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ac-pri) 42%, #2a2448) 0%, #171530 100%) !important;
+  color: #fffdf4 !important;
+  box-shadow:
+    0 0 20px rgba(255, 206, 68, 0.45),
+    0 0 14px var(--ac-glow-soft),
+    inset 0 0 12px rgba(255, 232, 148, 0.22) !important;
+}
+
+/* 09 · Singularity Seal Instant 1-Click CTA (#elsttRunBtn — Bỏ Hold, bấm 1 phát nổ luôn!) */
+body[data-theme="aura-clash"] #modePane_create,
+body[data-theme="aura-clash"] #modePane_timeline,
+body[data-theme="aura-clash"] #modePane_srt {
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace {
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+  contain: layout;
+}
+body[data-theme="aura-clash"] #elsttRunCard {
+  overflow: visible !important;
+  contain: layout;
+}
+body[data-theme="aura-clash"] #elsttRunCard .elstt-run-actions {
+  position: relative;
+  z-index: 3;
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-hero-cta {
+  position: relative;
+  z-index: 5;
+  overflow: hidden;
+  min-height: 50px;
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, #2d3766 0%, #171c36 52%, #0c1022 100%) !important;
+  color: #ffffff !important;
+  border: 2.5px solid rgba(185, 200, 255, 0.46) !important;
+  font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif !important;
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 #090a16;
+  box-shadow:
+    0 5px 0 rgba(6, 8, 18, 0.95),
+    0 6px 24px rgba(0, 0, 0, 0.78),
+    inset 0 2px 0 rgba(210, 228, 255, 0.25),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.55) !important;
+  transition: transform 110ms ease, box-shadow 160ms ease, border-color 160ms ease, filter 160ms ease;
+}
+/* Singularity Seal internal plasma charge fill driven by --seal-prog */
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-hero-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--seal-prog, 0%);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 190, 46, 0.28) 0%,
+    rgba(168, 85, 247, 0.42) 58%,
+    rgba(56, 228, 255, 0.62) 94%,
+    rgba(255, 255, 255, 0.88) 100%
+  );
+  box-shadow: 0 0 16px rgba(100, 232, 255, 0.62);
+  pointer-events: none;
+  z-index: -1;
+  opacity: 1;
+  transition: opacity 240ms ease;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-hero-cta.seal-done::before {
+  opacity: 0;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-hero-cta:not(:disabled):hover {
+  transform: translateY(-1.5px);
+  border-color: #ffe680 !important;
+  box-shadow:
+    0 5px 0 rgba(6, 8, 18, 0.95),
+    0 0 26px rgba(255, 196, 54, 0.45),
+    0 0 18px var(--ac-glow-soft),
+    inset 0 2px 0 rgba(255, 244, 196, 0.35) !important;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-hero-cta.seal-charging {
+  border-color: #ffcf48 !important;
+  box-shadow:
+    0 3px 0 rgba(6, 8, 18, 0.95),
+    0 0 26px rgba(255, 180, 46, 0.72) !important;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-hero-cta.seal-imploding {
+  border-color: #78f2ff !important;
+  box-shadow:
+    0 3px 0 rgba(6, 8, 18, 0.95),
+    0 0 32px rgba(96, 232, 255, 0.85),
+    0 0 18px rgba(168, 85, 247, 0.68) !important;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-hero-cta.seal-done {
+  border-color: #ffe89a !important;
+  box-shadow:
+    0 4px 0 rgba(6, 8, 18, 0.95),
+    0 0 34px rgba(192, 112, 255, 0.78),
+    0 0 18px rgba(255, 214, 96, 0.58) !important;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-hero-cta::after {
+  display: none !important;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-hero-cta:disabled {
+  opacity: 0.52;
+  filter: grayscale(0.35);
+}
+
+/* Card 4: Elemental Timeline Monitor + Plasma Playhead + Reactive Play Button */
+@keyframes ac-srt-scan-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(220%); }
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-tl-monitor {
+  position: relative;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--ac-pri) 34%, rgba(186, 206, 255, 0.18)) !important;
+  box-shadow:
+    inset 0 0 24px rgba(0, 0, 0, 0.55),
+    0 0 18px -10px var(--ac-glow-soft);
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-tl-monitor.is-playing {
+  border-color: color-mix(in srgb, var(--ac-sec) 66%, var(--ac-pri)) !important;
+  box-shadow:
+    inset 0 0 26px rgba(0, 0, 0, 0.55),
+    0 0 24px -6px var(--ac-glow);
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-tl-monitor.is-playing::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--ac-pri), var(--ac-sec), transparent);
+  animation: ac-srt-scan-sweep 1.8s linear infinite;
+}
+
+@keyframes ac-srt-play-ring {
+  0%, 100% { box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 14px var(--ac-glow-soft); }
+  50% { box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 26px var(--ac-glow); }
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-tl-play-btn {
+  border-radius: 8px 14px 8px 14px !important;
+  background: var(--ac-grad) !important;
+  color: var(--ac-cta-fg) !important;
+  border-color: color-mix(in srgb, var(--ac-sec) 65%, #ffffff) !important;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-tl-play-btn.is-playing {
+  animation: ac-srt-play-ring 1.3s ease-in-out infinite;
+}
+
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-tl-playhead {
+  width: 2.5px;
+  background: linear-gradient(180deg, var(--ac-hot), var(--ac-sec), var(--ac-pri));
+  box-shadow: 0 0 12px var(--ac-glow), 0 0 4px var(--ac-hot);
+}
+
+/* SRT Action Buttons (Auto-Fit / Apply Draft) — Aura Clash Chamfer & Glow */
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace #elsttAutoFitSafeBtn {
+  border-radius: 6px 13px 6px 13px !important;
+  border-color: color-mix(in srgb, var(--ac-pri) 52%, rgba(186, 206, 255, 0.25)) !important;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--ac-pri) 20%, rgba(18, 22, 46, 0.94)), rgba(10, 13, 28, 0.96)) !important;
+  color: var(--ac-hot) !important;
+  box-shadow: 0 2px 0 var(--ac-shadow-ink), 0 0 14px -4px var(--ac-glow-soft) !important;
+  transition: transform 0.14s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace #elsttAutoFitSafeBtn:not(:disabled):hover {
+  transform: translateY(-1px);
+  border-color: var(--ac-sec) !important;
+  box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 22px var(--ac-glow) !important;
+}
+
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-safety-gate-bar {
+  border-radius: 11px;
+  border-color: color-mix(in srgb, var(--ac-pri) 30%, rgba(186, 206, 255, 0.18));
+  background: linear-gradient(145deg, rgba(14, 18, 38, 0.92), rgba(9, 12, 26, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-safety-gate-bar:has(.is-safe) {
+  border-color: rgba(52, 211, 153, 0.5);
+  box-shadow: 0 0 18px -8px rgba(16, 185, 129, 0.45), inset 0 1px 0 rgba(167, 243, 208, 0.18);
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-safety-gate-bar:has(.is-danger) {
+  border-color: rgba(248, 113, 113, 0.58);
+  box-shadow: 0 0 18px -8px rgba(239, 68, 68, 0.48);
+}
+
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace #elsttApplySrtBtn,
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-apply-cta {
+  border-radius: 6px 14px 6px 14px !important;
+  background: linear-gradient(115deg, #047857 0%, #065f46 56%, #064e3b 100%) !important;
+  color: #ffffff !important;
+  border: 1.5px solid rgba(52, 211, 153, 0.72) !important;
+  font-weight: 900 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 3px 0 var(--ac-shadow-ink), 0 0 18px rgba(4, 120, 87, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+  transition: transform 0.15s cubic-bezier(0.2, 1.5, 0.4, 1), box-shadow 0.2s ease;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace #elsttApplySrtBtn:not(:disabled):hover,
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-apply-cta:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 0 var(--ac-shadow-ink), 0 0 28px rgba(16, 185, 129, 0.55) !important;
+}
+
+/* Active & hovered SRT cue blocks on timeline */
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-tl-cue-block.is-playing {
+  border-color: var(--ac-sec) !important;
+  box-shadow: 0 0 14px var(--ac-glow), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-tl-cue-block.is-selected {
+  border-color: var(--ac-pri) !important;
+  box-shadow: 0 0 12px var(--ac-glow-soft) !important;
+}
+
+/* ========================================================================= */
+/* R1 RESPONSIVE & MOBILE PARITY (1440px / 1280px / <= 640px / <= 600px)     */
+/* ========================================================================= */
+@media (max-width: 720px) {
+  body[data-theme="aura-clash"] .atelier-welcome-tools {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  body[data-theme="aura-clash"] .atelier-environment-compact {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  body[data-theme="aura-clash"] .atelier-environment-compact .atelier-environment-reveal,
+  body[data-theme="aura-clash"] .atelier-environment-compact .atelier-environment-reveal[data-placement="top"] {
+    position: static !important;
+    top: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    right: auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    margin-top: 8px;
+    box-sizing: border-box;
+  }
+  body[data-theme="aura-clash"] .atelier-environment-compact .atelier-environment-content,
+  body[data-theme="aura-clash"] .atelier-environment-compact .atelier-environment-fields,
+  body[data-theme="aura-clash"] .atelier-environment-compact .atelier-environment-fields .field-group,
+  body[data-theme="aura-clash"] .atelier-environment-compact .atelier-environment-fields .input-3d {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 700px) {
+  body[data-theme="aura-clash"] .atelier-workstation h2,
+  body[data-theme="aura-clash"] .atelier-workstation-title,
+  body[data-theme="aura-clash"] .atelier-environment-compact .atelier-environment-title {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 640px) {
+  body[data-theme="aura-clash"] .atelier-welcome {
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px 2px 14px;
+  }
+  body[data-theme="aura-clash"] .atelier-welcome-tools {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  body[data-theme="aura-clash"] #acTimelineZoomSliderSlot {
+    min-width: 0;
+    width: 100%;
+  }
+  body[data-theme="aura-clash"] #acStep3ActionDeck {
+    justify-content: stretch;
+  }
+  body[data-theme="aura-clash"] #acBuildActionRow,
+  body[data-theme="aura-clash"] #acBuildActionRow aura-button {
+    width: 100%;
+    min-width: 0;
+  }
+  body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-unified-bar,
+  body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-bulk-inline,
+  body[data-theme="aura-clash"] #sourceWorkspaceRoot .sw-bulk-actions {
+    min-width: 0;
+    max-width: 100%;
+  }
+  body[data-theme="aura-clash"] #m2ScriptListBox.sw-profile-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body[data-theme="aura-clash"] #settingsModalOverlay #stgPane_auto div[style*="grid-template-columns:1fr 1fr auto"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  body[data-theme="aura-clash"] #settingsModalOverlay #stgPane_auto div[style*="display:flex"] {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 600px) {
+  body[data-theme="aura-clash"] {
+    padding: 14px !important;
+  }
+  body[data-theme="aura-clash"] .atelier-shell,
+  body[data-theme="aura-clash"] #editorWorkspace,
+  body[data-theme="aura-clash"] #editorStudioMain,
+  body[data-theme="aura-clash"] .studio-mode-pane {
+    min-width: 0;
+    max-width: 100%;
+  }
+  body[data-theme="aura-clash"] .card-3d {
+    padding: 14px !important;
+  }
+  body[data-theme="aura-clash"] .atelier-topbar {
+    padding: 11px 12px !important;
+    gap: 10px;
+  }
+  body[data-theme="aura-clash"] .atelier-brand {
+    gap: 8px;
+  }
+  body[data-theme="aura-clash"] .atelier-brand span {
+    font-size: 20px;
+  }
+  body[data-theme="aura-clash"] .atelier-brand img {
+    width: 30px;
+    height: 36px;
+  }
+  body[data-theme="aura-clash"] .atelier-avatar {
+    display: none;
+  }
+  body[data-theme="aura-clash"] .atelier-header-actions {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  body[data-theme="aura-clash"] .atelier-app-nav {
+    width: 100%;
+    justify-content: center;
+  }
+  body[data-theme="aura-clash"] .atelier-app-nav a {
+    flex: 1;
+    text-align: center;
+    padding: 7px 8px;
+    font-size: 11.5px;
+  }
+  body[data-theme="aura-clash"] .atelier-welcome h1 {
+    font-size: 28px;
+  }
+  body[data-theme="aura-clash"] #auraClashControlBar {
+    padding: 8px 10px;
+    gap: 8px;
+    border-radius: 13px;
+  }
+  body[data-theme="aura-clash"] .ac-el-group {
+    flex-wrap: wrap;
+    border-radius: 12px;
+    max-width: 100%;
+  }
+  body[data-theme="aura-clash"] .ac-el-btn {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+  body[data-theme="aura-clash"] .modal-backdrop-3d {
+    padding: 6px !important;
+  }
+  body[data-theme="aura-clash"] #settingsModalOverlay .studio-settings-layout {
+    height: 97dvh;
+    width: 100%;
+    border-radius: 14px !important;
+  }
+  body[data-theme="aura-clash"] #settingsModalOverlay .studio-settings-layout .settings-header-3d {
+    padding: 10px 12px !important;
+    gap: 8px;
+  }
+  body[data-theme="aura-clash"] .settings-header-3d h2 {
+    font-size: 16px !important;
+  }
+  body[data-theme="aura-clash"] .settings-header-3d .cube-logo {
+    display: none;
+  }
+  body[data-theme="aura-clash"] .studio-settings-topbar {
+    padding: 6px 10px 0 !important;
+    gap: 6px;
+  }
+  body[data-theme="aura-clash"] #settingsModalOverlay .studio-settings-layout .settings-body-3d {
+    padding: 12px !important;
+  }
+  body[data-theme="aura-clash"] #settingsModalOverlay .codex-quick-grid .btn-3d {
+    white-space: normal !important;
+  }
+  body[data-theme="aura-clash"] .settings-body-3d div[style*="grid-template-columns"]:not(:has(> input[data-preview-position])) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* ========================================================================= */
+/* R2 BALANCED & PURPOSEFUL AURA REFINEMENTS (AURA-CLASH ONLY, HIGH CONTRAST)*/
+/* ========================================================================= */
+body[data-theme="aura-clash"] :is(
+  .mode-step-card,
+  .btn-3d,
+  .cc-btn,
+  .cc-tl-tool-btn,
+  .elstt-compact-btn,
+  .elstt-icon-btn,
+  .elstt-tl-btn,
+  .atelier-mode-tab
+):focus-visible {
+  outline: 2px solid var(--ac-pri) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 3px var(--ac-glow-soft) !important;
+}
+
+body[data-theme="aura-clash"] .mode-step-card {
+  border: 1px solid color-mix(in srgb, var(--ac-pri) 22%, var(--ac-line)) !important;
+  transition: border-color 0.18s ease, box-shadow 0.2s ease;
+}
+body[data-theme="aura-clash"] .mode-step-card:hover {
+  border-color: color-mix(in srgb, var(--ac-pri) 44%, var(--ac-line)) !important;
+  box-shadow: 0 6px 0 rgba(4, 6, 14, 0.9), 0 18px 34px -14px rgba(0, 0, 0, 0.72), 0 0 18px -6px var(--ac-glow-soft), inset 0 1px 0 rgba(226, 236, 255, 0.16) !important;
+}
+
+body[data-theme="aura-clash"] .cc-wb .cc-btn {
+  border-color: color-mix(in srgb, var(--ac-pri) 24%, rgba(186, 206, 255, 0.18));
+  background: rgba(16, 21, 42, 0.84);
+}
+body[data-theme="aura-clash"] .cc-wb .cc-btn:hover:not(:disabled) {
+  border-color: var(--ac-pri);
+  box-shadow: 0 0 12px -2px var(--ac-glow-soft);
+}
+body[data-theme="aura-clash"] .cc-wb .cc-btn.is-active {
+  border-color: var(--ac-pri);
+  background: color-mix(in srgb, var(--ac-pri) 18%, rgba(18, 24, 48, 0.94));
+  color: var(--ac-hot);
+  box-shadow: 0 0 14px -3px var(--ac-glow-soft);
+}
+body[data-theme="aura-clash"] .cc-wb .cc-wb-inspector-head {
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ac-pri) 32%, var(--ac-line));
+}
+body[data-theme="aura-clash"] .cc-wb .cc-tl-tool-btn:hover:not(:disabled) {
+  border-color: var(--ac-pri);
+  box-shadow: 0 0 10px -2px var(--ac-glow-soft);
+}
+
+/* Tab 3 Active Row & Track Polish with Left Elemental Accent Bar */
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-draft-row.is-active {
+  box-shadow:
+    inset 3px 0 0 var(--ac-pri),
+    inset 0 0 0 1px color-mix(in srgb, var(--ac-pri) 42%, transparent),
+    0 0 18px -6px var(--ac-glow-soft) !important;
+}
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-track-row.is-selected {
+  box-shadow:
+    inset 3px 0 0 var(--ac-sec),
+    inset 0 0 0 1px color-mix(in srgb, var(--ac-pri) 38%, transparent),
+    0 0 16px -6px var(--ac-glow-soft) !important;
+}
+
+/* Legibility Safeguard: crisp matte high-contrast surfaces for Timeline, Waveform & SRT */
+body[data-theme="aura-clash"] .cc-wb .emb-tl-tracks,
+body[data-theme="aura-clash"] .cc-wb .emb-tl-track-row,
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-tl-viewport,
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-cue-row,
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace .elstt-cue-text-inp,
+body[data-theme="aura-clash"] #elevenLabsSttWorkspace #elsttSrtEditor {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  text-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-theme="aura-clash"] *,
+  body[data-theme="aura-clash"] *::before,
+  body[data-theme="aura-clash"] *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

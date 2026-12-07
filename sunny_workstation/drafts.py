@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 from uuid import uuid4
@@ -53,15 +54,29 @@ class DraftTransfers:
             source = markers[0].parent
             marker = read_json(markers[0])
             job_id = task["payload"]["job_id"]
+            if not isinstance(job_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", job_id):
+                raise ValueError("Mã hồ sơ job_id không hợp lệ.")
+            raw_download_id = marker.get("download_id")
+            if not isinstance(raw_download_id, str) or not re.fullmatch(
+                r"[A-Za-z0-9_-]+", raw_download_id
+            ):
+                raise ValueError("Mã download_id trong gói draft không hợp lệ.")
             if (
                 marker.get("job_id") != job_id
                 or not (source / "draft_content.json").is_file()
             ):
                 raise ValueError("Gói draft khác hồ sơ đã chọn.")
-            root = drafts_root(self.config)
+            root = drafts_root(self.config).resolve()
             root.mkdir(parents=True, exist_ok=True)
-            name = "SUNNY_" + job_id[:12] + "_" + str(marker["download_id"])[:12]
-            destination = root / name
+            name = "SUNNY_" + job_id[:12] + "_" + raw_download_id[:12]
+            raw_dest = root / name
+            if raw_dest.is_symlink() or (
+                hasattr(raw_dest, "is_junction") and raw_dest.is_junction()
+            ):
+                raise ValueError("Thư mục nhận draft là liên kết không hợp lệ.")
+            destination = raw_dest.resolve()
+            if destination.parent != root:
+                raise ValueError("Đường dẫn nhận draft vượt ngoài thư mục CapCut.")
             if destination.exists():
                 if (
                     read_json(destination / MANIFEST, {}).get("download_id")

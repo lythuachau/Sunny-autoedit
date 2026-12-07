@@ -4,11 +4,15 @@ param(
     [Parameter(Mandatory = $true)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedSha256,
     [string]$HomeDirectory = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'SunnyTool'),
     [switch]$VerifyOnly,
+    [switch]$StageOnly,
     [switch]$SkipRegistration
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if ($StageOnly -and ($VerifyOnly -or $SkipRegistration)) {
+    throw 'Use -StageOnly by itself to prepare the verified package without activating it.'
+}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 function Assert-ChildPath([string]$Root, [string]$Path) {
@@ -195,20 +199,22 @@ try {
     $basePython = Find-Python
     New-Item -ItemType Directory -Path $homePath, $versionsPath -Force | Out-Null
     $lockStream = [IO.File]::Open((Join-Path $homePath 'install.lock'), [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
-    $connection = [Net.Sockets.TcpClient]::new()
-    try {
-        $task = $connection.ConnectAsync('127.0.0.1', 8782)
-        if ($task.Wait(500) -and $connection.Connected) { throw 'Port 8782 is in use. Close the local Editor normally before installing; no existing process was stopped.' }
+    if (-not $StageOnly) {
+        $connection = [Net.Sockets.TcpClient]::new()
+        try {
+            $task = $connection.ConnectAsync('127.0.0.1', 8782)
+            if ($task.Wait(500) -and $connection.Connected) { throw 'Port 8782 is in use. Close the local Editor normally before installing; no existing process was stopped.' }
+        }
+        catch [AggregateException] { }
+        finally { $connection.Dispose() }
     }
-    catch [AggregateException] { }
-    finally { $connection.Dispose() }
     if (Test-Path -LiteralPath $activePath) { $oldActive = Get-Content -LiteralPath $activePath -Raw | ConvertFrom-Json }
     $directory = $manifest.version + '-' + $ExpectedSha256.Substring(0, 12).ToLowerInvariant()
     $destination = Assert-ChildPath $versionsPath (Join-Path $versionsPath $directory)
     $readyPath = Join-Path $destination '.sunny-install-ready.json'
     if (Test-Path -LiteralPath $readyPath) {
         $ready = Get-Content -LiteralPath $readyPath -Raw | ConvertFrom-Json
-        if ($ready.sha256 -ne $ExpectedSha256) { throw 'Existing installation digest does not match.' }
+        if ($ready.sha256 -ne $ExpectedSha256 -or $ready.version -ne $manifest.version) { throw 'Existing installation digest or version does not match.' }
         foreach ($property in $hashes) {
             $existing = Assert-ChildPath $destination (Join-Path $destination $property.Name)
             if (-not (Test-Path -LiteralPath $existing -PathType Leaf) -or (Get-FileHash -LiteralPath $existing -Algorithm SHA256).Hash -ne $property.Value) { throw 'Existing installation was modified; preserve it and use a clean version directory.' }
@@ -236,6 +242,10 @@ try {
     finally { Pop-Location }
     $readyPath = Join-Path $destination '.sunny-install-ready.json'
     Write-JsonAtomic $readyPath @{ sha256 = $ExpectedSha256; version = $manifest.version }
+    if ($StageOnly) {
+        Write-Output "Staged Editor $($manifest.version) at $destination. The current Editor and its startup settings are unchanged."
+        return
+    }
     $candidate = @{ workspace = $destination; python = $venvPython; version = $manifest.version }
     if ($oldActive) { Write-JsonAtomic (Join-Path $homePath 'previous-active.json') $oldActive }
     Write-JsonAtomic $activePath $candidate

@@ -75,6 +75,8 @@ def _catalog_effect_hashes(catalog_path: str, mtime_ns: int) -> dict[str, str | 
 def validate_effect_parameters(settings) -> None:
     if not settings.enabled or not settings.parameter_overrides:
         return
+    if not CATALOG_PATH.is_file():
+        return
     hashes = _catalog_effect_hashes(str(CATALOG_PATH), CATALOG_PATH.stat().st_mtime_ns)
     for resource_id in settings.resource_ids:
         if (

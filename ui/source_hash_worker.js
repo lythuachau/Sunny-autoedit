@@ -45,7 +45,15 @@ class SHA256 {
 }
 self.onmessage=async({data})=>{
   try {
-    const hash=new SHA256(),chunk=4*1024*1024;
+    if (self.crypto?.subtle?.digest && data.file.size <= 256*1024*1024) {
+      const buf = await data.file.arrayBuffer();
+      const digest = await self.crypto.subtle.digest('SHA-256', buf);
+      const sha256 = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
+      self.postMessage({id:data.id,progress:1});
+      self.postMessage({id:data.id,sha256});
+      return;
+    }
+    const hash=new SHA256(),chunk=8*1024*1024;
     for(let offset=0;offset<data.file.size;offset+=chunk){hash.update(new Uint8Array(await data.file.slice(offset,offset+chunk).arrayBuffer()));self.postMessage({id:data.id,progress:Math.min(1,(offset+chunk)/data.file.size)});}
     self.postMessage({id:data.id,sha256:hash.digest()});
   } catch(error){self.postMessage({id:data.id,error:error.message});}

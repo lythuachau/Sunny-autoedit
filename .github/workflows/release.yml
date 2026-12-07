@@ -34,30 +34,33 @@ jobs:
           python -m pip check
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B -m sunny_workstation.agent --self-check
+          python -B -c "import numpy; from core.jewelry.web_studio import StudioWebServer; from core.jewelry.context_cards import fold_vietnamese; from core.jewelry.folder_intake import FolderIntakeService; from core.jewelry.capcut_workbench import CapCutWorkbenchService; from core.jewelry.elevenlabs_stt import ElevenLabsSttService; print('core imports ok', numpy.__version__)"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -m compileall -q core draft_ai_agent sunny_workstation sunny_portal scripts
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --check ui/editor_workstation.js
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --check ui/editor_workflow.js
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --check ui/studio_cursor.js
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --check ui/editor_preview_model.js
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --check ui/editor_preview_canvas.js
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --check ui/editor_presentation_preview.js
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --check ui/editor_local.js
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --check ui/editor_ai_connection.js
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --check ui/studio_runtime.js
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --check ui/source_workspace.js
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --check sunny_portal/app.js
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($js in @(
+            'ui/editor_workstation.js',
+            'ui/editor_workflow.js',
+            'ui/studio_cursor.js',
+            'ui/editor_preview_model.js',
+            'ui/editor_preview_canvas.js',
+            'ui/editor_presentation_preview.js',
+            'ui/editor_local.js',
+            'ui/editor_ai_connection.js',
+            'ui/studio_runtime.js',
+            'ui/source_workspace.js',
+            'ui/aura_clash_bridge.js',
+            'ui/editor_elevenlabs_stt.js',
+            'ui/editor_ui_inspector.js',
+            'ui/capcut_workbench_v5.js',
+            'ui/editor_unified_v5.js',
+            'ui/editor_folder_intake.js',
+            'ui/vendor/aura-clash-ui/src/bundle.js',
+            'sunny_portal/app.js'
+          )) {
+            node --check $js
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
           python -B scripts/package_release.py --output dist
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B -c "from pathlib import Path; import tempfile; from core.jewelry.draft import ensure_native_template; from sunny_workstation.common import extract_archive; from sunny_workstation.updater import validate_release; p=Path(tempfile.mkdtemp()); ensure_native_template(p/'template'); [(extract_archive(Path('dist')/('sunny-'+k+'.zip'),p/k,code=True),validate_release(p/k,kind=k)) for k in ('workstation','server','editor')]"

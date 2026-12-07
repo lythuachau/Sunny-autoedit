@@ -43,9 +43,8 @@ CSP = (
 
 class PortalHandler(BaseHTTPRequestHandler):
     def valid_host(self):
-        if len(self.headers.get_all("Host", [])) != 1 or self.headers.get(
-            "Host"
-        ) not in {
+        hosts = self.headers.get_all("Host", [])
+        if len(hosts) != 1 or hosts[0].strip().lower() not in {
             f"127.0.0.1:{self.server.server_port}",
             f"localhost:{self.server.server_port}",
         }:

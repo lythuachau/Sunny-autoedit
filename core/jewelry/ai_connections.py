@@ -14,13 +14,24 @@ from typing import Literal
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from .ai_providers import (
+    DEFAULT_CODEX_MODELS,
+    SUPPORTED_PROVIDERS,
+    all_provider_statuses,
+    codex_command,
+    codex_environment,
+    codex_process,
+    discover_codex_models,
+    get_provider,
+    redact_object,
+    resolve_command,
+)
 from .connections import check_connection
 from .credentials import CredentialError, CredentialStore
 from .project import atomic_json, find_codex_executable
 from .providers import environment_key
-from .source_previews import child_process_guard
 
 LOGIN_SECONDS = 15 * 60
 ACTIVE_LOGIN = {"starting", "pending"}
@@ -33,65 +44,41 @@ DEVICE_URLS = {
 class AIConnectionSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    provider: Literal["codex", "openai"] = "codex"
+    provider: Literal["codex", "claude", "gemini", "openai"] = "codex"
+    model: str = Field(default="", max_length=160, pattern=r"^[A-Za-z0-9_.:/-]*$")
     api_model: str = Field(default="", max_length=160, pattern=r"^[A-Za-z0-9_.:/-]*$")
+    codex_model: str = Field(default="", max_length=160, pattern=r"^[A-Za-z0-9_.:/-]*$")
+    claude_model: str = Field(default="", max_length=160, pattern=r"^[A-Za-z0-9_.:/-]*$")
+    gemini_model: str = Field(default="", max_length=160, pattern=r"^[A-Za-z0-9_.:/-]*$")
+    codex_reasoning_effort: Literal["", "low", "medium", "high", "xhigh", "max"] = ""
+    reasoning_effort: Literal["", "low", "medium", "high", "xhigh", "max"] = ""
+    stt_engine: Literal["groq"] = "groq"
+    stt_model: str = Field(default="whisper-large-v3", max_length=80, pattern=r"^[A-Za-z0-9_.:/-]*$")
+
+    @staticmethod
+    def _validate_gemini_model_name(value: str) -> str:
+        raw = str(value or "").strip()
+        if not raw:
+            return ""
+        rem = raw[7:] if raw.lower().startswith("models/") else raw
+        if not rem or "/" in rem or "\\" in rem or ".." in rem or not re.fullmatch(r"[A-Za-z0-9_.:-]+", rem):
+            raise ValueError("Tên model Gemini không hợp lệ; không được chứa đường dẫn hoặc '..'.")
+        return rem
+
+    @field_validator("gemini_model")
+    @classmethod
+    def _check_gemini_model(cls, value: str) -> str:
+        return cls._validate_gemini_model_name(value)
+
+    @model_validator(mode="after")
+    def _check_provider_model_safety(self) -> AIConnectionSettings:
+        if self.provider == "gemini" and self.model:
+            self.model = self._validate_gemini_model_name(self.model)
+        return self
 
 
 def checked_at() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
-
-
-def codex_environment() -> dict[str, str]:
-    environment = os.environ.copy()
-    for name in tuple(environment):
-        if name.startswith(("OPENAI_", "AZURE_OPENAI_")) or name in {
-            "CODEX_API_KEY",
-            "CODEX_ACCESS_TOKEN",
-            "CODEX_AUTH_TOKEN",
-        }:
-            environment.pop(name)
-    environment["NO_COLOR"] = "1"
-    return environment
-
-
-def codex_command(executable: str, *arguments: str) -> list[str]:
-    if Path(executable).suffix.casefold() == ".ps1":
-        return [
-            "powershell.exe",
-            "-NoProfile",
-            "-NonInteractive",
-            "-File",
-            executable,
-            *arguments,
-        ]
-    return [executable, *arguments]
-
-
-@contextmanager
-def codex_process(executable: str, *arguments: str):
-    process = subprocess.Popen(
-        codex_command(executable, *arguments),
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        env=codex_environment(),
-        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-    )
-    try:
-        with child_process_guard() as attach:
-            try:
-                attach(process.pid)
-                yield process
-            finally:
-                if process.poll() is None:
-                    process.kill()
-    finally:
-        if process.poll() is None:
-            process.kill()
-        try:
-            process.wait(timeout=5)
-        finally:
-            process.stdout.close()
 
 
 def device_challenge(output: str) -> dict[str, str]:
@@ -170,17 +157,59 @@ class AIConnections:
                     "checked_at": "",
                     "message": "PC này chưa tìm thấy Codex CLI. Cài Codex hoặc chọn OpenAI API.",
                 }
-            return {
-                "ok": True,
-                "settings": self.settings().model_dump(),
-                "codex": codex | {"installed": installed, "login": dict(self.login)},
-                "api": dict(self.api)
-                | {
-                    "stored_in_windows": saved,
-                    "configured_anywhere": configured,
-                    "storage_error": storage_error,
-                },
-            }
+            from .vision import DEFAULT_CODEX_VISION_EFFORT, DEFAULT_CODEX_VISION_MODEL
+
+            cur_settings = self.settings()
+            codex_models = discover_codex_models()
+            active_codex_model = cur_settings.codex_model or DEFAULT_CODEX_VISION_MODEL
+            active_codex_effort = (
+                cur_settings.codex_reasoning_effort
+                or cur_settings.reasoning_effort
+                or DEFAULT_CODEX_VISION_EFFORT
+            )
+            cached_openai = self.api.get("details", {}).get("models", [])
+            providers_map = all_provider_statuses(
+                cur_settings,
+                active_check=False,
+                openai_cached_models=cached_openai if isinstance(cached_openai, list) else None,
+            )
+            if codex.get("state") in {"connected", "other_auth", "signed_out", "error"}:
+                providers_map["codex"]["state"] = codex["state"]
+                providers_map["codex"]["message"] = codex.get("message") or providers_map["codex"]["message"]
+            active_prov = get_provider(
+                cur_settings.provider,
+                cur_settings,
+                openai_cached_models=cached_openai if isinstance(cached_openai, list) else None,
+            )
+            active_models = active_prov.available_models()
+            active_model = active_prov.default_model()
+            return redact_object(
+                {
+                    "ok": True,
+                    "provider": cur_settings.provider,
+                    "active_model": active_model,
+                    "reasoning_effort": active_codex_effort,
+                    "available_models": active_models,
+                    "stt_engine": cur_settings.stt_engine,
+                    "stt_model": cur_settings.stt_model,
+                    "providers": providers_map,
+                    "settings": cur_settings.model_dump(),
+                    "codex": codex
+                    | {
+                        "installed": installed,
+                        "login": dict(self.login),
+                        "model": active_codex_model,
+                        "reasoning_effort": active_codex_effort,
+                        "available_models": codex_models,
+                    },
+                    "api": dict(self.api)
+                    | {
+                        "stored_in_windows": saved,
+                        "configured_anywhere": configured,
+                        "storage_error": storage_error,
+                    },
+                }
+            )
 
     def save_settings(self, settings: AIConnectionSettings) -> dict:
         with self.lock:
@@ -189,8 +218,11 @@ class AIConnections:
                     "Hoàn tất hoặc hủy lượt đăng nhập trước khi đổi kết nối."
                 )
             self.status()
+            prev = self.settings()
             model_changed = (
-                settings.api_model and settings.api_model != self.settings().api_model
+                settings.provider == "openai"
+                and settings.api_model
+                and settings.api_model != prev.api_model
             )
             model_available = self.api.get(
                 "credential_accepted"
@@ -201,6 +233,92 @@ class AIConnections:
                 )
             atomic_json(self.path, settings.model_dump())
             return self.status()
+
+    def probe_model(
+        self,
+        *,
+        provider: str = "",
+        model: str = "",
+        reasoning_effort: str = "",
+    ) -> dict:
+        cur_settings = self.settings()
+        target_provider = str(provider or cur_settings.provider).strip().lower()
+        target_model = str(model or "").strip()
+        target_effort = str(
+            reasoning_effort
+            or cur_settings.codex_reasoning_effort
+            or cur_settings.reasoning_effort
+            or ""
+        ).strip()
+        if target_provider not in SUPPORTED_PROVIDERS:
+            snap = self.status()
+            return redact_object(
+                snap
+                | {
+                    "ok": False,
+                    "provider": target_provider,
+                    "model": target_model,
+                    "latency_ms": 0.0,
+                    "response_preview": "",
+                    "error": f"Nhà cung cấp AI {target_provider!r} chưa được hỗ trợ.",
+                }
+            )
+        cached_openai = self.api.get("details", {}).get("models", [])
+        prov = get_provider(
+            target_provider,
+            cur_settings,
+            openai_cached_models=cached_openai if isinstance(cached_openai, list) else None,
+        )
+        probe_res = prov.probe_model(
+            model=target_model,
+            reasoning_effort=target_effort,
+        )
+        if target_provider == "codex":
+            with self.operation, self.lock:
+                self.codex = {
+                    "state": "connected" if probe_res.ok else "error",
+                    "checked_at": checked_at(),
+                    "message": (
+                        f"Đã thử model {probe_res.model} ({probe_res.latency_ms:.0f}ms): {probe_res.response_preview or 'OK'}"
+                        if probe_res.ok
+                        else probe_res.error
+                    ),
+                }
+        snap = self.status()
+        return redact_object(
+            snap
+            | {
+                "ok": probe_res.ok,
+                "provider": probe_res.provider,
+                "model": probe_res.model,
+                "latency_ms": probe_res.latency_ms,
+                "response_preview": probe_res.response_preview,
+                "error": probe_res.error,
+            }
+        )
+
+    def run_command(
+        self,
+        command: str,
+        *,
+        context: dict | None = None,
+        draft_key: str = "",
+        offline: bool = False,
+        provider: str = "",
+        model: str = "",
+    ) -> dict:
+        cur_settings = self.settings()
+        return redact_object(
+            resolve_command(
+                command,
+                settings=cur_settings,
+                context=context,
+                draft_key=draft_key,
+                offline=offline,
+                provider_override=provider,
+                model_override=model,
+            )
+        )
 
     def _probe_codex(self) -> dict:
         executable = find_codex_executable()
@@ -367,20 +485,28 @@ class AIConnections:
         except (OSError, ValueError):
             return
 
-    def save_api_key(self, value: str) -> dict:
+    def save_api_key(self, value: str, *, key_name: str = "OPENAI_API_KEY") -> dict:
+        allowed_keys = {"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GEMINI_API_KEY"}
+        if key_name not in allowed_keys:
+            raise ValueError("Loại khóa API chưa được hỗ trợ.")
         with self.operation, self.lock:
-            CredentialStore().write("OPENAI_API_KEY", value)
-            self._reset_api(
-                "Đã lưu khóa trong Windows Credential Manager của PC này. Chọn Kiểm tra API để xác minh."
-            )
+            CredentialStore().write(key_name, value)
+            if key_name == "OPENAI_API_KEY":
+                self._reset_api(
+                    "Đã lưu khóa trong Windows Credential Manager của PC này. Chọn Kiểm tra API để xác minh."
+                )
             return self.status()
 
-    def delete_api_key(self) -> dict:
+    def delete_api_key(self, *, key_name: str = "OPENAI_API_KEY") -> dict:
+        allowed_keys = {"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GEMINI_API_KEY"}
+        if key_name not in allowed_keys:
+            raise ValueError("Loại khóa API chưa được hỗ trợ.")
         with self.operation, self.lock:
-            CredentialStore().delete("OPENAI_API_KEY")
-            self._reset_api(
-                "Đã xóa khóa OpenAI trong Windows. Khóa từ biến môi trường, nếu có, vẫn do Windows quản lý."
-            )
+            CredentialStore().delete(key_name)
+            if key_name == "OPENAI_API_KEY":
+                self._reset_api(
+                    "Đã xóa khóa OpenAI trong Windows. Khóa từ biến môi trường, nếu có, vẫn do Windows quản lý."
+                )
             return self.status()
 
     def _reset_api(self, message: str) -> None:

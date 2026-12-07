@@ -881,6 +881,8 @@ class ScriptFile:
         """将草稿文件内容导出为JSON字符串"""
         self.content["fps"] = self.fps
         self.content["duration"] = self.duration
+        if self.duration > 0:
+            self.content["export_range"] = {"start": 0, "duration": self.duration}
         self.content["config"]["maintrack_adsorb"] = self.maintrack_adsorb
         self.content["canvas_config"] = {"width": self.width, "height": self.height, "ratio": "original"}
         self.content["materials"] = self.materials.export_json()
@@ -899,9 +901,11 @@ class ScriptFile:
                         continue
                     self.content["materials"][material_type].append(deepcopy(m))
 
-        # 对轨道排序并导出
-        track_list: List[BaseTrack] = list(self.imported_tracks + list(self.tracks.values()))  # 新加入的轨道在列表末尾（上层）
-        track_list.sort(key=lambda track: track.render_index)
+        # Preserve deterministic CapCut track ordering: keep imported tracks first in original order,
+        # and sort newly added tracks stably by (render_index, insertion_order) without scrambling layers.
+        new_tracks = list(self.tracks.values())
+        new_tracks.sort(key=lambda track: track.render_index)
+        track_list: List[BaseTrack] = list(self.imported_tracks) + new_tracks
         exported_tracks = [track.export_json() for track in track_list]
         has_populated_video_track = any(
             t.get("type") == "video" and len(t.get("segments") or []) > 0

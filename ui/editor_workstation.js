@@ -25,13 +25,26 @@
 
   async function refresh() {
     clearTimeout(timer);
+    if (window.SunnyUiInspector?.getState?.().previewMode) {
+      timer = setTimeout(refresh, document.hidden ? 15000 : 4000);
+      return;
+    }
     try {
       const previous = ready();
-      state = await api('status');
+      const fetched = await api('status');
+      if (window.SunnyUiInspector?.getState?.().previewMode) {
+        timer = setTimeout(refresh, document.hidden ? 15000 : 4000);
+        return;
+      }
+      state = fetched;
       render();
       if (previous !== ready() && loaded && typeof refreshBuildLogsOnly === 'function') refreshBuildLogsOnly().catch(() => {});
       loaded = true;
     } catch (cause) {
+      if (window.SunnyUiInspector?.getState?.().previewMode) {
+        timer = setTimeout(refresh, document.hidden ? 15000 : 4000);
+        return;
+      }
       state = null;
       $('wsBadge').textContent = 'Chưa kết nối máy chủ';
       $('wsMessage').textContent = cause.message;
@@ -42,15 +55,15 @@
 
   function render() {
     const device = state.device;
-    $('wsBadge').textContent = device ? `${device.online ? '● Trực tuyến' : '○ Ngoại tuyến'} · ${device.name}` : 'Chưa liên kết PC này';
-    $('wsSubtitle').textContent = device ? `Máy trạm ${device.version || 'chờ báo phiên bản'}` : 'Kiểm tra · Cài đặt · Cập nhật';
+    $('wsBadge').textContent = device ? `${device.online ? '● Sẵn sàng' : '○ Chưa kết nối'} · PC này` : 'Chưa kết nối máy trạm';
+    $('wsSubtitle').textContent = device ? `CapCut máy trạm ${device.version || ''}`.trim() : 'Kiểm tra · Cài đặt · Cập nhật';
     $('wsPrimary').textContent = ready() ? 'Kiểm tra PC này' : 'Cài đặt / liên kết PC';
     $('wsPrimary').disabled = !state.transport_ready;
     const key = JSON.stringify([device && [device.id, device.online, device.version, device.environment, device.progress], state.pairing, state.tasks, state.release, state.admin, state.transport_error, state.server_update]);
     if (key === renderKey) return;
     renderKey = key;
     const checks = device?.environment?.checks || [];
-    $('wsDetails').innerHTML = `${state.transport_error ? `<p class="workflow-warning">${esc(state.transport_error)}</p>` : ''}${device ? `<p class="ws-identity"><strong>${esc(device.name)}</strong><span>HTTPS · PC đã ghép đôi</span></p>${!device.online ? '<p class="workflow-warning">Mở shortcut “Sunny Gems Máy trạm” trên PC này rồi chọn Khởi động / kết nối lại. Bản cài có thể vẫn còn dù đang ngoại tuyến.</p>' : ''}<ul class="ws-checks">${checks.map(c => `<li data-status="${esc(c.status)}"><span aria-hidden="true">${c.status === 'ok' ? '✓' : '!'}</span><div><b>${esc(c.label)}</b><small>${esc(c.detail)}</small></div></li>`).join('')}</ul><div class="ws-actions">${['open_capcut', 'open_drafts', 'repair'].map(a => `<button type="button" class="btn-3d" data-ws-action="${a}" ${ready() ? '' : 'disabled'}>${esc(actions[a])}</button>`).join('')}</div><button type="button" class="atelier-text-action" data-ws-revoke="${esc(device.id)}">Ngắt liên kết PC này</button>` : '<p class="atelier-caption">Liên kết bộ chạy trên PC để kiểm tra CapCut, nhận draft và gửi bản sửa. Website vẫn dùng được khi chưa cài; tải/gửi ZIP vẫn giữ nguyên.</p>'}`;
+    $('wsDetails').innerHTML = `${state.transport_error ? `<p class="workflow-warning">${esc(state.transport_error)}</p>` : ''}${device ? `<p class="ws-identity"><strong>${esc(device.name)}</strong><span>Kết nối cục bộ · Sẵn sàng dựng</span></p>${!device.online ? '<p class="workflow-warning">Mở shortcut “Sunny Gems Máy trạm” trên PC này rồi chọn Khởi động / kết nối lại. Bản cài có thể vẫn còn dù đang ngoại tuyến.</p>' : ''}<ul class="ws-checks">${checks.map(c => `<li data-status="${esc(c.status)}"><span aria-hidden="true">${c.status === 'ok' ? '✓' : '!'}</span><div><b>${esc(c.label)}</b><small>${esc(c.detail)}</small></div></li>`).join('')}</ul><div class="ws-actions">${['open_capcut', 'open_drafts', 'repair'].map(a => `<button type="button" class="btn-3d" data-ws-action="${a}" ${ready() ? '' : 'disabled'}>${esc(actions[a])}</button>`).join('')}</div><button type="button" class="atelier-text-action" data-ws-revoke="${esc(device.id)}">Ngắt liên kết PC này</button>` : '<p class="atelier-caption">Liên kết bộ chạy trên PC để kiểm tra CapCut, nhận draft và gửi bản sửa. Website vẫn dùng được khi chưa cài; tải/gửi ZIP vẫn giữ nguyên.</p>'}`;
     const pair = state.pairing;
     $('wsPairing').hidden = !pair;
     if (pair) {
@@ -88,6 +101,10 @@
   }
 
   async function queue(action, jobId = '') {
+    if (window.SunnyUiInspector?.getState?.().previewMode) {
+      window.showToast?.('Chế độ Xem trước UI ẩn: thao tác ghi thật đã được chặn an toàn.');
+      return;
+    }
     const request = {...context(), action, request_id: id(), ...(jobId ? {job_id: jobId} : {})};
     const name = state?.device?.name || 'PC đã ghép đôi';
     const body = action === 'receive_draft' ? `<p>Nhận draft cùng media vào CapCut trên <b>${esc(name)}</b>. Lưu và đóng CapCut trước khi nhận. Bản cũ trên PC được giữ nguyên.</p>` : action === 'send_draft' ? `<p>Lưu và đóng CapCut trên <b>${esc(name)}</b> trước khi gửi. Bộ chạy sẽ gom media của đúng draft đã nhận, gửi để kiểm tra; NAS chỉ thay đổi sau bước xác nhận tiếp theo.</p>` : action === 'update' ? `<p>Cập nhật bộ chạy trên <b>${esc(name)}</b> từ GitHub lên ${esc(state.release.version)}. Kiểm tra gói trước khi chuyển bản; quay lại bản cũ nếu khởi động lỗi. Draft, NAS và CapCut được giữ nguyên.</p>` : action === 'repair' ? `<p>Bổ sung FFmpeg vào môi trường riêng của Sunny Gems trên <b>${esc(name)}</b>. Không cài lại CapCut hoặc thay Python của ứng dụng khác.</p>` : `<p>Thực hiện trên <b>${esc(name)}</b>, không phải máy chủ.</p>`;
@@ -97,6 +114,10 @@
   }
 
   async function handoff(taskId) {
+    if (window.SunnyUiInspector?.getState?.().previewMode) {
+      window.showToast?.('Chế độ Xem trước UI ẩn: thao tác ghi thật đã được chặn an toàn.');
+      return;
+    }
     const task = state.tasks.find(t => t.id === taskId);
     if (!task?.result.preview) return;
     const p = (await api('preview-handoff', {task_id: taskId})).preview;
@@ -110,7 +131,13 @@
     return `<button type="button" class="btn-3d" ${project.can_download ? '' : 'disabled'} onclick="SunnyWorkstation.queue('receive_draft',${argument})">Nhận vào CapCut PC này</button><button type="button" class="btn-3d btn-primary-3d" ${project.can_handoff ? '' : 'disabled'} onclick="SunnyWorkstation.queue('send_draft',${argument})">Gửi bản sửa từ PC</button>`;
   }
 
-  async function guard(run) { try { await run(); } catch (cause) { error(cause.message); } }
+  async function guard(run) {
+    if (window.SunnyUiInspector?.getState?.().previewMode) {
+      window.showToast?.('Chế độ Xem trước UI ẩn: thao tác ghi thật đã được chặn an toàn.');
+      return;
+    }
+    try { await run(); } catch (cause) { error(cause.message); }
+  }
   $('wsPrimary').addEventListener('click', () => guard(() => ready() ? queue('check') : pair()));
   $('wsReleaseCheck').addEventListener('click', () => guard(async () => { $('wsVersionText').textContent = 'Đang đối chiếu GitHub…'; await api('check-release', {}); await refresh(); }));
   $('wsUpdate').addEventListener('click', () => guard(() => queue('update')));

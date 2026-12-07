@@ -8,7 +8,11 @@ PROVIDERS = {
     "GROQ_API_KEY": "Groq",
     "AUDIOLAB_KEY": "AudioLab",
     "VIBI_API_KEY": "Vibi",
+    "ELEVENLABS_API_KEY": "ElevenLabs",
     "OPENAI_API_KEY": "OpenAI",
+    "ANTHROPIC_API_KEY": "Claude (Anthropic)",
+    "ANTHROPIC_AUTH_TOKEN": "Claude Auth Token",
+    "GEMINI_API_KEY": "Gemini (Google)",
 }
 
 

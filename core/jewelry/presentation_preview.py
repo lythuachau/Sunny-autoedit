@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import os
 import re
 import subprocess
 import threading
@@ -186,27 +187,96 @@ class PresentationPreview:
             return buffer.getvalue()
 
 
+_LOCAL_FONT_INDEX_LOCK = threading.Lock()
+_LOCAL_FONT_INDEX: dict[str, dict[str, Path]] = {}
+
+
+def _norm_font_stem(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", str(name or "").casefold())
+
+
+def _fallback_local_font(cache: Path | None, meta) -> Path | None:
+    raw_name = str(getattr(meta, "name", "") or "").strip()
+    if not raw_name:
+        return None
+    target = _norm_font_stem(raw_name)
+    if not target:
+        return None
+    cache_key = str(cache.resolve()) if cache is not None else ""
+    with _LOCAL_FONT_INDEX_LOCK:
+        index = _LOCAL_FONT_INDEX.get(cache_key)
+        if index is None:
+            index = {}
+            roots: list[Path] = []
+            if cache is not None:
+                c_res = cache.resolve()
+                ai_res = c_res.parent / "AITextTemplate" / "Resource"
+                if ai_res.is_dir():
+                    roots.append(ai_res)
+                if c_res.is_dir():
+                    roots.append(c_res)
+            local_app = os.environ.get("LOCALAPPDATA", "")
+            if local_app:
+                user_fonts = Path(local_app) / "Microsoft" / "Windows" / "Fonts"
+                if user_fonts.is_dir():
+                    roots.append(user_fonts)
+            win_fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+            if win_fonts.is_dir():
+                roots.append(win_fonts)
+            for root_dir in roots:
+                try:
+                    for dirpath, dirnames, filenames in os.walk(root_dir):
+                        dirnames[:] = [d for d in dirnames if d != "__MACOSX"]
+                        for fn in filenames:
+                            if fn.startswith("._"):
+                                continue
+                            ext = os.path.splitext(fn)[1].lower()
+                            if ext not in {".ttf", ".otf", ".woff", ".woff2"}:
+                                continue
+                            stem_norm = _norm_font_stem(os.path.splitext(fn)[0])
+                            if stem_norm and stem_norm not in index:
+                                full = Path(dirpath) / fn
+                                try:
+                                    if full.is_file() and full.stat().st_size <= 16 * 1024**2:
+                                        index[stem_norm] = full
+                                except OSError:
+                                    continue
+                except OSError:
+                    continue
+            _LOCAL_FONT_INDEX[cache_key] = index
+    hit = index.get(target)
+    if hit and hit.is_file():
+        return hit
+    # Secondary match: strip trailing weight alias or match prefix if unique
+    for k, p in index.items():
+        if k == target or (len(target) >= 6 and k.startswith(target)):
+            if p.is_file():
+                return p
+    return None
+
+
 def cached_font(cache: Path | None, meta) -> Path:
     if (
-        cache is None
-        or not re.fullmatch(r"\d+", meta.resource_id)
-        or not re.fullmatch(r"[a-f0-9]{32}", meta.md5)
+        cache is not None
+        and re.fullmatch(r"\d+", meta.resource_id)
+        and re.fullmatch(r"[a-f0-9]{32}", meta.md5)
     ):
-        raise ValueError("Font chưa có tài nguyên xem trước.")
-    root = cache.resolve()
-    package = (root / meta.resource_id / meta.md5).resolve()
-    if not package.is_relative_to(root) or not package.is_dir():
-        raise ValueError("Font chưa được tải trên máy chủ; preview dùng font thay thế.")
-    for index, candidate in enumerate(package.rglob("*")):
-        if index >= 256:
-            break
-        if candidate.suffix.lower() not in {".ttf", ".otf", ".woff", ".woff2"}:
-            continue
-        resolved = candidate.resolve()
-        if (
-            resolved.is_relative_to(package)
-            and resolved.is_file()
-            and resolved.stat().st_size <= 16 * 1024**2
-        ):
-            return resolved
-    raise ValueError("Gói font chưa có tệp phù hợp để xem trên web.")
+        root = cache.resolve()
+        package = (root / meta.resource_id / meta.md5).resolve()
+        if package.is_relative_to(root) and package.is_dir():
+            for index, candidate in enumerate(package.rglob("*")):
+                if index >= 256:
+                    break
+                if candidate.suffix.lower() not in {".ttf", ".otf", ".woff", ".woff2"} or candidate.name.startswith("._"):
+                    continue
+                resolved = candidate.resolve()
+                if (
+                    resolved.is_relative_to(package)
+                    and resolved.is_file()
+                    and resolved.stat().st_size <= 16 * 1024**2
+                ):
+                    return resolved
+    fallback = _fallback_local_font(cache, meta)
+    if fallback is not None:
+        return fallback
+    raise ValueError("Font chưa được tải trên máy chủ; preview dùng font thay thế.")

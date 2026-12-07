@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import socket
 from datetime import datetime
 from pathlib import Path
@@ -63,9 +64,41 @@ def _merge_entry(previous: dict, incoming: dict) -> dict:
     return older | newer | {"projects": list(projects.values())}
 
 
-def load_history(studio, project, *, decorate: bool = True) -> list[dict]:
-    jobs = {job.job_id: job for job in studio.jobs.list()}
+def load_history(
+    studio,
+    project,
+    *,
+    decorate: bool = True,
+    jobs_list=None,
+    requests_by_batch: dict | None = None,
+) -> list[dict]:
+    if jobs_list is None or requests_by_batch is None:
+        if hasattr(studio.jobs, "list_with_requests"):
+            loaded_jobs, loaded_reqs = studio.jobs.list_with_requests()
+        else:
+            loaded_jobs = studio.jobs.list()
+            loaded_reqs = {}
+            for job in loaded_jobs:
+                if job.batch_id not in loaded_reqs:
+                    try:
+                        loaded_reqs[job.batch_id] = studio.jobs.request(job.batch_id)
+                    except (OSError, ValueError):
+                        pass
+        if jobs_list is None:
+            jobs_list = loaded_jobs
+        if requests_by_batch is None:
+            requests_by_batch = loaded_reqs
+    jobs = {job.job_id: job for job in jobs_list}
     batch_roots = {}
+    for batch_id, request in requests_by_batch.items():
+        try:
+            batch_roots[batch_id] = (
+                Path(request.project_root).resolve()
+                if request and request.project_root
+                else None
+            )
+        except (OSError, ValueError):
+            batch_roots[batch_id] = None
     for job in jobs.values():
         if job.batch_id not in batch_roots:
             try:
@@ -107,6 +140,33 @@ def load_history(studio, project, *, decorate: bool = True) -> list[dict]:
     rows = sorted(entries.values(), key=lambda r: r.get("timestamp", ""), reverse=True)
     if not decorate:
         return rows
+    delivery_root_norm = os.path.normcase(os.path.normpath(str(project.delivery.resolve())))
+    delivery_prefix = (
+        delivery_root_norm
+        if delivery_root_norm.endswith(os.sep)
+        else delivery_root_norm + os.sep
+    )
+    dir_cache: dict[str, bool] = {}
+
+    def _is_dir_cached(p: str) -> bool:
+        if not p:
+            return False
+        hit = dir_cache.get(p)
+        if hit is not None:
+            return hit
+        try:
+            ok = Path(p).is_dir()
+        except OSError:
+            ok = False
+        dir_cache[p] = ok
+        return ok
+
+    def _under_delivery(p: str) -> bool:
+        if not p:
+            return False
+        norm = os.path.normcase(os.path.normpath(p))
+        return norm == delivery_root_norm or norm.startswith(delivery_prefix)
+
     for row in rows[:25]:
         foreign = row.get("device_id") != identity["device_id"]
         row["foreign_device"] = foreign
@@ -121,8 +181,8 @@ def load_history(studio, project, *, decorate: bool = True) -> list[dict]:
             nas_exists = bool(
                 (foreign or (job and batch_roots.get(job.batch_id) == project.root))
                 and nas_path
-                and Path(nas_path).resolve().is_relative_to(project.delivery.resolve())
-                and Path(nas_path).is_dir()
+                and _under_delivery(nas_path)
+                and _is_dir_cached(nas_path)
             )
             local_path = str(
                 verification.get("local_draft_path")
@@ -132,6 +192,7 @@ def load_history(studio, project, *, decorate: bool = True) -> list[dict]:
             if foreign:
                 local_path = ""
                 item["local_draft_path"] = ""
+            local_ok = bool(local_path and _is_dir_cached(local_path))
             item.update(
                 foreign_device=foreign,
                 job_state=state,
@@ -140,16 +201,18 @@ def load_history(studio, project, *, decorate: bool = True) -> list[dict]:
                 and not verification.get("handoff_pending_key")
                 and state
                 in {"pc_review", "ready_wait_export", "export_requested", "exported"},
-                local_available=bool(local_path and Path(local_path).is_dir()),
+                local_available=local_ok,
                 local_sync_status="foreign_device"
                 if foreign
                 else verification.get("local_sync_status")
-                or ("ready" if local_path and Path(local_path).is_dir() else "missing"),
+                or ("ready" if local_ok else "missing"),
                 nas_sync_status="ready" if nas_exists else "missing",
-                can_retry_nas=not foreign and job is not None and verification.get("nas_sync_status") == "pending" and bool(local_path and Path(local_path).is_dir()),
+                can_retry_nas=not foreign and job is not None and verification.get("nas_sync_status") == "pending" and local_ok,
                 nas_sync_error=verification.get("nas_sync_error", "") if not foreign else "",
                 last_handoff_at=verification.get("last_handoff_at", ""),
                 handoff_source=verification.get("handoff_source", "server"),
+                handoff_source_name=verification.get("handoff_source_name", ""),
+                handoff_workspace_revision=verification.get("handoff_workspace_revision"),
                 draft_summary=verification.get("draft_summary", {}),
                 handoff_pending=bool(verification.get("handoff_pending_key")),
                 can_server_handoff=bool(

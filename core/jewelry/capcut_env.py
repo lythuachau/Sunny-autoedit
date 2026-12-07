@@ -260,11 +260,28 @@ def sync_draft_between_local_and_nas(
         target_local_root = (local_drafts_dir or default_capcut_drafts_dir(create=True)).resolve()
         local_path = target_local_root / draft_name
         local_result = publish_draft_copy(built_draft_dir, local_path, portable=False)
-        result = {"draft_name": draft_name, "local_draft_path": str(local_path), "local_revision": local_result["revision"], "local_sync_status": "ready", "nas_draft_path": str(nas_draft_path) if nas_draft_path else "", "nas_revision": "", "local_base_nas_revision": "", "nas_sync_status": "not_requested"}
+        result = {
+            "draft_name": draft_name,
+            "local_draft_path": str(local_path),
+            "local_revision": local_result["revision"],
+            "local_draft_fingerprint": local_result.get("draft_fingerprint", ""),
+            "local_sync_status": "ready",
+            "nas_draft_path": str(nas_draft_path) if nas_draft_path else "",
+            "nas_revision": "",
+            "local_base_nas_revision": "",
+            "nas_draft_fingerprint": "",
+            "nas_sync_status": "not_requested",
+        }
         if nas_draft_path is not None:
             try:
                 nas_result = publish_draft_copy(local_path, nas_draft_path, portable=True)
-                result.update(nas_revision=nas_result["revision"], local_base_nas_revision=nas_result["revision"], nas_backup_path=nas_result.get("backup_path", ""), nas_sync_status="ready")
+                result.update(
+                    nas_revision=nas_result["revision"],
+                    local_base_nas_revision=nas_result["revision"],
+                    nas_draft_fingerprint=nas_result.get("draft_fingerprint", ""),
+                    nas_backup_path=nas_result.get("backup_path", ""),
+                    nas_sync_status="ready",
+                )
             except (OSError, ValueError) as error:
                 result.update(nas_sync_status="pending", nas_sync_error=str(error))
         return result
@@ -282,6 +299,7 @@ def sync_draft_between_local_and_nas(
         return {
             "draft_name": draft_name, "local_draft_path": "",
             "nas_draft_path": str(nas_draft_path), "nas_revision": nas_result["revision"],
+            "nas_draft_fingerprint": nas_result.get("draft_fingerprint", ""),
             "nas_sync_status": "ready", "local_sync_status": "failed",
             "local_sync_error": str(error), "nas_backup_path": nas_result.get("backup_path", ""),
         }
@@ -291,6 +309,8 @@ def sync_draft_between_local_and_nas(
         "nas_draft_path": str(nas_draft_path) if nas_draft_path else "",
         "nas_revision": nas_result.get("revision", ""),
         "local_base_nas_revision": nas_result.get("revision", ""),
+        "nas_draft_fingerprint": nas_result.get("draft_fingerprint", ""),
+        "local_draft_fingerprint": local_result.get("draft_fingerprint", ""),
         "local_revision": local_result["revision"],
         "nas_backup_path": nas_result.get("backup_path", ""),
         "nas_sync_status": "ready" if nas_draft_path else "not_requested",

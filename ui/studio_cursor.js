@@ -49,18 +49,16 @@
       root.style.removeProperty('--studio-pointer');
       return;
     }
-    if (reducedMotion.matches || document.body.dataset.uiMotion === 'still') frame = 0;
-    root.style.setProperty('--studio-cursor', cursorValue(pack.cursor, frame, 'auto'));
+    // Static high-DPI cursor frame 0 — avoids 70ms <html> style recalc & per-pointermove getComputedStyle thrashing.
+    frame = 0;
+    root.style.setProperty('--studio-cursor', cursorValue(pack.cursor, 0, 'auto'));
     root.style.setProperty('--studio-pointer', cursorValue(pack.pointer, 0, 'pointer'));
     root.dataset.studioCursorReady = theme;
-    wake();
   }
 
   function track(event) {
     if (event.pointerType !== 'mouse') { inside = false; stop(); return; }
     inside = true;
-    target = event.target.closest ? event.target : document.body;
-    wake();
   }
 
   function leave() {
@@ -77,10 +75,6 @@
     });
   }
 
-  document.addEventListener('pointerover', track, {passive: true});
-  document.addEventListener('pointermove', track, {passive: true});
-  document.addEventListener('pointerout', event => { if (!event.relatedTarget) leave(); }, {passive: true});
-  document.addEventListener('pointerleave', leave, {passive: true});
   document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); else configure(); });
   window.addEventListener('blur', leave);
   window.addEventListener('pagehide', () => { suspended = true; leave(); configure(); });
@@ -95,7 +89,7 @@
       return response.json();
     })
     .then(async data => {
-      await Promise.all([...data.cursor.frames, ...data.pointer.frames].map(preload));
+      await Promise.all([data.cursor.frames[0], data.pointer.frames[0]].filter(Boolean).map(preload));
       pack = data;
       configure();
     })

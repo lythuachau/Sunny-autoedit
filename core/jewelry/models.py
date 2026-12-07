@@ -211,6 +211,9 @@ class MediaAsset(Model):
     duration_us: PositiveTime
     width: int = 0
     height: int = 0
+    display_width: int = 0
+    display_height: int = 0
+    rotation: int = 0
     has_audio: bool = False
 
 

@@ -6,12 +6,13 @@ import shutil
 import sqlite3
 import stat
 import unicodedata
+from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from uuid import uuid4
 from zipfile import ZIP_STORED, ZipFile
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from draft_ai_agent.draft_store import DraftStore
 from sunny_workstation.common import is_empty_optional_draft_json
@@ -69,6 +70,16 @@ class HandoffCommand(ProjectModel):
     job_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,80}$")
     upload_id: str = Field(default="", pattern=r"^(?:[0-9a-f]{32})?$")
     confirmation_key: str = Field(default="", pattern=r"^(?:[0-9a-f]{32})?$")
+    workspace_context: str = Field(default="", pattern=r"^(?:[0-9a-f]{64})?$")
+    workspace_revision: int | None = Field(default=None, ge=0, strict=True)
+
+    @model_validator(mode="after")
+    def check_workspace(self):
+        if bool(self.workspace_context) != (self.workspace_revision is not None):
+            raise ValueError("Thiếu mã hoặc phiên bản Bài dựng.")
+        if self.workspace_context and self.upload_id:
+            raise ValueError("Chọn đúng một nguồn bàn giao.")
+        return self
 
 
 class HandoffService:
@@ -80,10 +91,30 @@ class HandoffService:
         for folder in (self.exports, self.imports, self.receipts):
             folder.mkdir(exist_ok=True)
 
+    def workbench_source(self, command: HandoffCommand):
+        if not command.workspace_context:
+            return nullcontext()
+        revisions = getattr(self.studio, "draft_revisions", None)
+        if self.studio.mode != "editor-local" or revisions is None:
+            raise ValueError("Mở Bài dựng trên Editor của PC này để gửi bản đã sửa.")
+        from .draft_revisions import RevisionCommand
+
+        return revisions.handoff_source(
+            command.job_id,
+            RevisionCommand(
+                context=command.workspace_context, revision=command.workspace_revision
+            ),
+        )
+
     def resolve_job(self, command: HandoffCommand, *, writable: bool = False):
         job = self.studio.jobs.get(command.job_id)
         request = self.studio.jobs.request(job.batch_id)
-        project = ProjectT(command.project_root or self.studio.default_project_root)
+        root = command.project_root or (
+            request.project_root
+            if command.workspace_context
+            else self.studio.default_project_root
+        )
+        project = ProjectT(root)
         if (
             not request.project_root
             or Path(request.project_root).resolve() != project.root
@@ -257,7 +288,12 @@ class HandoffService:
         return manifests[0].parent
 
     def _portable_media(
-        self, folder: Path, project: ProjectT, *, bundle: bool = False
+        self,
+        folder: Path,
+        project: ProjectT,
+        *,
+        bundle: bool = False,
+        workspace_destination: Path | None = None,
     ) -> None:
         files = {
             p.relative_to(folder).as_posix().casefold(): p.relative_to(
@@ -267,6 +303,40 @@ class HandoffService:
             if p.is_file()
         }
         missing = []
+        aliases = {}
+        destination_prefix = ""
+        if workspace_destination is not None:
+            destination_prefix = workspace_destination.as_posix().rstrip("/") + "/"
+            _, content = DraftStore().load(folder)
+            aliases = {
+                (kind, item["id"]): item["path"]
+                for kind in ("audios", "videos")
+                for item in content.get("materials", {}).get(kind, [])
+                if isinstance(item, dict)
+                and isinstance(item.get("id"), str)
+                and isinstance(item.get("path"), str)
+                and item["path"]
+            }
+
+        def bind_template_aliases(value):
+            for kind in ("audios", "videos"):
+                for item in value.get("materials", {}).get(kind, []):
+                    if not isinstance(item, dict) or not isinstance(
+                        item.get("id"), str
+                    ):
+                        continue
+                    alias = item.get("path")
+                    source = aliases.get((kind, item["id"]))
+                    if not source or not isinstance(alias, str):
+                        continue
+                    relative = alias.replace("\\", "/")
+                    if (
+                        relative.startswith("materials/")
+                        and relative.casefold() not in files
+                        and PurePosixPath(relative).name.casefold()
+                        == PurePosixPath(source.replace("\\", "/")).name.casefold()
+                    ):
+                        item["path"] = source
 
         def rewrite(value, key=""):
             if isinstance(value, dict):
@@ -292,6 +362,15 @@ class HandoffService:
                 candidates = (
                     [files[tail.casefold()]] if tail.casefold() in files else []
                 )
+            elif destination_prefix:
+                relative = (
+                    text[len(destination_prefix) :]
+                    if text.casefold().startswith(destination_prefix.casefold())
+                    else text.removeprefix("./")
+                )
+                candidates = (
+                    [files[relative.casefold()]] if relative.casefold() in files else []
+                )
             else:
                 candidates = [
                     original
@@ -303,13 +382,20 @@ class HandoffService:
             if len(candidates) == 1:
                 return PORTABLE_ROOT + "/" + candidates[0]
             try:
+                from .capcut_env import default_capcut_local_appdata
+
                 existing = Path(value).resolve()
-                allowed = existing.is_relative_to(project.root / "01_NGUỒN")
-                if (
-                    bundle
-                    and (allowed or existing.is_relative_to(self.studio.store_root))
-                    and existing.is_file()
-                ):
+                capcut_root = default_capcut_local_appdata().resolve()
+                allowed = (
+                    existing.is_relative_to(project.root / "01_NGUỒN")
+                    or existing.is_relative_to(project.root)
+                )
+                portable_ok = (
+                    allowed
+                    or existing.is_relative_to(self.studio.store_root)
+                    or existing.is_relative_to(capcut_root)
+                )
+                if bundle and portable_ok and existing.is_file():
                     digest = file_hash(existing)
                     target = (
                         folder / "Resources" / "portable" / digest[:16] / existing.name
@@ -335,6 +421,13 @@ class HandoffService:
             if path.stat().st_size > 30_000_000:
                 raise ValueError("JSON dự án vượt 30 MB.")
             value = json.loads(path.read_text(encoding="utf-8-sig"))
+            if (
+                destination_prefix
+                and path.name == "template.json"
+                and "Timelines" in path.relative_to(folder).parts
+                and isinstance(value, dict)
+            ):
+                bind_template_aliases(value)
             changed = rewrite(value)
             if changed != value:
                 atomic_json(path, changed)
@@ -347,17 +440,37 @@ class HandoffService:
 
     def preview(self, data: dict, scope: str, *, server_copy: bool = False) -> dict:
         command = HandoffCommand.model_validate(data)
+        if command.workspace_context and not server_copy:
+            raise ValueError("Chọn bàn giao từ Bài dựng trên PC này.")
         project, job, path = self.resolve_job(command, writable=True)
-        with workflow_lock(project.root):
+        revisions = getattr(self.studio, "draft_revisions", None)
+        if (
+            server_copy
+            and not command.workspace_context
+            and revisions
+            and revisions.has_revision_history(job.job_id)
+        ):
+            raise ValueError("Mở Bài dựng và gửi đúng bản nháp đã mở trong CapCut.")
+        project_guard = (
+            nullcontext() if command.workspace_context else workflow_lock(project.root)
+        )
+        with self.workbench_source(command) as workbench, project_guard:
             revision = tree_revision(path)
             if server_copy:
                 if (job.verification or {}).get("local_base_nas_revision") != revision:
+                    if workbench:
+                        raise ValueError(
+                            "NAS đang có bản khác hoặc chưa có mốc đồng bộ; chưa gửi. Đối chiếu bản NAS trước khi tiếp tục."
+                        )
                     raise ValueError(
                         "Bản máy chủ chưa có mốc đồng bộ hoặc đã cũ hơn NAS. Dùng gói draft mới và gửi ZIP bản sửa để đối chiếu đúng phiên bản."
                     )
-                source = Path(
-                    (job.verification or {}).get("local_draft_path") or ""
-                ).resolve()
+                source = (
+                    workbench
+                    or Path(
+                        (job.verification or {}).get("local_draft_path") or ""
+                    ).resolve()
+                )
                 local_root = default_capcut_drafts_dir(create=False).resolve()
                 if not source.is_relative_to(local_root) or not source.is_dir():
                     raise ValueError("Máy chủ chưa có bản PC của dự án này.")
@@ -396,7 +509,9 @@ class HandoffService:
                 "source": str(source),
                 "source_revision": tree_revision(source),
                 "nas_revision": revision,
-                "server_copy": server_copy,
+                "server_copy": server_copy and workbench is None,
+                "workspace_context": command.workspace_context,
+                "workspace_revision": command.workspace_revision,
             }
             key = self.studio.workflow_confirmations.issue(scope, "handoff", binding)
             return {
@@ -405,9 +520,15 @@ class HandoffService:
                 "draft_name": path.name,
                 "file_count": sum(p.is_file() for p in source.rglob("*")),
                 "duration_seconds": round(int(content.get("duration", 0)) / 1e6, 2),
-                "source_label": "CapCut trên máy chủ"
-                if server_copy
-                else "Gói ZIP từ PC của anh",
+                "source_label": (
+                    f"{source.name} · bản nháp {command.workspace_revision}"
+                    if workbench
+                    else "CapCut trên máy chủ"
+                    if server_copy
+                    else "Gói ZIP từ PC của anh"
+                ),
+                "source_name": source.name,
+                "workspace_revision": command.workspace_revision,
                 "message": "Bản NAS hiện tại sẽ được giữ trong _VERSIONS. Chỉ cập nhật sau khi kiểm tra gói hoàn tất.",
             }
 
@@ -416,13 +537,19 @@ class HandoffService:
         receipt_path = self.receipts / f"{command.confirmation_key}.json"
         if receipt_path.is_file():
             saved = json.loads(receipt_path.read_text(encoding="utf-8"))
-            root = str(
-                ProjectT(command.project_root or self.studio.default_project_root).root
-            )
+            selected_root = command.project_root
+            if not selected_root and command.workspace_context:
+                saved_job = self.studio.jobs.get(command.job_id)
+                selected_root = self.studio.jobs.request(
+                    saved_job.batch_id
+                ).project_root
+            root = str(ProjectT(selected_root or self.studio.default_project_root).root)
             if (
                 saved.get("scope") != fingerprint(scope)
                 or saved.get("root") != root
                 or saved["job_id"] != command.job_id
+                or saved.get("workspace_context", "") != command.workspace_context
+                or saved.get("workspace_revision") != command.workspace_revision
             ):
                 raise ValueError("Biên nhận bàn giao thuộc thao tác khác.")
             self.recover_pending(root)
@@ -436,14 +563,28 @@ class HandoffService:
             command.confirmation_key, scope, "handoff"
         )
         project, job, path = self.resolve_job(command, writable=True)
-        if binding["root"] != str(project.root) or binding["job_id"] != job.job_id:
+        if (
+            binding["root"] != str(project.root)
+            or binding["job_id"] != job.job_id
+            or binding.get("workspace_context", "") != command.workspace_context
+            or binding.get("workspace_revision") != command.workspace_revision
+        ):
             raise ValueError("Xác nhận bàn giao thuộc dự án khác.")
-        with workflow_lock(project.root):
+        with self.workbench_source(command) as workbench, workflow_lock(project.root):
             job = self.studio.jobs.get(job.job_id)
+            revisions = getattr(self.studio, "draft_revisions", None)
+            if (
+                binding["server_copy"]
+                and revisions
+                and revisions.has_revision_history(job.job_id)
+            ):
+                raise ValueError("Đã có bản nháp mới. Quay lại Bài dựng trước khi gửi.")
             source = Path(binding["source"])
             if (
                 job.revision != binding["job_revision"]
+                or (workbench is not None and workbench != source)
                 or tree_revision(source) != binding["source_revision"]
+                or tree_revision(path) != binding["nas_revision"]
             ):
                 raise ValueError(
                     "Bản sửa hoặc trạng thái đã thay đổi; xem trước lại trước khi bàn giao."
@@ -457,6 +598,13 @@ class HandoffService:
                     if isinstance(track, dict) and track.get("type") == "video"
                 ),
             }
+            handoff_source = (
+                "workbench"
+                if workbench
+                else "server"
+                if binding["server_copy"]
+                else "lan_zip"
+            )
             job = self.studio.jobs._update(
                 job,
                 "pc_review",
@@ -467,15 +615,23 @@ class HandoffService:
                     "export_request": "",
                     "review": None,
                     "handoff_pending_key": command.confirmation_key,
-                    "handoff_source": "server" if binding["server_copy"] else "lan_zip",
+                    "handoff_source": handoff_source,
                 },
             )
             try:
+
+                def prepare_media(stage: Path) -> None:
+                    self._portable_media(
+                        stage, project, bundle=True, workspace_destination=path
+                    )
+
                 result = publish_draft_copy(
                     source,
                     path,
                     expected_revision=binding["nas_revision"],
+                    expected_source_revision=binding["source_revision"],
                     portable=True,
+                    prepare_media=prepare_media if workbench else None,
                 )
             except (OSError, ValueError):
                 self.studio.jobs._update(
@@ -488,7 +644,10 @@ class HandoffService:
             receipt = result | {
                 "job_id": job.job_id,
                 "timestamp": datetime.now(LOCAL_ZONE).isoformat(),
-                "source": "server" if binding["server_copy"] else "lan_zip",
+                "source": handoff_source,
+                "source_name": source.name if workbench else "",
+                "workspace_context": command.workspace_context,
+                "workspace_revision": command.workspace_revision,
                 "scope": fingerprint(scope),
                 "root": str(project.root),
                 "operation_id": command.confirmation_key,
@@ -502,6 +661,11 @@ class HandoffService:
                 self._finish_receipt(job, receipt)
             except (OSError, ValueError, sqlite3.Error):
                 warning = "NAS đã nhận gói; trạng thái tác vụ vừa đổi. Tải lại kết quả để đối chiếu biên nhận."
+            wb = getattr(self.studio, "capcut_workbench", None) or getattr(
+                self.studio, "workbench", None
+            )
+            if wb is not None and hasattr(wb, "invalidate_discovery_cache"):
+                wb.invalidate_discovery_cache(str(project.root))
             return {
                 "ok": True,
                 "result": receipt,
@@ -531,6 +695,8 @@ class HandoffService:
                 else fingerprint_value,
                 "last_handoff_at": receipt["timestamp"],
                 "handoff_source": receipt["source"],
+                "handoff_source_name": receipt.get("source_name", ""),
+                "handoff_workspace_revision": receipt.get("workspace_revision"),
                 "handoff_backup_path": receipt["backup_path"],
                 "handoff_pending_key": "",
                 "draft_summary": receipt["draft_summary"],
@@ -658,6 +824,11 @@ class HandoffService:
                     )
                 moved.append(item["name"])
             self.studio.workflow_confirmations.consume(key)
+            wb = getattr(self.studio, "capcut_workbench", None) or getattr(
+                self.studio, "workbench", None
+            )
+            if wb is not None and hasattr(wb, "invalidate_discovery_cache"):
+                wb.invalidate_discovery_cache(str(project.root))
             return {
                 "ok": True,
                 "archived": moved,

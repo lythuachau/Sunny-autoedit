@@ -244,7 +244,7 @@ class CapCutApiClient:
                 "device_id": self.did,
                 "region": self.region,
                 "tz_name": "Asia/Bangkok",
-                " app_language": self.language,
+                "app_language": self.language,
             },
             "_gen_time": int(time.time() * 1000),
         }
@@ -285,6 +285,7 @@ class CapCutApiClient:
         body = {
             "effect_panel": panel,
             "panel": panel,
+            "panel_source": "heycan",
             "get_resource": True,
             "get_res_category_count": 1,
             "resource_count": 20,

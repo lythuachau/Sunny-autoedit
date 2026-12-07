@@ -127,6 +127,53 @@ class SourceCatalog:
                 pass
 
     @contextmanager
+    def snapshot_read(self):
+        if self._active() is not None:
+            raise CatalogConflict("Đọc thư viện cần tách khỏi giao dịch sửa nguồn.")
+        sync = CatalogSync(self.project, self.path)
+        shared = sync.read_shared()
+        if shared is None:
+            raise CatalogConflict("Kho NAS chưa có danh mục đã xác minh.")
+        sync.check_legacy(shared["legacy_fingerprints"])
+        if self.path.is_file():
+            with closing(
+                sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True, timeout=5)
+            ) as local:
+                meta = dict(local.execute("SELECT key,value FROM meta"))
+            revision = int(meta.get("shared_revision", 0))
+            if shared["shared_revision"] < revision or (
+                shared["shared_revision"] == revision
+                and shared["snapshot_fingerprint"] != meta.get("shared_fingerprint")
+            ):
+                raise CatalogConflict(
+                    "Phiên bản danh mục NAS đã lùi hoặc khác cache; cần đối chiếu."
+                )
+        with closing(sqlite3.connect(":memory:")) as connection:
+            connection.executescript("""
+                CREATE TABLE assets (sha TEXT PRIMARY KEY, data TEXT NOT NULL);
+                CREATE TABLE records (kind TEXT NOT NULL, key TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(kind,key));
+                CREATE TABLE history (kind TEXT NOT NULL, key TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(kind,key,revision));
+            """)
+            sync.apply(connection, shared)
+            connection.execute("PRAGMA query_only=ON")
+            connections = getattr(self.active_connections, "connections", {})
+            self.active_connections.connections = connections
+            connections[str(self.path)] = connection
+            try:
+                yield shared
+            finally:
+                connections.pop(str(self.path), None)
+        current = sync.read_shared()
+        if current is None or (
+            current["shared_revision"],
+            current["snapshot_fingerprint"],
+        ) != (shared["shared_revision"], shared["snapshot_fingerprint"]):
+            raise CatalogConflict(
+                "Danh mục NAS vừa đổi; tải lại thư viện trước khi chọn."
+            )
+        sync.check_legacy(shared["legacy_fingerprints"])
+
+    @contextmanager
     def transaction(self):
         active = self._active()
         if active is not None:
@@ -242,13 +289,19 @@ class SourceCatalog:
                 else {}
             )
 
-    def preview_asset(self, sha: str) -> dict | None:
+    def preview_asset(self, sha: str, *, snapshot_only: bool = False) -> dict | None:
         if (
             not isinstance(sha, str)
             or len(sha) != 64
             or any(c not in "0123456789abcdef" for c in sha)
         ):
             raise ValueError("Mã video preview chưa hợp lệ.")
+        if snapshot_only:
+            with self.snapshot_read():
+                row = self._active().execute(
+                    "SELECT data FROM assets WHERE sha=?", (sha,)
+                ).fetchone()
+            return json.loads(row[0]) if row else None
         if not self.path.is_file():
             self.initialize()
         with closing(
@@ -268,17 +321,52 @@ class SourceCatalog:
             (asset["sha256"], json.dumps(asset, ensure_ascii=False)),
         )
 
+    def snapshot_covers_index(self, shared: dict, index: dict | None) -> bool:
+        if not isinstance(shared, dict) or not isinstance(index, dict):
+            return False
+        assets = shared.get("assets") or {}
+        records = shared.get("records") or {}
+        identities = {
+            str(row.get("source_hash") or "")
+            for row in records.get("identities", [])
+            if isinstance(row, dict)
+        }
+        for item in index.get("items") or []:
+            sha = str(item.get("sha256") or "")
+            if not sha:
+                continue
+            if sha not in assets or sha not in identities:
+                return False
+        return True
+
     def migrate(self, stock: dict):
         self.initialize()
         with self.transaction() as c:
+            existing_assets = {
+                row[0]: json.loads(row[1])
+                for row in c.execute("SELECT sha,data FROM assets")
+            }
+            existing_identities = {
+                row[0]
+                for row in c.execute(
+                    "SELECT key FROM records WHERE kind='identities'"
+                )
+            }
             for item in stock["items"]:
                 sha = item["sha256"]
-                old = c.execute(
-                    "SELECT data FROM assets WHERE sha=?", (sha,)
-                ).fetchone()
-                if (not old or not Path(json.loads(old[0])["path"]).is_file()) and Path(
-                    item["path"]
-                ).is_file():
+                old_obj = existing_assets.get(sha)
+                item_path = str(item.get("path") or "")
+                old_path = str((old_obj or {}).get("path") or "")
+                same_path = bool(
+                    old_obj
+                    and old_path
+                    and item_path
+                    and os.path.normcase(os.path.normpath(old_path))
+                    == os.path.normcase(os.path.normpath(item_path))
+                )
+                if not same_path and (
+                    not old_obj or not Path(old_path).is_file()
+                ) and Path(item_path).is_file():
                     self.add_asset(
                         {
                             k: v
@@ -287,7 +375,7 @@ class SourceCatalog:
                         },
                         c,
                     )
-                if self.record("identities", sha, c):
+                if sha in existing_identities:
                     continue
                 segments = item.get("segments", [])
                 codes = {v for s in segments for v in s.get("sku_ids", [])}
@@ -480,16 +568,64 @@ class SourceCatalog:
             identities = {r["source_hash"]: r for r in self.records("identities")}
         current = {i["sha256"]: i for i in stock["items"]}
         active = {p["sku_id"] for p in self.project.skus()}
+        # Single Win32 FindNextFileW scandir pass over broll gets size+mtime_ns with ZERO per-file SMB stat() round-trips!
+        broll_stat_map: dict[str, list[int]] = {}
+        try:
+            stack = [str(self.project.broll)]
+            while stack:
+                cur = stack.pop()
+                try:
+                    with os.scandir(cur) as it:
+                        for entry in it:
+                            if entry.name.startswith("."):
+                                continue
+                            try:
+                                if entry.is_dir(follow_symlinks=False):
+                                    stack.append(entry.path)
+                                elif entry.is_file(follow_symlinks=False):
+                                    st = entry.stat(follow_symlinks=False)
+                                    broll_stat_map[os.path.normcase(os.path.normpath(entry.path))] = [
+                                        st.st_size,
+                                        st.st_mtime_ns,
+                                    ]
+                            except OSError:
+                                continue
+                except OSError:
+                    continue
+        except OSError:
+            broll_stat_map = {}
+
+        def _fast_stamp(p_str: str) -> list[int] | None:
+            if not p_str:
+                return None
+            key = os.path.normcase(os.path.normpath(p_str))
+            hit = broll_stat_map.get(key)
+            if hit is not None:
+                return hit
+            if broll_stat_map:
+                # Path under broll wasn't found during full scandir; only fallback-stat if outside broll
+                return None
+            try:
+                p = Path(p_str)
+                if p.is_file():
+                    st = p.stat()
+                    return [st.st_size, st.st_mtime_ns]
+            except OSError:
+                pass
+            return None
+
         result = []
         for sha in sorted(set(assets) | set(current)):
             item = dict(current.get(sha) or assets[sha])
             stored = assets.get(sha)
-            if (
-                stored
-                and not Path(item["path"]).is_file()
-                and Path(stored["path"]).is_file()
-            ):
-                item.update(stored)
+            item_stamp = _fast_stamp(str(item.get("path") or ""))
+            if stored and item_stamp is None:
+                stored_path = str(stored.get("path") or "")
+                if os.path.normcase(os.path.normpath(stored_path)) != os.path.normcase(os.path.normpath(str(item.get("path") or ""))):
+                    stored_stamp = _fast_stamp(stored_path)
+                    if stored_stamp is not None:
+                        item.update(stored)
+                        item_stamp = stored_stamp
             record = identities.get(sha)
             if record:
                 item.update(
@@ -502,22 +638,26 @@ class SourceCatalog:
                 item["catalog_sku_ids"] = sorted(
                     {v for s in item["segments"] for v in s["sku_ids"]}
                 ) or record.get("legacy_sku_ids", [])
+            else:
+                item.setdefault("segments", [])
+                item.setdefault("identity_revision", 0)
+                item.setdefault("identity", None)
+                item.setdefault("catalog_sku_ids", [])
+                item.setdefault("identity_state", "conflict")
             codes = {
                 v for segment in item.get("segments", []) for v in segment["sku_ids"]
             }
             if len(codes) > 1:
                 item["identity_state"] = "conflict"
-            elif item["identity_state"] in {"missing_file", "inactive_product"}:
+            elif item.get("identity_state") in {"missing_file", "inactive_product"}:
                 item["identity_state"] = (
                     "catalog_confirmed" if len(codes) == 1 else "conflict"
                 )
-            path = Path(item["path"])
-            if not path.is_file():
+            if item_stamp is None:
                 item["identity_state"] = "missing_file"
                 item["file_stamp"] = None
             else:
-                stat = path.stat()
-                item["file_stamp"] = [stat.st_size, stat.st_mtime_ns]
+                item["file_stamp"] = item_stamp
             if {v for s in item.get("segments", []) for v in s["sku_ids"]} - active:
                 item["identity_state"] = "inactive_product"
             item.setdefault("duplicate_paths", [item["path"]])

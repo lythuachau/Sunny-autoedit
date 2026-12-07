@@ -102,5 +102,5 @@
   }
 
   const hitTest = (bounds, point) => [...bounds].reverse().find(box => point.x >= box.x - 12 && point.x <= box.x + box.width + 12 && point.y >= box.y - 12 && point.y <= box.y + box.height + 12);
-  window.SunnyPreviewCanvas = Object.freeze({paint, hitTest});
+  window.SunnyPreviewCanvas = Object.freeze({paint, hitTest, drawImage, textLayer, logoLayer});
 })();

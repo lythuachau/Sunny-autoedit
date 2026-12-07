@@ -61,7 +61,11 @@ def _resolve_draft_media_path(raw_path: str, project_path: Path) -> Path:
     norm = text.replace("\\", "/")
     if norm.startswith(f"{DRAFTPATH_PLACEHOLDER}/"):
         rel = norm[len(DRAFTPATH_PLACEHOLDER) + 1 :]
-        return (project_path / Path(rel)).resolve()
+        base = project_path.resolve()
+        candidate = (base / Path(rel)).resolve()
+        if not candidate.is_relative_to(base):
+            return Path("")
+        return candidate
     if norm == DRAFTPATH_PLACEHOLDER:
         return project_path.resolve()
     return Path(text)
@@ -114,9 +118,12 @@ def validate_sources(
     checked = set()
     for index, shot in enumerate(plan.shots):
         path = input_path(shot.asset.path)
+        from .broll_fill import is_repeated_broll
         from .product_planning import is_placeholder
 
-        if not path.is_relative_to(root) and not is_placeholder(plan, shot):
+        if not path.is_relative_to(root) and not (
+            is_placeholder(plan, shot) or is_repeated_broll(plan, shot)
+        ):
             raise ValueError("B-roll nằm ngoài kho nguồn đã chỉ định")
         if shot.asset.file_name != path.name:
             raise ValueError("Tên B-roll không khớp nguồn")
@@ -158,19 +165,35 @@ def inspect_native_project(
     *,
     frame_rounding_guard: Callable[[int, int], bool] | None = None,
     configuration: StudioConfiguration | None = None,
+    known_file_hashes: dict[str, tuple[int, int, str]] | None = None,
+    skip_reread_check: bool = False,
 ) -> dict:
     _, content = DraftStore().load(project_path)
     baseline_fingerprint = content_fingerprint(content)
+
+    def _fast_hash(target_path: Path) -> str:
+        if known_file_hashes:
+            resolved = str(target_path.resolve())
+            entry = known_file_hashes.get(resolved)
+            if entry is not None:
+                st = target_path.stat()
+                if (st.st_size, st.st_mtime_ns) == (entry[0], entry[1]):
+                    return entry[2]
+        return file_hash(target_path)
     issues = []
     if plan.product_scope:
+        from .product_planning import source_marker_title
+
         marks = (content.get("time_marks") or {}).get("mark_items", [])
         for index, shot in enumerate(plan.shots, 1):
-            if (shot.source_evidence or {}).get("placeholder") and not any(
-                m.get("title") == f"SUNNY · CHỜ NGUỒN · CẢNH {index:02d}"
-                and m.get("time_range") == {"start": shot.target_start_us, "duration": 0}
+            title = source_marker_title(shot, index)
+            if title and not any(
+                m.get("title") == title
+                and m.get("time_range")
+                == {"start": shot.target_start_us, "duration": 0}
                 for m in marks
             ):
-                issues.append(f"Thiếu marker khung chờ ở cảnh {index}")
+                issues.append(f"Thiếu marker đối chiếu nguồn ở cảnh {index}")
     creative_issues = []
     canvas = content.get("canvas_config", {})
     canvas_size = (canvas.get("width"), canvas.get("height"))
@@ -232,7 +255,7 @@ def inspect_native_project(
             issues.append(f"B-roll {index + 1} còn âm thanh nguồn")
         material = video_materials.get(segment.get("material_id"), {})
         path = _resolve_draft_media_path(material.get("path", ""), project_path)
-        if not path.is_file() or file_hash(path) != shot.asset.sha256:
+        if not path.is_file() or _fast_hash(path) != shot.asset.sha256:
             issues.append(f"Sai file nguồn hoặc nội dung B-roll {index + 1}")
         target, source = (
             segment.get("target_timerange", {}),
@@ -293,10 +316,30 @@ def inspect_native_project(
     if any(
         track.get("type") == "audio"
         and track.get("segments")
-        and track.get("name") not in {"Voice-over", "Music"}
+        and track.get("name") not in {"Voice-over", "Music", "SFX", "AI SFX 1"}
+        and "sfx" not in str(track.get("name") or "").casefold()
         for track in tracks
     ):
-        issues.append("Có track âm thanh ngoài voice-over và nhạc đã chốt")
+        issues.append("Có track âm thanh ngoài voice-over, nhạc và SFX đã chốt")
+    for sfx_track in tracks:
+        if (
+            sfx_track.get("type") == "audio"
+            and sfx_track.get("segments")
+            and (
+                sfx_track.get("name") in {"SFX", "AI SFX 1"}
+                or "sfx" in str(sfx_track.get("name") or "").casefold()
+            )
+        ):
+            for sfx_seg in sfx_track.get("segments") or []:
+                sfx_mat = audio_materials.get(sfx_seg.get("material_id"), {})
+                sfx_path = _resolve_draft_media_path(sfx_mat.get("path", ""), project_path)
+                if (
+                    sfx_mat.get("type") != "sound"
+                    or int(sfx_mat.get("duration") or 0) <= 0
+                    or not sfx_path.is_file()
+                    or sfx_path.stat().st_size <= 0
+                ):
+                    issues.append("SFX audio material chưa hợp lệ hoặc thiếu tệp WAV trên đĩa")
 
     expected_voice_layers = (
         [
@@ -406,7 +449,7 @@ def inspect_native_project(
         ):
             issues.append("Tên voice-over đã bị đổi")
         if str(voice_path) not in checked_voice_files:
-            if not voice_path.is_file() or file_hash(voice_path) != manifest.get(
+            if not voice_path.is_file() or _fast_hash(voice_path) != manifest.get(
                 "staged_audio_hash"
             ):
                 issues.append("Nội dung nguồn voice-over đã thay đổi")
@@ -429,15 +472,16 @@ def inspect_native_project(
             target_range.get("start", -1),
             target_range.get("duration", -1),
         )
+        seg_speed = float(segment.get("speed", 1) or 1)
         if (
             min(source_start, target_start) < 0
             or min(source_duration, target_duration) <= 0
             or source_start < source_cursor
             or abs(target_start - audio_cursor) > 1
-            or abs(source_duration - target_duration) > 1
-            or segment.get("speed", 1) != 1
+            or (abs(seg_speed - 1.0) <= 1e-6 and abs(source_duration - target_duration) > 1)
+            or not (0.75 <= seg_speed <= 1.25)
         ):
-            issues.append("Audio native hở/chồng/đảo nguồn hoặc đổi tốc độ")
+            issues.append("Audio native hở/chồng/đảo nguồn hoặc đổi tốc độ vượt giới hạn")
         audio_cursor, source_cursor = (
             target_start + target_duration,
             source_start + source_duration,
@@ -488,7 +532,7 @@ def inspect_native_project(
         material = audio_materials.get(music[0].get("material_id"), {})
         music_path = _resolve_draft_media_path(material.get("path", ""), project_path)
         target = music[0].get("target_timerange", {})
-        if not music_path.is_file() or file_hash(music_path) != manifest.get(
+        if not music_path.is_file() or _fast_hash(music_path) != manifest.get(
             "staged_music_hash"
         ):
             issues.append("Nội dung nguồn nhạc chưa được xác minh hoặc đã đổi")
@@ -503,7 +547,7 @@ def inspect_native_project(
                 m_path = _resolve_draft_media_path(material["path"], project_path)
                 if not m_path.is_file():
                     issues.append(f"Media chưa liên kết: {m_path.name}")
-    if draft_fingerprint(project_path) != baseline_fingerprint:
+    if not skip_reread_check and draft_fingerprint(project_path) != baseline_fingerprint:
         issues.append("CapCut đang thay đổi dự án; chờ lưu xong rồi kiểm tra lại")
     issues.extend(creative_issues)
     issues.extend(exposure_issues)

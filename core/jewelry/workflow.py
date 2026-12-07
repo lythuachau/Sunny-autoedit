@@ -45,6 +45,7 @@ def preflight() -> dict:
         "ffprobe": bool(shutil.which("ffprobe")),
         "GROQ_API_KEY": bool(environment_key("GROQ_API_KEY")),
         "AUDIOLAB_KEY": bool(environment_key("AUDIOLAB_KEY")),
+        "ELEVENLABS_API_KEY": bool(environment_key("ELEVENLABS_API_KEY")),
         "export_automatic": False,
         "request_editing": capabilities(),
     }

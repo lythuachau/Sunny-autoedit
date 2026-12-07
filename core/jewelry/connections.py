@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import time
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
@@ -15,6 +16,10 @@ SERVICE_CHECKS = {
     "GROQ_API_KEY": ("Groq", "https://api.groq.com/openai/v1/models"),
     "AUDIOLAB_KEY": ("AudioLab", "https://audiolab.tools/v1/usage"),
     "VIBI_API_KEY": ("Vibi", "https://api.vibi.pro/v1/auth/me"),
+    "ELEVENLABS_API_KEY": (
+        "ElevenLabs",
+        "https://api.elevenlabs.io/v1/user/subscription",
+    ),
     "OPENAI_API_KEY": ("OpenAI", "https://api.openai.com/v1/models"),
 }
 
@@ -113,7 +118,75 @@ def _usage(body: dict) -> dict | None:
     return details
 
 
-def check_connection(name: str) -> ConnectionResult:
+def _fetch_elevenlabs_30d_credit_usage(
+    session: requests.Session, key: str
+) -> dict | None:
+    now_ms = int(time.time() * 1000)
+    start_ms = now_ms - 30 * 86_400 * 1000
+    try:
+        with session.get(
+            "https://api.elevenlabs.io/v1/usage/character-stats",
+            params={
+                "start_unix": start_ms,
+                "end_unix": now_ms,
+                "metric": "credits",
+                "breakdown_type": "product_type",
+            },
+            headers={
+                "xi-api-key": key,
+                "Accept": "application/json",
+            },
+            allow_redirects=False,
+            timeout=(3, 6),
+            stream=True,
+        ) as resp:
+            if resp.status_code != 200:
+                return None
+            buf = bytearray()
+            for chunk in resp.iter_content(8192):
+                buf.extend(chunk)
+                if len(buf) > 256_000:
+                    return None
+            payload = json.loads(buf)
+    except (requests.RequestException, ValueError, UnicodeDecodeError, OSError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    usage_map = payload.get("usage")
+    if not isinstance(usage_map, dict):
+        return None
+    total_used = 0.0
+    stt_used = 0.0
+    tts_used = 0.0
+    for cat, vals in usage_map.items():
+        if not isinstance(vals, list):
+            continue
+        cat_sum = sum(
+            float(v)
+            for v in vals
+            if not isinstance(v, bool)
+            and isinstance(v, (int, float))
+            and math.isfinite(v)
+            and v >= 0
+        )
+        total_used += cat_sum
+        cat_lower = str(cat or "").strip().lower()
+        if "stt" in cat_lower or "scribe" in cat_lower or "speech_to_text" in cat_lower:
+            stt_used += cat_sum
+        elif "tts" in cat_lower or "text_to_speech" in cat_lower:
+            tts_used += cat_sum
+    return {
+        "usage_stats_available": True,
+        "window_days": 30,
+        "credits_used_30d": round(total_used),
+        "stt_credits_30d": round(stt_used),
+        "tts_credits_30d": round(tts_used),
+    }
+
+
+def check_connection(
+    name: str, *, api_key_override: str | None = None
+) -> ConnectionResult:
     if name not in SERVICE_CHECKS:
         raise ValueError("Dịch vụ kiểm tra chưa được đăng ký")
     provider, url = SERVICE_CHECKS[name]
@@ -122,18 +195,26 @@ def check_connection(name: str) -> ConnectionResult:
     def result(state, message, **fields):
         return ConnectionResult(provider, state, message, checked_at, **fields)
 
-    try:
-        key = environment_key(name)
-    except (CredentialError, OSError):
-        return result(
-            "credential_store_error",
-            "Chưa đọc được kho khóa Windows; kiểm tra quyền của tool.",
-        )
+    if api_key_override is not None:
+        key = api_key_override.strip()
+    else:
+        try:
+            key = environment_key(name)
+        except (CredentialError, OSError):
+            return result(
+                "credential_store_error",
+                "Chưa đọc được kho khóa Windows; kiểm tra quyền của tool.",
+            )
     if not key:
         return result(
             "missing_key", "Chưa có API key trong kho Windows hoặc môi trường."
         )
-    if not key.isascii() or any(not 33 <= ord(character) <= 126 for character in key):
+    if (
+        len(key) < 16
+        or len(key.encode("utf-8")) > 2048
+        or not key.isascii()
+        or any(not 33 <= ord(character) <= 126 for character in key)
+    ):
         return result(
             "invalid_key_format", "Khóa có ký tự không hợp lệ; nhập lại khóa."
         )
@@ -143,8 +224,12 @@ def check_connection(name: str) -> ConnectionResult:
             with session.get(
                 url,
                 headers={
-                    ("xi-api-key" if name == "VIBI_API_KEY" else "Authorization"): key
-                    if name == "VIBI_API_KEY"
+                    (
+                        "xi-api-key"
+                        if name in {"VIBI_API_KEY", "ELEVENLABS_API_KEY"}
+                        else "Authorization"
+                    ): key
+                    if name in {"VIBI_API_KEY", "ELEVENLABS_API_KEY"}
                     else f"Bearer {key}",
                     "Accept": "application/json",
                 },
@@ -154,6 +239,63 @@ def check_connection(name: str) -> ConnectionResult:
             ) as response:
                 code = response.status_code
                 if code in (401, 403):
+                    if name == "ELEVENLABS_API_KEY":
+                        err_buf = bytearray()
+                        for chunk in response.iter_content(4096):
+                            err_buf.extend(chunk)
+                            if len(err_buf) >= 16_384:
+                                break
+                        try:
+                            err_body = json.loads(err_buf)
+                        except (ValueError, UnicodeDecodeError):
+                            err_body = {}
+                        detail = (
+                            err_body.get("detail")
+                            if isinstance(err_body, dict)
+                            else None
+                        )
+                        detail_status = (
+                            str(detail.get("status") or "").strip().lower()
+                            if isinstance(detail, dict)
+                            else ""
+                        )
+                        detail_msg = (
+                            str(detail.get("message") or "").strip()
+                            if isinstance(detail, dict)
+                            else ""
+                        )
+                        if detail_status == "missing_permissions" or (
+                            "missing the permission" in detail_msg.lower()
+                        ):
+                            scoped_details: dict = {
+                                "limited_scope": True,
+                                "missing_permission": "user_read",
+                                "provider_detail": detail_msg[:240],
+                            }
+                            usage_30d = _fetch_elevenlabs_30d_credit_usage(session, key)
+                            if usage_30d:
+                                scoped_details.update(usage_30d)
+                                used_30d = usage_30d["credits_used_30d"]
+                                stt_30d = usage_30d["stt_credits_30d"]
+                                tts_30d = usage_30d["tts_credits_30d"]
+                                msg = (
+                                    f"Khóa ElevenLabs hợp lệ — đã dùng {used_30d:,} điểm trong 30 ngày "
+                                    f"(STT: {stt_30d:,} · TTS: {tts_30d:,}). "
+                                    "Khóa chưa bật quyền User (Read) nên ElevenLabs ẩn tổng điểm còn lại; "
+                                    "bật thêm User → Read cho API key trên ElevenLabs để xem số dư chính xác."
+                                )
+                            else:
+                                msg = (
+                                    "ElevenLabs chấp nhận khóa (khóa giới hạn quyền — chưa bật quyền user_read nên chưa đọc được số dư điểm/credit). "
+                                    "Vẫn dùng được Speech-to-Text; muốn xem số điểm còn lại hãy bật thêm quyền User (Read) cho API key trên ElevenLabs."
+                                )
+                            return result(
+                                "connected",
+                                msg,
+                                credential_accepted=True,
+                                quota_checked=False,
+                                details=scoped_details,
+                            )
                     return result(
                         "auth_rejected",
                         "Dịch vụ từ chối xác thực hoặc quyền truy cập; kiểm tra khóa/tài khoản.",
@@ -248,6 +390,54 @@ def check_connection(name: str) -> ConnectionResult:
             else "Groq chấp nhận khóa nhưng chưa có whisper-large-v3 trong danh sách; không tự đổi model.",
             credential_accepted=True,
             details={"whisper_large_v3_available": available},
+        )
+    if name == "ELEVENLABS_API_KEY":
+        used = body.get("character_count")
+        limit = body.get("character_limit")
+        if not _counter(used) or not _counter(limit):
+            return result(
+                "invalid_response",
+                "ElevenLabs chưa trả số liệu ký tự/credit hợp lệ; chưa xác minh hạn mức.",
+            )
+        remaining = max(0, limit - used)
+        pct_remaining = round((remaining / limit) * 100) if limit > 0 else 0
+        tier = str(body.get("tier") or "unknown").strip()
+        status_str = str(body.get("status") or "").strip()
+        reset_unix = body.get("next_character_count_reset_unix")
+        reset_iso = ""
+        if isinstance(reset_unix, int) and not isinstance(reset_unix, bool) and reset_unix > 0:
+            try:
+                reset_iso = datetime.fromtimestamp(reset_unix, tz=UTC).isoformat(
+                    timespec="seconds"
+                )
+            except (OverflowError, OSError, ValueError):
+                reset_iso = ""
+        details = {
+            "tier": tier,
+            "status": status_str,
+            "character_count": used,
+            "character_limit": limit,
+            "character_remaining": remaining,
+            "percent_remaining": pct_remaining,
+            "next_character_count_reset_unix": reset_unix
+            if isinstance(reset_unix, int) and not isinstance(reset_unix, bool)
+            else None,
+            "next_character_count_reset_iso": reset_iso,
+            "can_extend_character_limit": bool(
+                body.get("can_extend_character_limit", False)
+            ),
+        }
+        exhausted = limit > 0 and remaining == 0 and not details["can_extend_character_limit"]
+        return result(
+            "quota_exhausted" if exhausted else "connected",
+            (
+                f"ElevenLabs chấp nhận khóa (gói {tier}); còn {remaining:,}/{limit:,} điểm/credit ({pct_remaining}%)."
+                + (f" Đã dùng {used:,}." if used else "")
+                + (" Hạn mức hiện đã hết." if exhausted else "")
+            ),
+            credential_accepted=True,
+            quota_checked=True,
+            details=details,
         )
     if name == "VIBI_API_KEY":
         balance = body.get("credit_balance")

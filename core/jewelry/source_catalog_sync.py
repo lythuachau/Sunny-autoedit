@@ -50,6 +50,35 @@ class CatalogSync:
         self.path = self.folder / "catalog_shared.json"
         self.backup = self.folder / "catalog_backup.json"
         self.legacy_baseline: dict | None = None
+        self._broll_root_cache: Path | None = None
+
+    def _broll_root(self) -> Path:
+        if self._broll_root_cache is None:
+            self._broll_root_cache = self.project.broll.resolve()
+        return self._broll_root_cache
+
+    @staticmethod
+    def _lexical_relative_posix(broll_root: Path, raw_value: str, *, is_relative: bool) -> str | None:
+        raw_str = str(raw_value or "").strip()
+        if not raw_str or "\x00" in raw_str:
+            return None
+        root_norm = os.path.normpath(str(broll_root))
+        root_cmp = os.path.normcase(root_norm)
+        if is_relative:
+            rel_native = raw_str.replace("/", os.sep)
+            if os.path.isabs(rel_native) or rel_native.startswith("\\\\"):
+                return None
+            joined = os.path.normpath(os.path.join(root_norm, rel_native))
+        else:
+            joined = os.path.normpath(raw_str)
+        joined_cmp = os.path.normcase(joined)
+        if joined_cmp == root_cmp:
+            return ""
+        prefix = root_cmp if root_cmp.endswith(os.sep) else root_cmp + os.sep
+        if not joined_cmp.startswith(prefix):
+            return None
+        rel_out = joined[len(root_norm) :].lstrip("\\/")
+        return rel_out.replace("\\", "/")
 
     def lock(self):
         return file_lock(self.folder / ".catalog.lock", timeout=30)
@@ -59,42 +88,56 @@ class CatalogSync:
             raise CatalogConflict(
                 "Bản sao metadata cần đúng phiên bản trước khi phục hồi."
             )
-        broll_root = self.project.broll.resolve()
+        broll_root = self._broll_root()
         assets = {}
         for sha, raw in snapshot.get("assets", {}).items():
             asset = dict(raw)
             relative = asset.get("relative_path")
             if not relative:
-                path = Path(asset["path"]).resolve()
-                if not path.is_relative_to(broll_root):
-                    raise CatalogConflict(
-                        "Đường dẫn metadata phục hồi không thuộc kho."
-                    )
-                relative = path.relative_to(broll_root).as_posix()
-            path = (broll_root / relative).resolve()
-            if not path.is_relative_to(broll_root):
+                rel_from_abs = self._lexical_relative_posix(
+                    broll_root, str(asset.get("path", "")), is_relative=False
+                )
+                if rel_from_abs is None:
+                    path = Path(asset["path"]).resolve()
+                    if not path.is_relative_to(broll_root):
+                        raise CatalogConflict(
+                            "Đường dẫn metadata phục hồi không thuộc kho."
+                        )
+                    relative = path.relative_to(broll_root).as_posix()
+                else:
+                    relative = rel_from_abs
+            norm_rel = self._lexical_relative_posix(
+                broll_root, str(relative), is_relative=True
+            )
+            if norm_rel is None:
                 raise CatalogConflict("Đường dẫn metadata phục hồi không thuộc kho.")
-            asset["relative_path"] = path.relative_to(broll_root).as_posix()
+            asset["relative_path"] = norm_rel
             asset.pop("path", None)
             duplicates = asset.pop("duplicate_paths", [])
             relative_duplicates = list(asset.pop("duplicate_relative_paths", []))
             for duplicate in duplicates:
-                duplicate_path = Path(duplicate).resolve()
-                if duplicate_path.is_relative_to(broll_root):
-                    relative_duplicates.append(
-                        duplicate_path.relative_to(broll_root).as_posix()
-                    )
+                dup_rel = self._lexical_relative_posix(
+                    broll_root, str(duplicate), is_relative=False
+                )
+                if dup_rel is not None:
+                    relative_duplicates.append(dup_rel)
+                else:
+                    duplicate_path = Path(duplicate).resolve()
+                    if duplicate_path.is_relative_to(broll_root):
+                        relative_duplicates.append(
+                            duplicate_path.relative_to(broll_root).as_posix()
+                        )
             if relative_duplicates:
                 normalized_duplicates = []
-                for relative in relative_duplicates:
-                    duplicate = (broll_root / relative).resolve()
-                    if not duplicate.is_relative_to(broll_root):
+                for rel_dup in relative_duplicates:
+                    norm_dup = self._lexical_relative_posix(
+                        broll_root, str(rel_dup), is_relative=True
+                    )
+                    if norm_dup is None:
                         raise CatalogConflict(
                             "Đường dẫn metadata phục hồi không thuộc kho."
                         )
-                    normalized_duplicates.append(
-                        duplicate.relative_to(broll_root).as_posix()
-                    )
+                    normalized_duplicates.append(norm_dup)
                 asset["duplicate_relative_paths"] = sorted(set(normalized_duplicates))
             assets[sha] = asset
         records = {}
@@ -274,12 +317,16 @@ class CatalogSync:
     def apply(self, connection: sqlite3.Connection, snapshot: dict) -> None:
         for table in ("assets", "records", "history"):
             connection.execute(f"DELETE FROM {table}")
+        broll_root_str = os.path.normpath(str(self._broll_root()))
         for sha, raw in snapshot["assets"].items():
             asset = dict(raw)
-            asset["path"] = str((self.project.broll / asset["relative_path"]).resolve())
+            rel_path = str(asset["relative_path"]).replace("/", os.sep)
+            asset["path"] = os.path.normpath(os.path.join(broll_root_str, rel_path))
             if "duplicate_relative_paths" in asset:
                 asset["duplicate_paths"] = [
-                    str((self.project.broll / relative).resolve())
+                    os.path.normpath(
+                        os.path.join(broll_root_str, str(relative).replace("/", os.sep))
+                    )
                     for relative in asset["duplicate_relative_paths"]
                 ]
             connection.execute(

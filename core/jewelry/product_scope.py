@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 import re
 import unicodedata
 from collections import Counter, defaultdict
@@ -217,6 +218,40 @@ class ProductScopeStore:
             raise ValueError("Mã băm nguồn chưa hợp lệ.")
         return self._read("identities", source_hash)
 
+    def planning_scope(
+        self, content: dict, stock: dict | None = None
+    ) -> tuple[dict, dict]:
+        from .source_catalog import SourceCatalog
+
+        content_id, script_hash = content["content_id"], content["script_hash"]
+        with SourceCatalog(self.project).read():
+            status = self.intent(content_id, script_hash)
+            stock = inventory(self.project) if stock is None else stock
+            stock = stock.copy()
+            stock.pop("script_source_basket", None)
+            links = self._read("links", content_id)
+            if links is None:
+                return status, stock
+            hashes = (
+                links["source_hashes"]
+                if links.get("content_id") == content_id
+                and links["script_hash"] == script_hash
+                else []
+            )
+            if not isinstance(hashes, list) or any(
+                not isinstance(value, str) or not re.fullmatch(HASH, value)
+                for value in hashes
+            ):
+                raise ValueError(
+                    "Giỏ video đã lưu của bài không hợp lệ. Tải lại Hồ sơ & nguồn."
+                )
+            return status, stock | {
+                "script_source_basket": {
+                    "revision": links["revision"],
+                    "hashes": sorted(set(hashes)),
+                }
+            }
+
     def _save(self, kind: str, key: str, expected: int, payload: dict) -> dict:
         from .source_catalog import SourceCatalog
 
@@ -227,7 +262,10 @@ class ProductScopeStore:
                 record = catalog.save_record(kind, key, expected, payload, connection)
                 if kind == "intents":
                     links = catalog.record("links", key, connection) or {}
-                    hashes = payload["intent"].get("source_hashes", [])
+                    same_script = links.get("script_hash") == payload["script_hash"]
+                    hashes = payload["intent"].get("source_hashes", []) or (
+                        links.get("source_hashes", []) if same_script else []
+                    )
                     catalog.save_record(
                         "links",
                         key,
@@ -235,8 +273,8 @@ class ProductScopeStore:
                         {
                             "content_id": key,
                             "script_hash": payload["script_hash"],
-                            "source_hashes": hashes or links.get("source_hashes", []),
-                            "allow_library": not bool(hashes),
+                            "source_hashes": hashes,
+                            "allow_library": False,
                         },
                         connection,
                     )
@@ -345,22 +383,66 @@ class ProductScopeStore:
 
 def legacy_inventory(project, index: dict | None = None) -> dict:
     index = index if index is not None else project.broll_metadata_index()
+    broll_root_str = os.path.normpath(str(project.broll.resolve()))
+    broll_root_cmp = os.path.normcase(broll_root_str)
+    broll_prefix = (
+        broll_root_cmp if broll_root_cmp.endswith(os.sep) else broll_root_cmp + os.sep
+    )
+
+    def _under_broll(p_norm: str) -> bool:
+        p_cmp = os.path.normcase(p_norm)
+        return p_cmp == broll_root_cmp or p_cmp.startswith(broll_prefix)
+
+    # Single directory walk on project.broll via os.walk/scandir or indexed items to avoid N*SMB stat() calls!
+    indexed_live_norm: set[str] = set()
     groups = defaultdict(list)
     for item in index.get("items", []):
         if re.fullmatch(HASH, item.get("sha256", "")):
             groups[item["sha256"]].append(item)
+            raw_p = str(item.get("path") or "")
+            if raw_p:
+                p_norm = os.path.normpath(raw_p)
+                if _under_broll(p_norm):
+                    indexed_live_norm.add(os.path.normcase(p_norm))
+
+    file_exists_cache: dict[str, bool] = {}
+
+    def _is_file_cached(p_norm: str) -> bool:
+        p_cmp = os.path.normcase(p_norm)
+        if p_cmp in indexed_live_norm:
+            return True
+        hit = file_exists_cache.get(p_cmp)
+        if hit is not None:
+            return hit
+        try:
+            ok = Path(p_norm).is_file()
+        except OSError:
+            ok = False
+        file_exists_cache[p_cmp] = ok
+        return ok
+
     missing = []
-    for path in sorted(project.records.glob("SRC_*.json")):
-        record = json.loads(path.read_text(encoding="utf-8"))
-        if not record.get("metadata_confirmed"):
-            continue
+    confirmed_records = (
+        project._confirmed_source_records()
+        if hasattr(project, "_confirmed_source_records")
+        else None
+    )
+    if confirmed_records is None and project.records.is_dir():
+        confirmed_records = []
+        for path in sorted(project.records.glob("SRC_*.json")):
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if record.get("metadata_confirmed"):
+                confirmed_records.append(record)
+    for record in confirmed_records or []:
         for asset in record.get("assets", []):
             digest = asset.get("sha256", "")
             rel = asset.get("relative_path", "")
-            target = (
-                (project.broll / rel).resolve() if rel else Path(asset.get("path", ""))
+            target_norm = (
+                os.path.normpath(os.path.join(broll_root_str, str(rel).replace("/", os.sep)))
+                if rel
+                else os.path.normpath(str(asset.get("path", "")))
             )
-            if not target.is_file():
+            if not _is_file_cached(target_norm):
                 missing.append(
                     {
                         "source_hash": digest,
@@ -373,7 +455,7 @@ def legacy_inventory(project, index: dict | None = None) -> dict:
                         asset
                         | {
                             "sku_id": record.get("sku_id", ""),
-                            "path": str(target),
+                            "path": target_norm,
                             "raw_attributes": record.get("raw_attributes")
                             or record.get("attributes")
                             or {},
@@ -382,16 +464,41 @@ def legacy_inventory(project, index: dict | None = None) -> dict:
                         }
                     )
     from .source_catalog import SourceCatalog
-    identities = {row["source_hash"]: row for row in SourceCatalog(project).records("identities")}
+
+    identities = {
+        row["source_hash"]: row for row in SourceCatalog(project).records("identities")
+    }
     result = []
     active = {p["sku_id"] for p in project.skus()}
     for digest, rows in sorted(groups.items()):
         live = []
         for row in rows:
-            path = Path(row.get("path", "")).resolve()
-            if path.is_relative_to(project.broll.resolve()) and path.is_file():
+            raw_p = str(row.get("path", "") or "")
+            if not raw_p:
+                continue
+            p_norm = os.path.normpath(raw_p)
+            if _under_broll(p_norm) and _is_file_cached(p_norm):
                 live.append(row)
-        row = (live or rows)[0]
+        live_with_stats = []
+        for r in live:
+            try:
+                r_path = Path(r.get("path", "")).resolve()
+                r_stat = r_path.stat()
+                live_with_stats.append((r, r_path, r_stat))
+            except OSError:
+                p_cmp = os.path.normcase(os.path.normpath(str(r.get("path", "") or "")))
+                indexed_live_norm.discard(p_cmp)
+                file_exists_cache[p_cmp] = False
+        live = [r for r, _, _ in live_with_stats]
+        if live_with_stats:
+            row, path, stat = live_with_stats[0]
+        else:
+            row = rows[0]
+            try:
+                path = Path(row.get("path", "")).resolve()
+            except OSError:
+                path = Path(row.get("path", ""))
+            stat = None
         attrs = defaultdict(set)
         for source in rows:
             for key, value in (
@@ -409,8 +516,6 @@ def legacy_inventory(project, index: dict | None = None) -> dict:
             if conflict
             else "catalog_confirmed"
         )
-        path = Path(row.get("path", "")).resolve()
-        stat = path.stat() if live else None
         duration = int(row.get("duration_us", 0))
         segments = (
             identity["segments"]
@@ -538,6 +643,7 @@ def evaluate_sources(
     source_policy: str = "prefer_same_day",
     script_start: int = 0,
     script_end: int | None = None,
+    source_use: Literal["automatic", "replacement"] = "automatic",
 ) -> dict:
     confirmed = intent_status["state"] == "confirmed"
     intent = (
@@ -555,6 +661,16 @@ def evaluate_sources(
         if intent
         else {}
     )
+    basket = stock.get("script_source_basket")
+    is_automatic = source_use != "replacement"
+    allowed_hashes = (
+        set(basket["hashes"])
+        if basket is not None
+        else set(intent.source_hashes)
+        if intent and intent.source_hashes
+        else None
+    )
+    allow_nearest = is_automatic and bool(allowed_hashes)
     accepted, rejected = [], []
     for item in stock["items"]:
         reason = ""
@@ -572,9 +688,18 @@ def evaluate_sources(
                 "missing_file": "Tệp nguồn chưa sẵn sàng",
                 "inactive_product": "Sản phẩm nguồn đã ngừng sử dụng",
             }.get(item["identity_state"], "Chưa xác nhận nhãn nguồn")
-        elif intent.source_hashes and item["sha256"] not in intent.source_hashes:
-            reason = "Ngoài giỏ nguồn đã cho phép"
-        elif source_policy == "same_day" and item.get("shoot_date") != day:
+        elif (
+            is_automatic
+            and allowed_hashes is not None
+            and item["sha256"] not in allowed_hashes
+        ):
+            reason = "Ngoài giỏ video của bài; chỉ chọn được qua Thêm/Thay B-roll"
+        elif (
+            is_automatic
+            and allowed_hashes is None
+            and source_policy == "same_day"
+            and item.get("shoot_date") != day
+        ):
             reason = "Ngoài chính sách ngày quay"
         if reason:
             rejected.append(
@@ -597,17 +722,23 @@ def evaluate_sources(
                 scope["required_attributes"] or scope["require_action"]
             ):
                 continue
-            if any(
-                not (
-                    {text_key(v) for v in values(segment["attributes"].get(k, []))}
-                    & {text_key(v) for v in allowed}
+            comparisons = [
+                (
+                    {text_key(v) for v in values(segment["attributes"].get(k, []))},
+                    {text_key(v) for v in allowed},
                 )
                 for k, allowed in scope["required_attributes"].items()
+            ]
+            if any(
+                actual and not actual & required for actual, required in comparisons
             ):
                 continue
-            if scope["require_action"] and text_key(scope["action"]) not in {
-                text_key(a) for a in segment["actions"]
-            }:
+            missing_action = scope["require_action"] and text_key(
+                scope["action"]
+            ) not in {text_key(a) for a in segment["actions"]}
+            missing_attributes = any(not actual for actual, _ in comparisons)
+            nearest = missing_action or missing_attributes
+            if nearest and not allow_nearest:
                 continue
             matched.append(
                 item
@@ -616,6 +747,7 @@ def evaluate_sources(
                     "effective_sku_ids": segment["sku_ids"],
                     "attributes": segment["attributes"],
                     "actions": segment["actions"],
+                    "source_fit": "nearest" if nearest else "match",
                 }
             )
         accepted.extend(matched)
@@ -634,14 +766,17 @@ def evaluate_sources(
         "rejected": rejected,
         "rejected_counts": counts,
         "intent_state": intent_status["state"],
+        "allow_nearest": allow_nearest,
     }
 
 
 def content_readiness(project, content: dict, stock: dict | None = None) -> dict:
-    stock = stock if stock is not None else inventory(project)
-    status = ProductScopeStore(project).intent(
-        content["content_id"], content["script_hash"]
-    )
+    from .broll_fill import attached_footage
+
+    status, stock = ProductScopeStore(project).planning_scope(content, stock)
+    attached = attached_footage(stock, status)
+    hashes = {item["sha256"] for item in attached}
+    stock = stock | {"items": attached}
     intent = (
         ProductIntent.model_validate(status["record"]["intent"])
         if status["state"] == "confirmed"
@@ -678,36 +813,57 @@ def content_readiness(project, content: dict, stock: dict | None = None) -> dict
             usable_us += max(0, stop - max(start, end))
             end = max(end, stop)
     missing = sum(not ev["candidates"] for ev in evaluations)
+    nearest = sum(
+        bool(ev["candidates"])
+        and all(c["source_fit"] == "nearest" for c in ev["candidates"])
+        for ev in evaluations
+    )
     state = (
-        "needs_confirmation"
+        "blocked"
+        if not hashes
+        else "needs_confirmation"
         if status["state"] != "confirmed"
         else "review_draft"
-        if missing
+        if missing or nearest
         else "ready"
     )
     return {
         "state": state,
-        "count": len(available),
+        "count": len(hashes),
         "missing_sections": missing,
+        "nearest_sections": nearest,
         "intent_state": status["state"],
         "intent_revision": status["revision"],
         "sku_id": intent.primary_sku_id if intent else "",
         "required_attributes": intent.required_attributes if intent else {},
         "pool_seconds": round(usable_us / 1e6, 1),
-        "detail": "Chờ xác nhận sản phẩm. Dựng bản nháp dùng khung chờ, không mượn SKU khác."
+        "detail": "Giỏ của bài chưa có video dùng được. Thêm video trước khi dựng."
+        if state == "blocked"
+        else "Chưa chốt sản phẩm. Cảnh minh họa trong giỏ sẽ được đánh dấu Xem lại B-roll."
         if state == "needs_confirmation"
-        else f"{missing} đoạn chưa có nguồn đúng. Dựng khung chờ có marker để bổ sung."
+        else f"{missing} đoạn dùng cảnh minh họa gần nhất trong giỏ, có đánh dấu Xem lại B-roll."
         if missing
-        else f"{len(available)} video đúng phạm vi; độ dài từng cảnh kiểm tra khi lập kế hoạch.",
+        else f"{nearest} đoạn sẽ dùng cảnh gần nhất trong giỏ video để xem lại."
+        if nearest
+        else f"{len(available)} video đúng phạm vi; độ dài từng cảnh kiểm tra khi lập kế hoạch."
+        if evaluations
+        else f"{len(hashes)} video trong giỏ sẵn sàng (audio-only · AI tự tách lời & ghép cảnh).",
         "rejected_counts": dict(
             Counter(r["reason"] for ev in evaluations for r in ev["rejected"])
         ),
-        "scope_revision": fingerprint({"intent": status, "stock": stock["revision"]}),
+        "scope_revision": fingerprint(
+            {
+                "intent": status,
+                "stock": stock["revision"],
+                "basket": stock.get("script_source_basket"),
+            }
+        ),
     }
 
 
 def scope_state(project, packets: list[dict], index: dict | None = None) -> dict:
     from .source_catalog import SourceCatalog
+
     store = ProductScopeStore(project)
     with SourceCatalog(project).read():
         stock = inventory(project, index)

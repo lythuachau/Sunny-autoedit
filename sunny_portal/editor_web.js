@@ -117,9 +117,12 @@
   }
   function initialize() {
     document.documentElement.dataset.studioMode = 'web-shell';
-    $('realContentsBadge').textContent = 'Chờ kết nối PC';
-    $('atelierRecordCount').textContent = 'Chờ PC';
-    $('realBuildPacketsBox').replaceChildren(Object.assign(document.createElement('p'), {className:'atelier-caption',textContent:'Kết nối PC tại “Máy trạm của tôi” để tải hồ sơ và dựng tại máy này.'}));
+    const realContentsBadge = $('realContentsBadge');
+    if (realContentsBadge) realContentsBadge.textContent = 'Chờ kết nối PC';
+    const atelierRecordCount = $('atelierRecordCount');
+    if (atelierRecordCount) atelierRecordCount.textContent = 'Chờ PC';
+    const realBuildPacketsBox = $('realBuildPacketsBox');
+    if (realBuildPacketsBox) realBuildPacketsBox.replaceChildren(Object.assign(document.createElement('p'), {className:'atelier-caption',textContent:'Kết nối PC tại “Máy trạm của tôi” để tải hồ sơ và dựng tại máy này.'}));
     $('wsPrimary').textContent = 'Kiểm tra PC này';
     const details = $('wsDetails'); details.replaceChildren();
     const actions = document.createElement('div'); actions.className = 'sunny-web-actions';
@@ -133,7 +136,7 @@
     primary.addEventListener('click',()=>check()); toggle.addEventListener('click',()=>expand(panel.hidden));
     start.addEventListener('click',()=>{state('Đã gửi yêu cầu khởi động', 'Xác nhận mở SunnyTool nếu trình duyệt hỏi. Chờ vài giây rồi bấm Kiểm tra PC này. PC dùng bản cũ cần cập nhật trước.');});
     state('Chưa kết nối PC', 'Bấm Kiểm tra PC này để cho phép web kết nối Sunny Editor cục bộ. PC mới dùng Cài đặt bằng AI.');
-    $('tabBtn4').setAttribute('aria-selected','true');
+    $('tabBtn4')?.setAttribute('aria-selected','true');
     window.addEventListener('message', event => {
       if (!frame || event.origin !== editor || event.source !== frame.contentWindow || event.data?.nonce !== nonce) return;
       if (event.data.type === 'sunny-editor:ready') {

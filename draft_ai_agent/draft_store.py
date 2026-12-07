@@ -208,10 +208,28 @@ class DraftStore:
         display_name: str | None = None,
     ) -> list[Path]:
         synchronized: set[Path] = set()
-        content_id = str(content.get("id", ""))
+        duration_us = int(content.get("duration", 0) or 0)
+        if duration_us > 0:
+            content["export_range"] = {"start": 0, "duration": duration_us}
+
+        project_path = draft_dir / "Timelines" / "project.json"
+        main_timeline_id = ""
+        if project_path.exists():
+            try:
+                proj_data = self.read_json(project_path)
+                main_timeline_id = str(proj_data.get("main_timeline_id", "") or "")
+            except (OSError, json.JSONDecodeError, ValueError):
+                main_timeline_id = ""
+
+        content_id = str(content.get("id", "") or "")
+        timeline_ids = [
+            tid
+            for tid in dict.fromkeys((main_timeline_id, content_id))
+            if tid and Path(tid).name == tid and tid not in {".", ".."}
+        ]
         containers = [draft_dir]
-        if content_id:
-            timeline_dir = draft_dir / "Timelines" / content_id
+        for tid in timeline_ids:
+            timeline_dir = draft_dir / "Timelines" / tid
             if timeline_dir.is_dir():
                 containers.append(timeline_dir)
 
@@ -219,6 +237,8 @@ class DraftStore:
             for name in (
                 "draft_content.json",
                 "draft_content.json.bak",
+                "template.json",
+                "template.tmp",
                 "template-2.tmp",
             ):
                 target = container / name
@@ -234,13 +254,12 @@ class DraftStore:
                         target.unlink()
 
         now_us = time.time_ns() // 1_000
-        project_path = draft_dir / "Timelines" / "project.json"
         if project_path.exists():
             try:
                 project = self.read_json(project_path)
                 project["update_time"] = now_us
                 for timeline in project.get("timelines", []):
-                    if str(timeline.get("id", "")) == content_id:
+                    if str(timeline.get("id", "")) in set(timeline_ids):
                         timeline["update_time"] = now_us
                 self.write_json_atomic(project_path, project)
                 synchronized.add(project_path.resolve())
@@ -257,9 +276,9 @@ class DraftStore:
                 meta = self.read_json(meta_path)
                 meta["draft_name"] = display_name or draft_dir.name
                 meta["draft_fold_path"] = draft_dir.as_posix()
-                meta["draft_root_path"] = str(draft_dir.parent)
+                meta["draft_root_path"] = draft_dir.parent.as_posix()
                 meta["tm_draft_modified"] = now_us
-                meta["tm_duration"] = int(content.get("duration", 0) or 0)
+                meta["tm_duration"] = duration_us
                 self.write_json_atomic(meta_path, meta)
                 synchronized.add(meta_path.resolve())
             except (OSError, json.JSONDecodeError, ValueError):

@@ -12,7 +12,61 @@ from draft_ai_agent.job_store import JobStore
 
 from .automation import AutomationSettings
 
-GROUP_LABELS = {"skin": "Làn da", "basic": "Màu cơ bản", "hsl": "HSL"}
+GROUP_LABELS = {
+    "skin": "Làn da",
+    "shape": "Khuôn mặt",
+    "makeup": "Trang điểm (Looks)",
+    "body": "Cơ thể",
+    "basic": "Màu cơ bản",
+    "hsl": "HSL",
+}
+MAPPED_BEAUTY_PARAMETERS = {
+    "skin": {
+        "smooth",
+        "whitening",
+        "blemish",
+        "remove",
+        "wrinkle",
+        "acne_removal",
+        "wrinkle_removal",
+        "face_lift",
+        "even",
+        "plump",
+        "dewrinkle",
+        "bright_eye",
+        "dark_circle",
+        "white_teeth",
+    },
+    "shape": {
+        "small_face",
+        "slim",
+        "v_shape",
+        "jaw",
+        "cheekbone",
+        "shorten",
+        "contour_smooth",
+        "lower",
+        "middle",
+        "upper",
+        "hairline",
+        "width",
+        "chin_length",
+    },
+    "body": {
+        "small_head",
+        "swan_neck",
+        "slim_arm",
+        "straight_shoulder",
+        "slim_body",
+        "slim_waist",
+        "long_leg",
+        "plump_breast",
+        "slim_hip",
+        "smooth",
+        "whitening",
+        "wide_shoulder",
+    },
+}
 CHANNELS = {"red", "orange", "yellow", "green", "cyan", "blue", "purple", "magenta"}
 DEFAULT_VALUES = (
     ("skin.smooth", "Làm mịn", 40),
@@ -135,7 +189,7 @@ class SettingsModel(BaseModel):
 
 class ParameterTarget(SettingsModel):
     key: str = Field(
-        pattern=r"^(?:skin|basic)\.[a-z][a-z0-9_]{0,63}$|^hsl\.[a-z]+\.(?:hue|saturation|lightness)$"
+        pattern=r"^(?:skin|shape|body|basic)\.[a-z][a-z0-9_]{0,63}$|^makeup\.[^\r\n.]{1,80}$|^hsl\.[a-z]+\.(?:hue|saturation|lightness)$"
     )
     label: str = Field(min_length=1, max_length=160)
     value: float = Field(strict=True, ge=-100000, le=100000)
@@ -171,9 +225,17 @@ class ParameterTarget(SettingsModel):
             and self.value > self.maximum
         ):
             raise ValueError(f"{self.label}: giá trị ngoài giới hạn đã xác minh")
-        mapped = parts[0] == "hsl" or (
-            parts[0] == "basic"
-            and BASIC_ALIASES.get(parts[1], parts[1]) in MAPPED_BASIC_PARAMETERS
+        mapped = (
+            parts[0] == "hsl"
+            or (
+                parts[0] == "basic"
+                and BASIC_ALIASES.get(parts[1], parts[1]) in MAPPED_BASIC_PARAMETERS
+            )
+            or (
+                parts[0] in MAPPED_BEAUTY_PARAMETERS
+                and parts[1] in MAPPED_BEAUTY_PARAMETERS[parts[0]]
+            )
+            or parts[0] == "makeup"
         )
         if (
             self.key not in KNOWN_PARAMETERS
@@ -222,7 +284,7 @@ class StudioConfiguration(SettingsModel):
     schema_version: Literal[1] = 1
     version: int = Field(default=0, ge=0)
     targets: list[ParameterTarget] = Field(
-        default_factory=default_targets, min_length=1, max_length=150
+        default_factory=default_targets, min_length=1, max_length=240
     )
     mix_reference: MixReference = Field(default_factory=MixReference)
     automation: AutomationSettings | None = None

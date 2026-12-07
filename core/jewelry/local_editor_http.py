@@ -109,6 +109,11 @@ def handle_local_editor(studio, handler, *, post=False) -> bool:
                 "result": studio.jobs.sync_pc_to_nas(job.job_id, expected_revision=""),
                 "message": "Đã gửi bản draft cục bộ lên NAS.",
             }
+            wb = getattr(studio, "capcut_workbench", None) or getattr(
+                studio, "workbench", None
+            )
+            if wb is not None and hasattr(wb, "invalidate_discovery_cache"):
+                wb.invalidate_discovery_cache(str(project.root))
     elif post and action == "preferences":
         settings_path = editor_home() / "settings.json"
         settings = read_json(settings_path, {})

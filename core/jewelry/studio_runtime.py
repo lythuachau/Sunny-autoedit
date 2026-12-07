@@ -124,7 +124,21 @@ def allows_request(mode: str, path: str, method: str) -> bool:
             return True
         return not path.startswith(("/api/editor/", "/api/sources/"))
     if mode == "editor-local" and path.startswith("/api/content/"):
-        return method != "POST" or path == "/api/content/run-daily-scan"
+        allowed_content_posts = {
+            "/api/content/run-daily-scan",
+            "/api/content/submit-single",
+            "/api/content/update-script",
+            "/api/content/attach-audio",
+            "/api/content/submit-batch",
+            "/api/content/delete",
+            "/api/content/check-tiktok-draft",
+            "/api/content/set-production-mode",
+        }
+        return (
+            method != "POST"
+            or path in allowed_content_posts
+            or path.startswith("/api/content/tts/")
+        )
     return True
 
 

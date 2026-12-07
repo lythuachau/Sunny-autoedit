@@ -65,7 +65,7 @@ class MotionSettings(CreativeModel):
 
 class MaskSettings(CreativeModel):
     enabled: bool = False
-    shape: Literal["circle", "rectangle", "horizontal", "heart", "star"] = "circle"
+    shape: Literal["circle", "rectangle", "horizontal", "heart", "star", "mirror"] = "circle"
     width_percent: float = Field(default=80, gt=0, le=200)
     height_percent: float = Field(default=80, gt=0, le=200)
     x_percent: float = Field(default=0, ge=-100, le=100)

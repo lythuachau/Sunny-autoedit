@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import os
+import re
+import threading
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
-from PIL import Image
+from PIL import Image, ImageFont
 
 from .animations import (
     expected_text_animations,
@@ -31,8 +37,323 @@ def presentation_for(configuration):
     )
 
 
+_WINFONT_ID_RE = re.compile(r"^winfont_[0-9a-f]{16}$")
+_ZERO_MD5 = "0" * 32
+_ENUM_SUFFIX_RE = re.compile(r"_[0-9]{4}$")
+_PREFERRED_FONT_KEYWORDS = (
+    "montserrat",
+    "be vietnam",
+    "inter",
+    "roboto",
+    "arial",
+    "playfair",
+    "poppins",
+    "lato",
+    "nunito",
+    "oswald",
+    "lexend",
+    "merriweather",
+    "quicksand",
+    "manrope",
+    "plus jakarta",
+    "anton",
+    "bebas",
+    "cabin",
+    "beausans",
+    "nexa",
+    "utm",
+    "svn",
+    "dfvn",
+)
+_WINDOWS_FONTS_LOCK = threading.RLock()
+_WINDOWS_FONTS_CACHE: dict[str, tuple[float, dict[str, LocalWindowsFont]]] = {}
+
+
+@dataclass(frozen=True)
+class LocalWindowsFont:
+    resource_id: str
+    name: str
+    path: Path
+    posix_path: str
+    filename: str
+
+
+def is_local_windows_font_id(resource_id: str) -> bool:
+    return bool(_WINFONT_ID_RE.fullmatch(str(resource_id or "").strip()))
+
+
+def default_windows_user_fonts_dir() -> Path | None:
+    local_app = os.environ.get("LOCALAPPDATA", "").strip()
+    if not local_app:
+        return None
+    candidate = Path(local_app) / "Microsoft" / "Windows" / "Fonts"
+    return candidate if candidate.is_dir() else None
+
+
+def _clean_font_stem(path: Path) -> str:
+    stem = re.sub(r"[_\s]+", " ", path.stem).strip()
+    return stem or path.name
+
+
+def _extract_local_font_display_name(path: Path) -> str:
+    fallback = _clean_font_stem(path)
+    try:
+        fam, sty = ImageFont.truetype(str(path), 16).getname()
+    except Exception:  # noqa: BLE001
+        return fallback
+    fam_s = str(fam or "").strip()
+    sty_s = str(sty or "").strip()
+    if (
+        not fam_s
+        or "?" in fam_s
+        or sum(1 for ch in fam_s if ch.isalnum()) < 2
+    ):
+        return fallback
+    if (
+        sty_s
+        and "?" not in sty_s
+        and sty_s.casefold() not in {"regular", "normal", "book"}
+        and sty_s.casefold() not in fam_s.casefold()
+    ):
+        return f"{fam_s} {sty_s}"
+    return fam_s
+
+
+def list_local_windows_fonts(
+    fonts_dir: Path | None = None,
+) -> dict[str, LocalWindowsFont]:
+    """Scan installed Windows User Fonts (.ttf/.otf) with mtime caching and zero duplicate names."""
+    root = fonts_dir if fonts_dir is not None else default_windows_user_fonts_dir()
+    if root is None or not root.is_dir():
+        return {}
+    try:
+        resolved_root = root.resolve()
+        dir_mtime = resolved_root.stat().st_mtime
+    except OSError:
+        return {}
+
+    cache_key = str(resolved_root)
+    with _WINDOWS_FONTS_LOCK:
+        cached = _WINDOWS_FONTS_CACHE.get(cache_key)
+        if cached is not None and cached[0] == dir_mtime:
+            return dict(cached[1])
+
+    by_name: dict[str, LocalWindowsFont] = {}
+    try:
+        entries = sorted(resolved_root.iterdir(), key=lambda p: p.name.casefold())
+    except OSError:
+        return {}
+
+    for entry in entries:
+        if entry.name.startswith("._") or entry.suffix.lower() not in {".ttf", ".otf"}:
+            continue
+        try:
+            resolved = entry.resolve()
+            if (
+                not resolved.is_relative_to(resolved_root)
+                or not resolved.is_file()
+                or resolved.stat().st_size > 16 * 1024**2
+            ):
+                continue
+        except OSError:
+            continue
+        posix_path = resolved.as_posix()
+        rid = "winfont_" + hashlib.sha256(posix_path.casefold().encode("utf-8")).hexdigest()[:16]
+        disp = _extract_local_font_display_name(resolved)
+        norm_key = disp.casefold()
+        item = LocalWindowsFont(
+            resource_id=rid,
+            name=disp,
+            path=resolved,
+            posix_path=posix_path,
+            filename=resolved.name,
+        )
+        prev = by_name.get(norm_key)
+        # Prefer .ttf over .otf if identical font family+style exists twice
+        if prev is None or (prev.path.suffix.lower() == ".otf" and resolved.suffix.lower() == ".ttf"):
+            by_name[norm_key] = item
+
+    result = {item.resource_id: item for item in by_name.values()}
+    with _WINDOWS_FONTS_LOCK:
+        _WINDOWS_FONTS_CACHE[cache_key] = (dir_mtime, result)
+    return dict(result)
+
+
+def resolve_local_windows_font(
+    resource_id: str,
+    *,
+    fonts_dir: Path | None = None,
+) -> LocalWindowsFont | None:
+    rid = str(resource_id or "").strip()
+    if not is_local_windows_font_id(rid):
+        return None
+    return list_local_windows_fonts(fonts_dir=fonts_dir).get(rid)
+
+
+def apply_local_font_to_text_material(
+    material: dict[str, Any],
+    local_font: LocalWindowsFont,
+) -> None:
+    """Apply a local Windows .ttf/.otf font onto a CapCut text/subtitle material (matching CapCut native schema)."""
+    material["font_path"] = local_font.posix_path
+    material["font_name"] = local_font.name
+    material["font_title"] = local_font.name
+    material["font_resource_id"] = ""
+    material["font_id"] = ""
+    material["fonts"] = []
+    raw_content = material.get("content")
+    if isinstance(raw_content, str) and raw_content.strip():
+        try:
+            body = json.loads(raw_content)
+        except ValueError:
+            body = None
+        if isinstance(body, dict) and isinstance(body.get("styles"), list):
+            for st in body["styles"]:
+                if isinstance(st, dict):
+                    st["font"] = {"path": local_font.posix_path, "id": ""}
+            material["content"] = json.dumps(body, ensure_ascii=False)
+
+
+def _capcut_effect_font_cached(cache_dir: Path | None, meta: Any) -> bool:
+    if cache_dir is None:
+        return False
+    rid = str(getattr(meta, "resource_id", "") or "")
+    md5 = str(getattr(meta, "md5", "") or "")
+    if not (re.fullmatch(r"\d+", rid) and re.fullmatch(r"[a-f0-9]{32}", md5) and md5 != _ZERO_MD5):
+        return False
+    try:
+        pkg = (cache_dir / rid / md5)
+        if not pkg.is_dir():
+            return False
+        for idx, cand in enumerate(pkg.rglob("*")):
+            if idx >= 64:
+                break
+            if (
+                cand.suffix.lower() in {".ttf", ".otf", ".woff", ".woff2"}
+                and not cand.name.startswith("._")
+                and cand.is_file()
+            ):
+                return True
+    except OSError:
+        return False
+    return False
+
+
+def _is_preferred_font_name(name: str) -> bool:
+    low = name.casefold()
+    return any(kw in low for kw in _PREFERRED_FONT_KEYWORDS)
+
+
 def font_options(library) -> dict:
     return {str(item.value.resource_id): item for item in library.FontType}
+
+
+def build_deduplicated_font_catalog(
+    library,
+    *,
+    selected_ids: set[str] | None = None,
+    query: str = "",
+    limit: int | None = None,
+    cache_dir: Path | None = None,
+    include_windows: bool = True,
+    fonts_dir: Path | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    """
+    Build a 100% deduplicated font catalog combining:
+      1. Installed Windows User Fonts (source='windows', cached=True, real preview + direct CapCut path)
+      2. Deduplicated CapCut International fonts (source='capcut', 1 canonical ID per font name,
+         filtering '[none]' placeholders and preferring selected -> locally cached -> valid MD5 -> free).
+    Returns (rows, total_unique_matching_count).
+    """
+    sel = {str(s).strip() for s in (selected_ids or set()) if str(s or "").strip()}
+    q = str(query or "").strip().casefold()
+    resolved_cache = cache_dir.resolve() if (cache_dir is not None and cache_dir.is_dir()) else None
+
+    # 1. Local Windows User Fonts (already deduplicated by name)
+    win_rows_pref: list[dict[str, Any]] = []
+    win_rows_other: list[dict[str, Any]] = []
+    win_selected: list[dict[str, Any]] = []
+    if include_windows:
+        for wf in list_local_windows_fonts(fonts_dir=fonts_dir).values():
+            if q and q not in wf.name.casefold() and q not in wf.filename.casefold() and q not in wf.resource_id.casefold():
+                continue
+            row = {
+                "resource_id": wf.resource_id,
+                "name": wf.name,
+                "title": wf.name,
+                "source": "windows",
+                "cached": True,
+            }
+            if wf.resource_id in sel:
+                win_selected.append(row)
+            elif _is_preferred_font_name(wf.name):
+                win_rows_pref.append(row)
+            else:
+                win_rows_other.append(row)
+        win_selected.sort(key=lambda r: r["name"].casefold())
+        win_rows_pref.sort(key=lambda r: r["name"].casefold())
+        win_rows_other.sort(key=lambda r: r["name"].casefold())
+    win_all = win_selected + win_rows_pref + win_rows_other
+
+    # 2. Deduplicate CapCut FontType strictly by normalized display name
+    opts = font_options(library)
+    best_by_name: dict[str, tuple[tuple[int, int, int, int, int, str], dict[str, Any]]] = {}
+    for rid, enum_item in opts.items():
+        meta = getattr(enum_item, "value", None)
+        disp = str(getattr(meta, "name", "") or enum_item.name).strip()
+        low = disp.casefold()
+        if not disp or low in {"[none]", "none"}:
+            continue
+        rid_str = str(rid)
+        md5 = str(getattr(meta, "md5", "") or "")
+        is_sel = 1 if rid_str in sel else 0
+        is_cached = 1 if _capcut_effect_font_cached(resolved_cache, meta) else 0
+        has_valid_md5 = 1 if (len(md5) == 32 and md5 != _ZERO_MD5) else 0
+        is_free = 1 if not bool(getattr(meta, "is_vip", False)) else 0
+        is_canonical_enum = 1 if not _ENUM_SUFFIX_RE.search(str(getattr(enum_item, "name", ""))) else 0
+        rank = (is_sel, is_cached, has_valid_md5, is_free, is_canonical_enum, rid_str)
+        existing = best_by_name.get(low)
+        if existing is None or rank > existing[0]:
+            best_by_name[low] = (
+                rank,
+                {
+                    "resource_id": rid_str,
+                    "name": disp,
+                    "title": disp,
+                    "source": "capcut",
+                    "cached": bool(is_cached),
+                },
+            )
+
+    cc_selected: list[dict[str, Any]] = []
+    cc_cached: list[dict[str, Any]] = []
+    cc_pref: list[dict[str, Any]] = []
+    cc_other: list[dict[str, Any]] = []
+    for _rank, row in best_by_name.values():
+        if q and q not in row["name"].casefold() and q not in row["resource_id"].casefold():
+            continue
+        if row["resource_id"] in sel:
+            cc_selected.append(row)
+        elif row["cached"]:
+            cc_cached.append(row)
+        elif _is_preferred_font_name(row["name"]):
+            cc_pref.append(row)
+        else:
+            cc_other.append(row)
+    cc_selected.sort(key=lambda r: r["name"].casefold())
+    cc_cached.sort(key=lambda r: r["name"].casefold())
+    cc_pref.sort(key=lambda r: r["name"].casefold())
+    cc_other.sort(key=lambda r: r["name"].casefold())
+    cc_all = cc_selected + cc_cached + cc_pref + cc_other
+
+    total_unique = len(win_all) + len(cc_all)
+    if limit is not None and limit > 0:
+        # Always include selected + Windows fonts first, plus deduplicated CapCut fonts up to limit
+        capcut_quota = max(limit, 80) if include_windows else limit
+        combined = win_all + cc_all[:capcut_quota]
+    else:
+        combined = win_all + cc_all
+    return combined, total_unique
 
 
 def rgb(color: str) -> tuple[float, float, float]:
@@ -151,12 +472,14 @@ def validate_presentation_materials(configuration, library) -> None:
     for settings in (presentation.title, presentation.captions):
         if settings.enabled:
             validate_text_animations(settings.appearance.animations)
+        rid = settings.appearance.font_resource_id
         if (
             settings.enabled
-            and settings.appearance.font_resource_id
-            and settings.appearance.font_resource_id not in fonts
+            and rid
+            and rid not in fonts
+            and resolve_local_windows_font(rid) is None
         ):
-            raise ValueError("Font đã chọn chưa có metadata trong repo")
+            raise ValueError("Font đã chọn chưa có metadata trong repo hoặc chưa cài trên máy")
     if presentation.logo.enabled:
         validate_logo(presentation.logo.path, presentation.logo.sha256)
 
@@ -194,6 +517,11 @@ def text_segment(
     library, text: str, start: int, duration: int, appearance, *, auto_wrapping=True
 ):
     font = font_options(library).get(appearance.font_resource_id)
+    local_win_font = (
+        resolve_local_windows_font(appearance.font_resource_id)
+        if font is None and is_local_windows_font_id(appearance.font_resource_id)
+        else None
+    )
     background = appearance.background
     segment = library.TextSegment(
         text,
@@ -240,6 +568,21 @@ def text_segment(
         else None,
     )
     apply_text_highlights(segment, appearance)
+    if getattr(appearance, "text_effect_id", ""):
+        segment.add_effect(appearance.text_effect_id)
+    if getattr(appearance, "glow_id", ""):
+        segment.add_glow(appearance.glow_id, appearance.glow_id)
+    if getattr(appearance, "bubble_id", ""):
+        segment.add_bubble(appearance.bubble_id, appearance.bubble_id)
+    if local_win_font is not None:
+        orig_export_mat = segment.export_material
+
+        def _export_with_local_font():
+            mat = orig_export_mat()
+            apply_local_font_to_text_material(mat, local_win_font)
+            return mat
+
+        segment.export_material = _export_with_local_font
     return segment
 
 
@@ -488,9 +831,17 @@ def inspect_presentation(
                     issues.append("Phụ đề vượt giới hạn 2 hàng hoặc số từ mỗi hàng")
                 if material.get("force_apply_line_max_width") is not False:
                     issues.append("Phụ đề còn tự xuống dòng ngoài bố cục đã chốt")
-            if material.get(
-                "font_resource_id", ""
-            ) != appearance.font_resource_id or not _near(
+            expected_win_font = (
+                resolve_local_windows_font(appearance.font_resource_id)
+                if is_local_windows_font_id(appearance.font_resource_id)
+                else None
+            )
+            font_matches = (
+                (material.get("font_path", "") == expected_win_font.posix_path)
+                if expected_win_font is not None
+                else (material.get("font_resource_id", "") == appearance.font_resource_id)
+            )
+            if not font_matches or not _near(
                 material.get("font_size"), appearance.size
             ):
                 issues.append(f"Font/cỡ chữ {name} sai cấu hình")

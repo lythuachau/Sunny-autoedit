@@ -62,7 +62,7 @@ class TextShadowSettings(PresentationModel):
 
 
 class TextAppearance(PresentationModel):
-    font_resource_id: str = Field(default="", pattern=r"^[0-9]*$")
+    font_resource_id: str = Field(default="", pattern=r"^(?:[0-9]+|winfont_[0-9a-f]{16})?$")
     size: float = Field(default=8, ge=1, le=100)
     color: str = Field(default="#FFFFFF", pattern=r"^#[0-9a-fA-F]{6}$")
     bold: bool = False
@@ -78,6 +78,9 @@ class TextAppearance(PresentationModel):
     background: TextBackgroundSettings | None = None
     highlight: TextHighlightSettings | None = None
     animations: TextAnimationSettings | None = None
+    text_effect_id: str = Field(default="", pattern=r"^[0-9]*$")
+    glow_id: str = Field(default="", pattern=r"^[0-9]*$")
+    bubble_id: str = Field(default="", pattern=r"^[0-9]*$")
 
 
 class TitleAppearance(TextAppearance):

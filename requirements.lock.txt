@@ -13,6 +13,7 @@ fastapi==0.139.0
 h11==0.16.0
 idna==3.18
 imageio-ffmpeg==0.8.1
+numpy==2.5.1
 packaging==26.2
 openpyxl==3.1.5
 Pillow==12.3.0

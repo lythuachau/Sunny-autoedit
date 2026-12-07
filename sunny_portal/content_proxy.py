@@ -156,21 +156,28 @@ def content_policy(html: str) -> str:
 
 def public_json(path: str, payload: dict) -> dict:
     if path == "/api/state":
-        scope = payload.get("product_scope", {})
-        inventory = scope.get("inventory", {})
+        raw_scope = payload.get("product_scope")
+        scope = raw_scope if isinstance(raw_scope, dict) else {}
+        raw_inventory = scope.get("inventory")
+        inventory = raw_inventory if isinstance(raw_inventory, dict) else {}
+        raw_intents = scope.get("intents")
+        intents = raw_intents if isinstance(raw_intents, dict) else {}
+        raw_items = inventory.get("items")
+        items_list = raw_items if isinstance(raw_items, list) else []
         payload = {
             key: value for key, value in payload.items() if key in CONTENT_STATE_KEYS
         }
         payload["product_scope"] = {
-            "intents": scope.get("intents", {}),
+            "intents": intents,
             "inventory": {
                 "items": [
                     {
-                        "sha256": item["sha256"],
-                        "file_name": item["file_name"],
-                        "catalog_sku_ids": item["catalog_sku_ids"],
+                        "sha256": item.get("sha256", ""),
+                        "file_name": item.get("file_name", ""),
+                        "catalog_sku_ids": item.get("catalog_sku_ids", []),
                     }
-                    for item in inventory.get("items", [])
+                    for item in items_list
+                    if isinstance(item, dict)
                 ]
             },
         }

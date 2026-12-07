@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -52,6 +53,7 @@ def inspect_source(
         or source.suffix.casefold() not in VIDEO_EXTENSIONS
     ):
         raise ValueError("Chỉ kiểm tra video nằm trong kho B-roll đã chọn")
+    st_before = source.stat()
     asset = probe_media(source)
     if not asset.width or not asset.height or start_us < 0 or duration_us <= 0:
         raise ValueError("Cần video hợp lệ và khoảng nguồn có độ dài dương")
@@ -81,8 +83,8 @@ def inspect_source(
     end = start_us + duration_us
     inset = min(50000, duration_us // 4)
     times = sorted({start_us + inset, start_us + duration_us // 2, end - inset})
-    frames = []
-    for timestamp in times:
+
+    def _extract_frame(timestamp: int) -> str:
         frame = folder / f"frame_{timestamp}.png"
         subprocess.run(
             [
@@ -116,8 +118,18 @@ def inspect_source(
             )
         with Image.open(frame) as image:
             image.verify()
-        frames.append(str(frame.resolve()))
-    if probe_media(source).model_dump() != asset.model_dump():
+        return str(frame.resolve())
+
+    if len(times) > 1:
+        with ThreadPoolExecutor(max_workers=min(3, len(times))) as pool:
+            frames = list(pool.map(_extract_frame, times))
+    else:
+        frames = [_extract_frame(timestamp) for timestamp in times]
+    st_after = source.stat()
+    if (st_after.st_size, st_after.st_mtime_ns) != (
+        st_before.st_size,
+        st_before.st_mtime_ns,
+    ) and probe_media(source).model_dump() != asset.model_dump():
         raise ValueError("Nguồn thay đổi trong khi tạo ảnh kiểm tra")
     contact_path = folder / "contact.png"
     contact = Image.new("RGB", (360 * len(frames), 640), "#17191c")
