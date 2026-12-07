@@ -177,6 +177,7 @@ VIEWPORTS = [
 GLOBAL_AND_TAB1_SELECTORS = [
     ".atelier-shell",
     ".atelier-topbar",
+    "#auraClashControlBar",
     ".atelier-welcome",
     ".atelier-welcome-tools",
     ".atelier-environment-compact",
@@ -206,6 +207,11 @@ GLOBAL_AND_TAB1_SELECTORS = [
     "#acTitleInputSlot",
     "#acModeRadioSlot",
     "#acStep3TogglesSlot",
+    "#rhTabsSlot",
+    "#rhTitleInputSlot",
+    "#rhModeRadioSlot",
+    "#rhStep3TogglesSlot",
+    "#rhStep3ActionDeck",
     "#m2BatchDrawer",
     "#folderIntakeWorkspace",
     ".fi-sb-header",
@@ -229,6 +235,7 @@ TAB2_SELECTORS = [
     ".cc-wb-topbar",
     ".cc-wb-tl-toolbar",
     "#acTimelineZoomSliderSlot",
+    "#rhTimelineZoomSliderSlot",
     "#ccWbLintDrawer",
     "#ccWbPopoverHost",
     "#ccWbContextMenu",
@@ -251,6 +258,10 @@ TAB3_SELECTORS = [
     "#elsttTrackList",
     ".elstt-track-row",
     "#elsttCapcutPreviewBox",
+    "#rhMaxLinesRadioSlot",
+    "#rhSrtCommonChecksSlot",
+    "#rhSrtStyleTogglesSlot",
+    "#rhSrtRunActionSlot",
     "#elsttSafetyGateBar",
     ".elstt-style-preview-text",
     "#elsttProgressBox",
@@ -327,6 +338,8 @@ def set_theme(page, theme_name):
         return
     if theme_name == "atelier":
         page.click("#acBtnBackupTheme")
+    elif theme_name == "rubber-hose":
+        page.click("#rhBtnSelectTheme")
     else:
         page.click("#acBtnRestoreAura")
     page.wait_for_function("(t) => document.body.getAttribute('data-theme') === t", arg=theme_name, timeout=10000)
@@ -356,7 +369,7 @@ with sync_playwright() as p:
         return Math.round(r.getBoundingClientRect().height);
     }""")
 
-    for theme_name in ("aura-clash", "atelier"):
+    for theme_name in ("aura-clash", "rubber-hose", "atelier"):
         set_theme(page, theme_name)
         for vp in VIEWPORTS:
             page.set_viewport_size({"width": vp["width"], "height": vp["height"]})
@@ -473,7 +486,7 @@ print(json.dumps(out, ensure_ascii=False))
                 report = json.loads(proc.stdout.strip().splitlines()[-1])
                 self.assertEqual(report["errors"], [], f"Browser errors: {report['errors']!r}")
                 self.assertLessEqual(report["ws_title_height_1440"], 24, f"Title wrapped: {report['ws_title_height_1440']}")
-                self.assertEqual(len(report["checks"]), 6, report["checks"])
+                self.assertEqual(len(report["checks"]), 9, report["checks"])
                 self.assertEqual(
                     report["overflows"],
                     [],

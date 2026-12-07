@@ -13,7 +13,14 @@
       if (['arcane', 'thunder', 'solar', 'sunny'].includes(savedEl)) {
         root.dataset.auraElement = savedEl;
       }
-      if (savedTheme !== 'atelier') {
+      if (savedTheme === 'rubber-hose') {
+        root.dataset.bootTheme = 'rubber-hose';
+        root.dataset.acBoot = 'pending';
+        window.__acBootTimer = setTimeout(() => {
+          delete root.dataset.acBoot;
+          delete root.dataset.bootTheme;
+        }, 1800);
+      } else if (savedTheme !== 'atelier') {
         root.dataset.acBoot = 'pending';
         window.__acBootTimer = setTimeout(() => {
           delete root.dataset.acBoot;
@@ -24,6 +31,8 @@
 </script>
 <link rel="modulepreload" href="/ui/aura_clash_bridge.js">
 <link rel="modulepreload" href="/ui/vendor/aura-clash-ui/src/bundle.js">
+<link rel="modulepreload" href="/ui/rubber_hose_bridge.js">
+<link rel="modulepreload" href="/ui/vendor/rubber-hose-ui/bundle.js">
 <link rel="icon" type="image/png" href="data:image/png;base64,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" />
 <style>
   :root, [data-theme="crystal-3d"] {
@@ -1435,14 +1444,18 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
 <link rel="stylesheet" href="/ui/editor_settings_workspace.css">
 <link rel="stylesheet" href="/ui/editor_ai_connection.css">
 <link rel="stylesheet" href="/ui/aura_clash_theme.css">
+<link rel="stylesheet" href="/ui/rubber_hose_theme.css">
 <link rel="stylesheet" href="/ui/editor_ui_inspector.css">
 </head>
 <body data-theme="aura-clash" data-studio-cursor="editor">
 <script>
   try {
-    if (localStorage.getItem('capcut_jewelry_3d_theme_editor') === 'atelier') {
+    const _savedEditorTheme = localStorage.getItem('capcut_jewelry_3d_theme_editor');
+    if (_savedEditorTheme === 'atelier') {
       document.body.setAttribute('data-theme', 'atelier');
       delete document.documentElement.dataset.acBoot;
+    } else if (_savedEditorTheme === 'rubber-hose') {
+      document.body.setAttribute('data-theme', 'rubber-hose');
     }
   } catch (_) {}
 </script>
@@ -2077,21 +2090,12 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
   <div class="elstt-main-stack">
     <!-- 1. Chọn Draft & Nguồn âm thanh -->
     <div class="card-3d elstt-card" id="elsttDraftCard">
-        <div class="elstt-card-head">
+        <div class="elstt-card-head elstt-draft-card-head">
           <h3>1. 📂 Chọn Draft</h3>
-        </div>
-        <div class="elstt-path-bar">
-          <input type="text" id="elsttFolderPathInput" class="input-3d mono" placeholder="Đường dẫn thư mục Draft...">
-          <button type="button" class="btn-3d btn-secondary-3d elstt-compact-btn" onclick="window.SunnyElevenLabsStt?.pickDraftFolder()">📂 Chọn</button>
-          <button type="button" class="btn-3d btn-primary-3d elstt-compact-btn" onclick="window.SunnyElevenLabsStt?.scanDraftFolder()">🔍 Quét</button>
-          <button type="button" class="btn-3d elstt-compact-btn" onclick="window.SunnyElevenLabsStt?.scanDefaultCapCutDir()" title="Quét thư mục CapCut PC mặc định">⚡ CapCut PC</button>
-        </div>
-        <div class="elstt-draft-toolbar">
-          <label class="elstt-chk-inline">
-            <input type="checkbox" id="elsttSelectAllDraftsChk" onchange="window.SunnyElevenLabsStt?.toggleSelectAllDrafts(this.checked)">
-            <span>Chọn tất cả</span>
-          </label>
-          <span id="elsttSelectedDraftsCount" class="mono elstt-muted">0/0 Draft</span>
+          <div class="elstt-draft-head-actions">
+            <span id="elsttSelectedDraftsCount" class="mono elstt-muted">0/0 Draft</span>
+            <button type="button" id="elsttCapCutPcScanBtn" class="btn-3d btn-primary-3d elstt-capcut-scan-btn" onclick="window.SunnyElevenLabsStt?.scanDefaultCapCutDir()" title="Tự động rà soát dự án CapCut PC với 1 click">⚡ CapCut PC</button>
+          </div>
         </div>
         <div id="elsttDraftList" class="elstt-draft-list"></div>
 
@@ -2689,8 +2693,8 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
   </form>
 </dialog>
 <script>
-  const THEME_ORDER = ['aura-clash', 'atelier'];
-  const THEME_LABELS = { 'aura-clash': 'Aura Clash', atelier: 'Atelier' };
+  const THEME_ORDER = ['aura-clash', 'rubber-hose', 'atelier'];
+  const THEME_LABELS = { 'aura-clash': 'Aura Clash', 'rubber-hose': 'Rubber Hose 1930s', atelier: 'Atelier' };
 
   let currentLiveState = null;
   let selectedBrollFiles = [];
@@ -2760,7 +2764,8 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
       const btn = document.getElementById('btn-' + k);
       if (btn) btn.classList.toggle('active', k === themeKey);
     });
-    document.getElementById('themeNamePill').textContent = THEME_LABELS[themeKey] || themeKey;
+    const pill = document.getElementById('themeNamePill');
+    if (pill) pill.textContent = THEME_LABELS[themeKey] || themeKey;
     try { localStorage.setItem('capcut_jewelry_3d_theme_editor', themeKey); } catch (e) {}
   }
 
@@ -6059,7 +6064,7 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
   window.addEventListener('DOMContentLoaded', () => {
     let savedTheme = 'aura-clash';
     try {
-      const rawTheme = localStorage.getItem(THEME_KEY);
+      const rawTheme = localStorage.getItem('capcut_jewelry_3d_theme_editor');
       if (rawTheme && THEME_LABELS[rawTheme]) savedTheme = rawTheme;
     } catch {}
     setTheme3D(savedTheme);
@@ -6852,5 +6857,6 @@ const link = gl => {
 <script src="/ui/editor_elevenlabs_stt.js"></script>
 <script src="/ui/editor_ui_inspector.js"></script>
 <script type="module" src="/ui/aura_clash_bridge.js"></script>
+<script type="module" src="/ui/rubber_hose_bridge.js"></script>
 </body>
 </html>

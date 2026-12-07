@@ -217,13 +217,18 @@ function safeWrite(key, value) {
   } catch {}
 }
 
+const VALID_UI_THEMES = ['aura-clash', 'rubber-hose', 'atelier'];
+function normalizeUiTheme(raw) {
+  return VALID_UI_THEMES.includes(raw) ? raw : 'aura-clash';
+}
+
 function getPrefs() {
   const uiTheme = safeRead(STORAGE.uiTheme, 'aura-clash');
   const rawEl = safeRead(STORAGE.element, 'arcane');
   const element = VALID_ELEMENTS.includes(rawEl) ? rawEl : 'arcane';
   const soundOn = safeRead(STORAGE.sound, 'on') !== 'off';
   return {
-    uiTheme: uiTheme === 'atelier' ? 'atelier' : 'aura-clash',
+    uiTheme: normalizeUiTheme(uiTheme),
     element,
     vfxMode: 'full',
     motion: 'smooth',
@@ -237,10 +242,25 @@ let toastAutoHideTimer = 0;
 
 function syncControlBarDom() {
   const bar = document.getElementById('auraClashControlBar');
-  const restoreBar = document.getElementById('auraAtelierRestoreBar');
   const isAura = state.uiTheme === 'aura-clash';
-  if (bar) bar.hidden = !isAura;
-  if (restoreBar) restoreBar.hidden = isAura;
+  const isHose = state.uiTheme === 'rubber-hose';
+  const isAtelier = state.uiTheme === 'atelier';
+  if (bar) bar.hidden = false;
+
+  bar?.querySelectorAll('[data-ui-theme]').forEach((btn) => {
+    const on = btn.dataset.uiTheme === state.uiTheme;
+    btn.classList.toggle('is-active', on);
+    btn.setAttribute('aria-checked', String(on));
+  });
+
+  const acLeftSub = document.getElementById('acThemeSubControls');
+  const acRightSub = document.getElementById('acRightControls');
+  const rhRightSub = document.getElementById('rhRightControls');
+  const atRightSub = document.getElementById('atRightControls');
+  if (acLeftSub) acLeftSub.hidden = !isAura;
+  if (acRightSub) acRightSub.hidden = !isAura;
+  if (rhRightSub) rhRightSub.hidden = !isHose;
+  if (atRightSub) atRightSub.hidden = !isAtelier;
 
   bar?.querySelectorAll('[data-el]').forEach((btn) => {
     const on = btn.dataset.el === state.element;
@@ -300,30 +320,45 @@ function ensureControlBar() {
 
   const bar = document.createElement('div');
   bar.id = 'auraClashControlBar';
-  bar.setAttribute('aria-label', 'Bộ điều khiển giao diện Aura Clash');
+  bar.setAttribute('aria-label', 'Bộ chuyển đổi giao diện Studio (Aura Clash · Rubber Hose · Atelier)');
   bar.innerHTML = `
     <div class="ac-bar-left">
-      <span class="ac-bar-badge">⚡ AURA CLASH STUDIO</span>
-      <div class="ac-el-group" role="radiogroup" aria-label="Chọn hệ màu năng lượng">
-        ${ELEMENT_META.map(
-          (el) =>
-            `<button type="button" class="ac-el-btn" role="radio" data-el="${el.id}" aria-checked="false"><span class="ac-el-dot"></span><span>${el.label}</span></button>`
-        ).join('')}
+      <div class="sunny-ui-switcher" role="radiogroup" aria-label="Chọn giao diện Studio">
+        <button type="button" class="sunny-ui-tab" id="acBtnRestoreAura" role="radio" data-ui-theme="aura-clash" aria-checked="true" title="Giao diện Aura Clash (Anime Võ Đạo WebGL2)">⚡ Aura Clash</button>
+        <button type="button" class="sunny-ui-tab" id="rhBtnSelectTheme" role="radio" data-ui-theme="rubber-hose" aria-checked="false" title="Giao diện Rubber Hose (Hoạt hình cổ điển thập niên 1930)">🎬 Rubber Hose</button>
+        <button type="button" class="sunny-ui-tab" id="acBtnBackupTheme" role="radio" data-ui-theme="atelier" aria-checked="false" title="Giao diện Atelier cổ điển">🏛️ Atelier</button>
+      </div>
+      <div class="ac-theme-subbar" id="acThemeSubControls">
+        <div class="ac-el-group" role="radiogroup" aria-label="Chọn hệ màu năng lượng">
+          ${ELEMENT_META.map(
+            (el) =>
+              `<button type="button" class="ac-el-btn" role="radio" data-el="${el.id}" aria-checked="false"><span class="ac-el-dot"></span><span>${el.label}</span></button>`
+          ).join('')}
+        </div>
       </div>
     </div>
     <div class="ac-bar-right">
-      <button type="button" class="ac-pill" id="acBtnSound" title="Bật/tắt âm thanh hiệu ứng Aura Clash">🔊 Sound: Bật</button>
-      <button type="button" class="ac-pill" id="acBtnBackupTheme" title="Quay về giao diện Atelier cổ điển (bản dự phòng)">↩ Atelier (Cũ)</button>
+      <div class="ac-theme-subbar" id="acRightControls">
+        <button type="button" class="ac-pill" id="acBtnSound" title="Bật/tắt âm thanh hiệu ứng Aura Clash">🔊 Sound: Bật</button>
+      </div>
+      <div class="ac-theme-subbar" id="rhRightControls" hidden>
+        <span class="rh-bar-badge">✒️ 1930s Ink &amp; Cel</span>
+        <button type="button" class="rh-pill-btn is-active" id="rhBtnFilm" aria-pressed="true" title="Bật/tắt lớp hạt phim nhựa, bụi máy chiếu & viền sepia 1930s (không ảnh hưởng màu khung video)">🎞️ Phim cổ 1930s: Bật</button>
+        <button type="button" class="rh-pill-btn is-active" id="rhBtnSound" aria-pressed="true" title="Bật/tắt âm thanh hoạt hình cổ điển 1930s">🔊 Sound: Bật</button>
+      </div>
+      <div class="ac-theme-subbar" id="atRightControls" hidden>
+        <span class="ac-atelier-tag">🏛️ Studio Cổ điển</span>
+      </div>
     </div>
   `;
   topbar.insertAdjacentElement('afterend', bar);
 
-  const restoreBar = document.createElement('div');
-  restoreBar.id = 'auraAtelierRestoreBar';
-  restoreBar.innerHTML = `<button type="button" class="ac-restore-btn" id="acBtnRestoreAura">✨ Bật lại Aura Clash UI</button>`;
-  bar.insertAdjacentElement('afterend', restoreBar);
-
   bar.addEventListener('click', (ev) => {
+    const uiBtn = ev.target.closest('[data-ui-theme]');
+    if (uiBtn) {
+      SunnyAura.setUiTheme(uiBtn.dataset.uiTheme);
+      return;
+    }
     const elBtn = ev.target.closest('[data-el]');
     if (elBtn) {
       SunnyAura.setElement(elBtn.dataset.el);
@@ -331,16 +366,6 @@ function ensureControlBar() {
     }
     if (ev.target.closest('#acBtnSound')) {
       SunnyAura.setMuted(state.soundOn);
-      return;
-    }
-    if (ev.target.closest('#acBtnBackupTheme')) {
-      SunnyAura.setUiTheme('atelier');
-    }
-  });
-
-  restoreBar.addEventListener('click', (ev) => {
-    if (ev.target.closest('#acBtnRestoreAura')) {
-      SunnyAura.setUiTheme('aura-clash');
     }
   });
 }
@@ -1032,6 +1057,111 @@ function wireCopyProjectPath() {
   }
 }
 
+const CAPCUT_SCAN_DROPZONE_SHADOW_CSS = `
+:host([data-scan-only="1"]) {
+  display: block;
+  width: 100%;
+  pointer-events: none !important;
+  user-select: none !important;
+}
+:host([data-scan-only="1"]) .ac-body,
+:host([data-scan-only="1"]) .ac-body * {
+  pointer-events: none !important;
+}
+:host([data-scan-only="1"]) .ac-body .cell {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+:host([data-scan-only="1"]) .ac-body .cell::before,
+:host([data-scan-only="1"]) .ac-body .cell::after,
+:host([data-scan-only="1"]) .ac-body #l-dropzone,
+:host([data-scan-only="1"]) .ac-body .line,
+:host([data-scan-only="1"]) .ac-body .drop-file,
+:host([data-scan-only="1"]) .ac-body .drop-cursor,
+:host([data-scan-only="1"]) .ac-body .drop-chips,
+:host([data-scan-only="1"]) .ac-body .drop-verified,
+:host([data-scan-only="1"]) .ac-body .drop-zone > svg,
+:host([data-scan-only="1"]) .ac-body input[type="file"] {
+  display: none !important;
+}
+:host([data-scan-only="1"]) .ac-body .stage {
+  min-height: 0 !important;
+  padding: 0 !important;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: visible !important;
+}
+:host([data-scan-only="1"]) .ac-body .drop-wrap {
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 96px 0 74px !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+:host([data-scan-only="1"]) .ac-body .drop-stage {
+  width: 260px !important;
+  height: 172px !important;
+}
+:host([data-scan-only="1"]) .ac-body .drop-zone {
+  width: 236px !important;
+  height: 144px !important;
+  border-radius: 18px !important;
+  padding: 12px 16px !important;
+  gap: 6px !important;
+  text-align: center;
+  cursor: default !important;
+}
+:host([data-scan-only="1"]) .ac-body .dz-lbl,
+:host([data-scan-only="1"]) .ac-body .drop-zone.hover .dz-lbl,
+:host([data-scan-only="1"]) .ac-body .drop-zone.locking .dz-lbl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  line-height: 1.25;
+  opacity: 1 !important;
+}
+:host([data-scan-only="1"]) .ac-body .ac-scan-core-kicker {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--el-sec, #e9b8ff);
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(168, 72, 255, 0.18);
+  border: 1px solid rgba(216, 168, 255, 0.38);
+}
+:host([data-scan-only="1"]) .ac-body .ac-scan-core-title {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: #ffffff;
+  text-shadow: 0 0 14px var(--el-glow, rgba(168, 72, 255, 0.75));
+}
+:host([data-scan-only="1"]) .ac-body .ac-scan-core-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(226, 234, 255, 0.82);
+}
+`;
+
+const capCutScanFxState = {
+  phase: 'idle',
+  seq: 0,
+  lastCount: 0,
+  runCount: 0,
+};
+let capCutScanDriver = null;
+
 function wireSrtTabVfx() {
   const host = document.getElementById('elevenLabsSttWorkspace');
   if (!host || host.dataset.acSrtVfxBound === '1') return;
@@ -1044,6 +1174,200 @@ function wireSrtTabVfx() {
 
   const isAuraActive = () =>
     document.body.getAttribute('data-theme') === 'aura-clash' && !host.closest('[hidden]');
+
+  // 0) Mount Loading-Only <aura-dropzone> (01 Pentagon Glyphs -> 02 Alchemy Forge) for 1-Click "⚡ CapCut PC" Scan
+  const draftCard = document.getElementById('elsttDraftCard');
+  const draftHead = draftCard?.querySelector('.elstt-card-head');
+  if (draftCard && draftHead && !document.getElementById('acCapCutScanSlot')) {
+    const scanSlot = document.createElement('div');
+    scanSlot.id = 'acCapCutScanSlot';
+    scanSlot.className = 'ac-slot ac-capcut-scan-slot';
+    scanSlot.hidden = true;
+    scanSlot.setAttribute('role', 'status');
+    scanSlot.setAttribute('aria-live', 'polite');
+    scanSlot.innerHTML = `
+      <div class="ac-capcut-scan-arena">
+        <aura-dropzone id="acCapCutScanDropzone" data-scan-only="1" disabled aria-hidden="true"></aura-dropzone>
+      </div>
+      <div class="ac-capcut-scan-hud" id="acCapCutScanHud">
+        <div class="ac-capcut-scan-steps">
+          <span class="ac-capcut-step-pill is-active" data-scan-step="1">01 · Pentagon Glyphs</span>
+          <span class="ac-capcut-step-arrow" aria-hidden="true">→</span>
+          <span class="ac-capcut-step-pill" data-scan-step="2">02 · Alchemy Forge</span>
+        </div>
+        <span class="ac-capcut-scan-status" id="acCapCutScanStatus">⚡ Đang rà soát dự án CapCut PC…</span>
+      </div>
+    `;
+    draftHead.insertAdjacentElement('afterend', scanSlot);
+
+    const dz = document.getElementById('acCapCutScanDropzone');
+    const statusEl = document.getElementById('acCapCutScanStatus');
+    const step1Pill = scanSlot.querySelector('[data-scan-step="1"]');
+    const step2Pill = scanSlot.querySelector('[data-scan-step="2"]');
+
+    const configureScanOnlyShadow = () => {
+      const sr = dz?.shadowRoot;
+      if (!sr) return;
+      sr.querySelector('input[type="file"]')?.remove();
+      if (!sr.querySelector('style[data-ac-capcut-scan="1"]')) {
+        const st = document.createElement('style');
+        st.dataset.acCapcutScan = '1';
+        st.textContent = CAPCUT_SCAN_DROPZONE_SHADOW_CSS;
+        sr.appendChild(st);
+      }
+      const lbl = sr.querySelector('.dz-lbl');
+      if (lbl && !lbl.querySelector('#acScanCoreTitle')) {
+        lbl.innerHTML = `
+          <span class="ac-scan-core-kicker" id="acScanCoreKicker">01 · PENTAGON GLYPHS</span>
+          <strong class="ac-scan-core-title" id="acScanCoreTitle">⚡ RÀ SOÁT CAPCUT PC</strong>
+          <small class="ac-scan-core-sub" id="acScanCoreSub">Đang kích hoạt ấn ngũ giác…</small>
+        `;
+      }
+    };
+    configureScanOnlyShadow();
+    requestAnimationFrame(configureScanOnlyShadow);
+
+    const MIN_GLYPHS_MS = 840;
+    const FORGE_HOLD_MS = 2050;
+    const CLOSE_FADE_MS = 220;
+    let phase1At = 0;
+    let lockTimer = 0;
+    let hideTimer = 0;
+    let closeTimer = 0;
+
+    const clearScanTimers = () => {
+      clearTimeout(lockTimer);
+      clearTimeout(hideTimer);
+      clearTimeout(closeTimer);
+      lockTimer = 0;
+      hideTimer = 0;
+      closeTimer = 0;
+    };
+
+    const updateCoreCopy = (stepNum, kickerTxt, subTxt, barTxt) => {
+      const sr = dz?.shadowRoot;
+      const kEl = sr?.getElementById?.('acScanCoreKicker') || sr?.querySelector('.ac-scan-core-kicker');
+      const sEl = sr?.getElementById?.('acScanCoreSub') || sr?.querySelector('.ac-scan-core-sub');
+      if (kEl) kEl.textContent = kickerTxt;
+      if (sEl) sEl.textContent = subTxt;
+      if (statusEl) statusEl.textContent = barTxt;
+      step1Pill?.classList.toggle('is-active', stepNum === 1);
+      step2Pill?.classList.toggle('is-active', stepNum === 2);
+      scanSlot.dataset.scanPhase = stepNum === 2 ? 'alchemy-forge' : 'pentagon-glyphs';
+    };
+
+    const wakeDropzoneCanvases = () => {
+      if (!dz) return;
+      void scanSlot.offsetHeight;
+      (dz._fxs || []).forEach((fx) => {
+        fx.visible = true;
+        fx.size?.();
+      });
+      (dz._layouts || []).forEach((fn) => {
+        try {
+          fn();
+        } catch {}
+      });
+    };
+
+    const startPentagonGlyphs = () => {
+      if (document.body.getAttribute('data-theme') !== 'aura-clash' || !dz) return;
+      clearScanTimers();
+      const seq = ++capCutScanFxState.seq;
+      capCutScanFxState.runCount += 1;
+      capCutScanFxState.phase = 'pentagon-glyphs';
+      configureScanOnlyShadow();
+      scanSlot.classList.remove('is-closing');
+      if (scanSlot.hidden) scanSlot.hidden = false;
+      wakeDropzoneCanvases();
+      dz.reset?.();
+      configureScanOnlyShadow();
+      updateCoreCopy(
+        1,
+        '01 · PENTAGON GLYPHS',
+        'Đang quét danh sách dự án & Track…',
+        '⚡ 01 Pentagon Glyphs · Đang rà soát dự án CapCut PC…'
+      );
+      dz.hover?.('CapCut PC');
+      phase1At = performance.now();
+      if (AuraClash.glass) AuraClash.glass.rectsDirty = true;
+      return seq;
+    };
+
+    const enterAlchemyForge = (count = 0, explicitSeq = null) => {
+      if (document.body.getAttribute('data-theme') !== 'aura-clash' || !dz) return;
+      const activeSeq = explicitSeq ?? capCutScanFxState.seq;
+      if (capCutScanFxState.phase === 'idle') {
+        startPentagonGlyphs();
+      }
+      const elapsed = performance.now() - phase1At;
+      const waitMs = Math.max(0, MIN_GLYPHS_MS - elapsed);
+      clearTimeout(lockTimer);
+      lockTimer = setTimeout(() => {
+        if (activeSeq !== capCutScanFxState.seq) return;
+        capCutScanFxState.phase = 'alchemy-forge';
+        capCutScanFxState.lastCount = Number(count) || 0;
+        wakeDropzoneCanvases();
+        updateCoreCopy(
+          2,
+          '02 · ALCHEMY FORGE',
+          `Đã kết tinh ${capCutScanFxState.lastCount} Draft!`,
+          `✨ 02 Alchemy Forge · Đã rà soát ${capCutScanFxState.lastCount} Draft CapCut PC!`
+        );
+        // autoVerifyDelay = 0 ensures it stays strictly in 01 Pentagon Glyphs -> 02 Alchemy Forge (never showing 03 Verified file pill!)
+        dz.lock?.('CapCut PC', `${capCutScanFxState.lastCount} Draft`, 0);
+
+        hideTimer = setTimeout(() => {
+          if (activeSeq !== capCutScanFxState.seq) return;
+          scanSlot.classList.add('is-closing');
+          closeTimer = setTimeout(() => {
+            if (activeSeq !== capCutScanFxState.seq) return;
+            scanSlot.hidden = true;
+            scanSlot.classList.remove('is-closing');
+            delete scanSlot.dataset.scanPhase;
+            dz.reset?.();
+            capCutScanFxState.phase = 'idle';
+            if (AuraClash.glass) AuraClash.glass.rectsDirty = true;
+          }, CLOSE_FADE_MS);
+        }, FORGE_HOLD_MS);
+      }, waitMs);
+    };
+
+    const abortScanFx = () => {
+      clearScanTimers();
+      capCutScanFxState.seq += 1;
+      capCutScanFxState.phase = 'idle';
+      if (!scanSlot.hidden) scanSlot.hidden = true;
+      scanSlot.classList.remove('is-closing');
+      delete scanSlot.dataset.scanPhase;
+      dz?.reset?.();
+      if (AuraClash.glass) AuraClash.glass.rectsDirty = true;
+    };
+
+    capCutScanDriver = {
+      start: startPentagonGlyphs,
+      complete: enterAlchemyForge,
+      abort: abortScanFx,
+    };
+
+    window.addEventListener('sunny:elstt-draft-scan', (ev) => {
+      if (document.body.getAttribute('data-theme') !== 'aura-clash') return;
+      const ph = ev.detail?.phase;
+      if (ph === 'start') {
+        startPentagonGlyphs();
+      } else if (ph === 'success') {
+        enterAlchemyForge(ev.detail?.count ?? 0, capCutScanFxState.seq);
+      } else if (ph === 'error') {
+        abortScanFx();
+      }
+    });
+
+    window.addEventListener('sunny:ui-theme-changed', () => {
+      if (document.body.getAttribute('data-theme') !== 'aura-clash' && capCutScanFxState.phase !== 'idle') {
+        abortScanFx();
+      }
+    });
+  }
 
   // 1) Mount native <aura-radio> (beam-sweep selector, 2 equal columns on 1 horizontal row) for Audio Mode in Card 1
   const audioModeBar = host.querySelector('.elstt-audio-mode-bar');
@@ -2710,9 +3034,12 @@ function wireToastCutIn() {
 const SunnyAura = {
   getState: () => ({ ...state, vfxMode: 'full', motion: 'smooth' }),
   setUiTheme(themeKey) {
-    state.uiTheme = themeKey === 'atelier' ? 'atelier' : 'aura-clash';
+    state.uiTheme = normalizeUiTheme(themeKey);
     safeWrite(STORAGE.uiTheme, state.uiTheme);
     applyRuntimeState();
+    window.dispatchEvent(
+      new CustomEvent('sunny:ui-theme-changed', { detail: { uiTheme: state.uiTheme } })
+    );
   },
   setElement(el) {
     if (!VALID_ELEMENTS.includes(el)) return;
@@ -2734,6 +3061,19 @@ const SunnyAura = {
     state.soundOn = !muted;
     safeWrite(STORAGE.sound, state.soundOn ? 'on' : 'off');
     applyRuntimeState();
+  },
+  getCapCutScanState: () => ({
+    ...capCutScanFxState,
+    hidden: !!document.getElementById('acCapCutScanSlot')?.hidden,
+  }),
+  playCapCutScanFx(count = 12) {
+    const seq = capCutScanDriver?.start?.();
+    if (seq !== undefined) {
+      capCutScanDriver?.complete?.(count, seq);
+    }
+  },
+  resetCapCutScanFx() {
+    capCutScanDriver?.abort?.();
   },
 };
 

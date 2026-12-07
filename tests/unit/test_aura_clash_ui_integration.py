@@ -369,6 +369,97 @@ with sync_playwright() as p:
     }""")
     page.click("#acBtnRestoreAura")
     out["restored_theme"] = page.get_attribute("body", "data-theme")
+
+    # Audit 5: Tab 3 Loading-Only <aura-dropzone> (01 Pentagon Glyphs -> 02 Alchemy Forge, zero file picker, zero 03 Verified)
+    page.evaluate("() => document.getElementById('acMainTabs').select(2)")
+    page.wait_for_function("() => document.getElementById('modePane_srt') && !document.getElementById('modePane_srt').hidden", timeout=10000)
+    page.wait_for_timeout(150)
+
+    capcut_scan_idle = page.evaluate("""() => {
+        const slot = document.getElementById('acCapCutScanSlot');
+        const dz = document.getElementById('acCapCutScanDropzone');
+        const sr = dz?.shadowRoot;
+        return {
+            exists: !!slot && !!dz,
+            hidden: !!slot?.hidden,
+            height: slot ? Math.round(slot.getBoundingClientRect().height) : -1,
+            disabled: !!dz?.hasAttribute('disabled'),
+            pointerEvents: dz ? getComputedStyle(dz).pointerEvents : '',
+            fileInputCount: sr ? sr.querySelectorAll('input[type="file"]').length : -1,
+            phase: window.SunnyAuraClash?.getCapCutScanState?.().phase || '',
+        };
+    }""")
+
+    page.evaluate("""() => {
+        window.dispatchEvent(new CustomEvent('sunny:elstt-draft-scan', {
+            detail: { phase: 'start', folder: 'synthetic://capcut-pc' }
+        }));
+    }""")
+    page.wait_for_function("() => window.SunnyAuraClash?.getCapCutScanState?.().phase === 'pentagon-glyphs'", timeout=5000)
+    page.wait_for_timeout(200)
+    capcut_scan_p1 = page.evaluate("""() => {
+        const slot = document.getElementById('acCapCutScanSlot');
+        const dz = document.getElementById('acCapCutScanDropzone');
+        const sr = dz?.shadowRoot;
+        const zone = sr?.querySelector('.drop-zone');
+        const lbl = sr?.querySelector('.dz-lbl');
+        return {
+            hidden: !!slot?.hidden,
+            scanPhase: slot?.dataset?.scanPhase || '',
+            zoneHover: !!zone?.classList?.contains('hover'),
+            lblOpacity: lbl ? getComputedStyle(lbl).opacity : '0',
+            coreKicker: sr?.querySelector('#acScanCoreKicker')?.textContent?.trim() || '',
+            coreTitle: sr?.querySelector('#acScanCoreTitle')?.textContent?.trim() || '',
+            fileDisplay: sr?.querySelector('.drop-file') ? getComputedStyle(sr.querySelector('.drop-file')).display : '',
+            chipsDisplay: sr?.querySelector('.drop-chips') ? getComputedStyle(sr.querySelector('.drop-chips')).display : '',
+            verifiedDisplay: sr?.querySelector('.drop-verified') ? getComputedStyle(sr.querySelector('.drop-verified')).display : '',
+            step1Active: !!document.querySelector('#acCapCutScanSlot [data-scan-step="1"]')?.classList?.contains('is-active'),
+            step2Active: !!document.querySelector('#acCapCutScanSlot [data-scan-step="2"]')?.classList?.contains('is-active'),
+            overflow1440: document.documentElement.scrollWidth - window.innerWidth,
+        };
+    }""")
+
+    page.evaluate("""() => {
+        window.dispatchEvent(new CustomEvent('sunny:elstt-draft-scan', {
+            detail: { phase: 'success', count: 5, folder: 'synthetic://capcut-pc' }
+        }));
+    }""")
+    page.wait_for_function("() => window.SunnyAuraClash?.getCapCutScanState?.().phase === 'alchemy-forge'", timeout=5000)
+    page.wait_for_function("() => document.getElementById('acCapCutScanDropzone')?.shadowRoot?.querySelector('.drop-zone')?.classList?.contains('hidden')", timeout=5000)
+    page.set_viewport_size({"width": 480, "height": 900})
+    page.wait_for_timeout(120)
+    capcut_scan_p2 = page.evaluate("""() => {
+        const slot = document.getElementById('acCapCutScanSlot');
+        const dz = document.getElementById('acCapCutScanDropzone');
+        const sr = dz?.shadowRoot;
+        const verified = sr?.querySelector('.drop-verified');
+        return {
+            hidden: !!slot?.hidden,
+            scanPhase: slot?.dataset?.scanPhase || '',
+            lastCount: window.SunnyAuraClash?.getCapCutScanState?.().lastCount || 0,
+            step1Active: !!document.querySelector('#acCapCutScanSlot [data-scan-step="1"]')?.classList?.contains('is-active'),
+            step2Active: !!document.querySelector('#acCapCutScanSlot [data-scan-step="2"]')?.classList?.contains('is-active'),
+            statusText: document.getElementById('acCapCutScanStatus')?.textContent?.trim() || '',
+            verifiedShown: !!verified?.classList?.contains('show'),
+            overflow480: document.documentElement.scrollWidth - window.innerWidth,
+        };
+    }""")
+
+    page.wait_for_function("() => window.SunnyAuraClash?.getCapCutScanState?.().phase === 'idle'", timeout=5000)
+    capcut_scan_done = page.evaluate("""() => {
+        const slot = document.getElementById('acCapCutScanSlot');
+        return {
+            hidden: !!slot?.hidden,
+            height: slot ? Math.round(slot.getBoundingClientRect().height) : -1,
+            phase: window.SunnyAuraClash?.getCapCutScanState?.().phase || '',
+        };
+    }""")
+    out["capcut_scan_audit"] = {
+        "idle": capcut_scan_idle,
+        "p1": capcut_scan_p1,
+        "p2": capcut_scan_p2,
+        "done": capcut_scan_done,
+    }
     b.close()
 
 print(json.dumps(out, ensure_ascii=False))
@@ -437,6 +528,40 @@ print(json.dumps(out, ensure_ascii=False))
                 alay = report["atelier_layout_audit"]
                 self.assertLess(alay["sidebarWidth"], alay["layoutWidth"] * 0.5, f"Atelier 2-column layout broken: {alay!r}")
                 self.assertEqual(report["restored_theme"], "aura-clash")
+                csa = report["capcut_scan_audit"]
+                self.assertTrue(csa["idle"]["exists"], csa)
+                self.assertTrue(csa["idle"]["hidden"], csa)
+                self.assertEqual(csa["idle"]["height"], 0, csa)
+                self.assertTrue(csa["idle"]["disabled"], csa)
+                self.assertEqual(csa["idle"]["pointerEvents"], "none", csa)
+                self.assertEqual(csa["idle"]["fileInputCount"], 0, csa)
+                self.assertEqual(csa["idle"]["phase"], "idle", csa)
+
+                self.assertFalse(csa["p1"]["hidden"], csa)
+                self.assertEqual(csa["p1"]["scanPhase"], "pentagon-glyphs", csa)
+                self.assertTrue(csa["p1"]["zoneHover"], csa)
+                self.assertEqual(csa["p1"]["lblOpacity"], "1", csa)
+                self.assertEqual(csa["p1"]["coreKicker"], "01 · PENTAGON GLYPHS", csa)
+                self.assertIn("CAPCUT PC", csa["p1"]["coreTitle"], csa)
+                self.assertEqual(csa["p1"]["fileDisplay"], "none", csa)
+                self.assertEqual(csa["p1"]["chipsDisplay"], "none", csa)
+                self.assertEqual(csa["p1"]["verifiedDisplay"], "none", csa)
+                self.assertTrue(csa["p1"]["step1Active"], csa)
+                self.assertFalse(csa["p1"]["step2Active"], csa)
+                self.assertLessEqual(csa["p1"]["overflow1440"], 0, csa)
+
+                self.assertFalse(csa["p2"]["hidden"], csa)
+                self.assertEqual(csa["p2"]["scanPhase"], "alchemy-forge", csa)
+                self.assertEqual(csa["p2"]["lastCount"], 5, csa)
+                self.assertFalse(csa["p2"]["step1Active"], csa)
+                self.assertTrue(csa["p2"]["step2Active"], csa)
+                self.assertIn("5 Draft", csa["p2"]["statusText"], csa)
+                self.assertFalse(csa["p2"]["verifiedShown"], csa)
+                self.assertLessEqual(csa["p2"]["overflow480"], 0, csa)
+
+                self.assertTrue(csa["done"]["hidden"], csa)
+                self.assertEqual(csa["done"]["height"], 0, csa)
+                self.assertEqual(csa["done"]["phase"], "idle", csa)
                 zf = report["zero_fouc_audit"]
                 self.assertTrue(zf["probe"].get("sawBootPending"), f"Expected acBoot=pending gate before mount: {zf!r}")
                 self.assertEqual(zf["probe"].get("shellOpacityWhilePending"), "0", f"Shell flashed visible before Aura mount: {zf!r}")

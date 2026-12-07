@@ -625,6 +625,371 @@ class TestElevenLabsSttUnit(unittest.TestCase):
             self.assertEqual(len(found), 1)
             self.assertEqual(Path(found[0]["draft_dir"]), d_vis.resolve())
 
+    def test_compound_clips_audio_and_video_nested_trimmed_and_encrypted_cache(self) -> None:
+        if not has_ffmpeg():
+            self.skipTest("ffmpeg/ffprobe required for compound-clip audio export test")
+        import array
+        import wave
+
+        with tempfile.TemporaryDirectory(prefix="elstt_compound_") as tmp_str:
+            tmp_dir = Path(tmp_str)
+            draft_dir = _build_synthetic_capcut_draft(
+                tmp_dir / "d_cmp",
+                draft_name="CompoundClip_S_1b6",
+                include_video_speech=False,
+                include_bgm_sfx=False,
+                include_existing_text=False,
+            )
+            assets = draft_dir / "assets"
+            voice_a = write_pcm_wav(assets / "may_do_moi_1.wav", duration_sec=2.0, freq_hz=440.0)
+            voice_b = write_pcm_wav(assets / "may_do_moi_2.wav", duration_sec=2.0, freq_hz=660.0)
+            nested_voice = write_pcm_wav(assets / "nested_sub_voice.wav", duration_sec=1.5, freq_hz=520.0)
+            vid_mp4 = make_synthetic_mp4(
+                assets / "clip_talking.mp4",
+                width=320,
+                height=240,
+                duration_sec=2.5,
+                with_audio=True,
+            )
+
+            # Create CapCut-style encrypted Resources/combination/*.aac ciphertext (non-ADTS header + random bytes)
+            comb_dir = draft_dir / "Resources" / "combination"
+            comb_dir.mkdir(parents=True, exist_ok=True)
+            comb_uuid = "026A4645-0321-4f0c-B7D8-57B8BED5C014"
+            enc_aac = comb_dir / f"{comb_uuid}_audio.aac"
+            enc_payload = bytes([0x0B, 0x05, 0xA4, 0x74, 0xC8, 0x6B, 0x08, 0x28]) + (b"\x95\x82\xff\xf1\xc2\xda" * 600)
+            enc_aac.write_bytes(enc_payload)
+
+            orphan_enc_aac = comb_dir / "DEADBEEF-0000-4000-8000-000000000001_audio.aac"
+            orphan_enc_aac.write_bytes(enc_payload)
+
+            # Create a 2nd-level nested sub-draft on disk (subdraft/<nested_id>/draft_content.json)
+            nested_sub_id = "NESTED-SUB-2222-4444-8888-ABCDEF123456"
+            nested_dir = draft_dir / "subdraft" / nested_sub_id
+            nested_dir.mkdir(parents=True, exist_ok=True)
+            (nested_dir / "draft_content.json").write_text(
+                json.dumps(
+                    {
+                        "id": nested_sub_id,
+                        "name": "Clip ghép lồng cấp 2",
+                        "duration": 1_000_000,
+                        "materials": {
+                            "audios": [
+                                {
+                                    "id": "MAT-NESTED-AUD-1",
+                                    "name": "nested_sub_voice.wav",
+                                    "type": "extract_music",
+                                    "path": str(nested_voice),
+                                }
+                            ],
+                            "videos": [],
+                            "speeds": [],
+                            "drafts": [],
+                        },
+                        "tracks": [
+                            {
+                                "id": "TRK-NESTED-A1",
+                                "type": "audio",
+                                "attribute": 0,
+                                "segments": [
+                                    {
+                                        "id": "SEG-NESTED-A1",
+                                        "material_id": "MAT-NESTED-AUD-1",
+                                        "target_timerange": {"start": 0, "duration": 1_000_000},
+                                        "source_timerange": {"start": 100_000, "duration": 1_000_000},
+                                        "volume": 1.0,
+                                        "speed": 1.0,
+                                        "reverse": False,
+                                    }
+                                ],
+                            }
+                        ],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+
+            store = DraftStore()
+            cp, content = store.load(draft_dir)
+            content["duration"] = 3_000_000
+            content["materials"] = {
+                "audios": [
+                    {
+                        "id": "OUTER-AUD-COMB-MAT",
+                        "name": "Clip ghép1",
+                        "type": "music",  # CapCut stamps type="music" on audio compound clips!
+                        "duration": 3_000_000,
+                        "path": f"##_draftpath_placeholder_TEST_##/Resources/combination/{comb_uuid}_audio.aac",
+                    },
+                    {
+                        "id": "ORPHAN-ENC-MAT",
+                        "name": "OrphanEncrypted",
+                        "type": "extract_music",
+                        "duration": 1_000_000,
+                        "path": str(orphan_enc_aac),
+                    },
+                ],
+                "videos": [
+                    {
+                        "id": "OUTER-VID-COMB-MAT",
+                        "material_name": "Clip ghép2",
+                        "type": "video",
+                        "extra_type_option": 2,
+                        "has_audio": True,
+                        "duration": 2_500_000,
+                        "path": "",  # CapCut video compound clips always have empty outer path!
+                    }
+                ],
+                "speeds": [{"id": "SPD-1X", "type": "speed", "speed": 1.0}],
+                "drafts": [
+                    {
+                        "id": "DM-AUDIO-1",
+                        "type": "combination",
+                        "combination_id": comb_uuid,
+                        "draft": {
+                            "id": "SUB-AUD-1",
+                            "name": "Clip ghép1",
+                            "duration": 3_000_000,
+                            "materials": {
+                                "audios": [
+                                    {
+                                        "id": "IN-AUD-1",
+                                        "name": "may_do_moi_1.wav",
+                                        "type": "extract_music",
+                                        "path": str(voice_a),
+                                    },
+                                    {
+                                        "id": "IN-AUD-2",
+                                        "name": "may_do_moi_2.wav",
+                                        "type": "extract_music",
+                                        "path": str(voice_b),
+                                    },
+                                ],
+                                "videos": [],
+                                "speeds": [],
+                                "drafts": [],
+                            },
+                            "tracks": [
+                                {
+                                    "id": "SUB-TRK-A",
+                                    "type": "audio",
+                                    "attribute": 0,
+                                    "segments": [
+                                        {
+                                            "id": "IN-SEG-1",
+                                            "material_id": "IN-AUD-1",
+                                            "target_timerange": {"start": 0, "duration": 1_400_000},
+                                            "source_timerange": {"start": 100_000, "duration": 1_400_000},
+                                            "volume": 2.71,
+                                            "speed": 1.0,
+                                            "reverse": False,
+                                        },
+                                        {
+                                            "id": "IN-SEG-2",
+                                            "material_id": "IN-AUD-2",
+                                            "target_timerange": {"start": 1_400_000, "duration": 1_600_000},
+                                            "source_timerange": {"start": 200_000, "duration": 1_600_000},
+                                            "volume": 2.71,
+                                            "speed": 1.0,
+                                            "reverse": False,
+                                        },
+                                    ],
+                                }
+                            ],
+                        },
+                    },
+                    {
+                        "id": "DM-VIDEO-1",
+                        "type": "combination",
+                        "combination_id": "1AD1A0AB-5AD3-4361-9A1F-3F61C157E78A",
+                        "draft": {
+                            "id": "SUB-VID-1",
+                            "name": "Clip ghép2",
+                            "duration": 2_500_000,
+                            "materials": {
+                                "videos": [
+                                    {
+                                        "id": "IN-VID-1",
+                                        "material_name": "clip_talking.mp4",
+                                        "type": "video",
+                                        "has_audio": True,
+                                        "path": str(vid_mp4),
+                                    },
+                                    {
+                                        "id": "IN-VID-NESTED-WRAP",
+                                        "material_name": "Clip ghép lồng cấp 2",
+                                        "type": "video",
+                                        "extra_type_option": 2,
+                                        "has_audio": True,
+                                        "path": "",
+                                    },
+                                ],
+                                "audios": [],
+                                "speeds": [],
+                                "drafts": [
+                                    {
+                                        "id": "DM-NESTED-DISK",
+                                        "type": "combination",
+                                        "combination_id": "COMB-NESTED-2",
+                                        # Empty inline draft -> tests disk fallback subdraft/<id>/draft_content.json!
+                                        "draft": {"id": nested_sub_id, "name": "Clip ghép lồng cấp 2", "tracks": []},
+                                    }
+                                ],
+                            },
+                            "tracks": [
+                                {
+                                    "id": "SUB-TRK-V",
+                                    "type": "video",
+                                    "attribute": 0,
+                                    "segments": [
+                                        {
+                                            "id": "IN-VSEG-1",
+                                            "material_id": "IN-VID-1",
+                                            "target_timerange": {"start": 0, "duration": 1_500_000},
+                                            "source_timerange": {"start": 0, "duration": 1_500_000},
+                                            "volume": 1.0,
+                                            "speed": 1.0,
+                                            "reverse": False,
+                                        },
+                                        {
+                                            "id": "IN-VSEG-2-NESTED",
+                                            "material_id": "IN-VID-NESTED-WRAP",
+                                            "extra_material_refs": ["DM-NESTED-DISK"],
+                                            "target_timerange": {"start": 1_500_000, "duration": 1_000_000},
+                                            "source_timerange": {"start": 0, "duration": 1_000_000},
+                                            "volume": 1.0,
+                                            "speed": 1.0,
+                                            "reverse": False,
+                                        },
+                                    ],
+                                }
+                            ],
+                        },
+                    },
+                ],
+            }
+            content["tracks"] = [
+                {
+                    # Unnamed audio track with Audio Compound Clip -> MUST classify as voice (NOT bgm!)
+                    "id": "TRK-MAIN-AUD",
+                    "type": "audio",
+                    "name": "",
+                    "flag": 0,
+                    "attribute": 0,
+                    "segments": [
+                        {
+                            "id": "OUTER-ASEG-1",
+                            "material_id": "OUTER-AUD-COMB-MAT",
+                            "extra_material_refs": ["DM-AUDIO-1", "SPD-1X"],
+                            "target_timerange": {"start": 0, "duration": 3_000_000},
+                            "source_timerange": {"start": 0, "duration": 3_000_000},
+                            "volume": 1.0,
+                            "speed": 1.0,
+                            "reverse": False,
+                        }
+                    ],
+                },
+                {
+                    # Main video track with trimmed Video Compound Clip (trimmed [0.5s..2.3s] -> placed at [0.4s..2.2s])
+                    "id": "TRK-MAIN-VID",
+                    "type": "video",
+                    "name": "",
+                    "flag": 0,
+                    "attribute": 0,
+                    "segments": [
+                        {
+                            "id": "OUTER-VSEG-1",
+                            "material_id": "OUTER-VID-COMB-MAT",
+                            "extra_material_refs": ["DM-VIDEO-1", "SPD-1X"],
+                            "target_timerange": {"start": 400_000, "duration": 1_800_000},
+                            "source_timerange": {"start": 500_000, "duration": 1_800_000},
+                            "volume": 1.0,
+                            "speed": 1.0,
+                            "reverse": False,
+                        }
+                    ],
+                },
+                {
+                    # Orphan encrypted combination cache without sub-draft -> rejected safely (0 audible)
+                    "id": "TRK-ORPHAN-ENC",
+                    "type": "audio",
+                    "name": "Orphan",
+                    "flag": 0,
+                    "attribute": 0,
+                    "segments": [
+                        {
+                            "id": "OUTER-ORPHAN-SEG",
+                            "material_id": "ORPHAN-ENC-MAT",
+                            "target_timerange": {"start": 0, "duration": 1_000_000},
+                            "source_timerange": {"start": 0, "duration": 1_000_000},
+                            "volume": 1.0,
+                            "speed": 1.0,
+                            "reverse": False,
+                        }
+                    ],
+                },
+            ]
+            store.save_content(cp, content, draft_dir)
+            store.synchronize_after_edit(draft_dir, content, display_name="CompoundClip_S_1b6")
+
+            info = inspect_draft_tracks(draft_dir)
+            by_id = {t["track_id"]: t for t in info["tracks"]}
+
+            # 1) Audio Compound Clip unpacked cleanly (2 segments, classified as voice, NOT bgm!)
+            aud_trk = by_id["TRK-MAIN-AUD"]
+            self.assertEqual(aud_trk["classification"], "voice")
+            self.assertTrue(aud_trk["default_voice_selected"])
+            self.assertEqual(aud_trk["audible_segment_count"], 2)
+            self.assertEqual(aud_trk["compound_clip_count"], 1)
+            self.assertEqual(aud_trk["missing_files"], 0)
+            self.assertIn("Clip ghép", aud_trk["status_label"])
+
+            # 2) Video Compound Clip (including 2nd-level nested disk subdraft) unpacked & trimmed cleanly
+            vid_trk = by_id["TRK-MAIN-VID"]
+            self.assertEqual(vid_trk["classification"], "video_speech")
+            self.assertTrue(vid_trk["default_voice_selected"])
+            self.assertEqual(vid_trk["audible_segment_count"], 2)
+            self.assertEqual(vid_trk["missing_files"], 0)
+            self.assertAlmostEqual(vid_trk["span_start_s"], 0.4, places=2)
+            self.assertAlmostEqual(vid_trk["span_end_s"], 2.2, places=2)
+
+            # 3) Orphan encrypted combination file rejected (never sent as white noise to ffmpeg)
+            orp_trk = by_id["TRK-ORPHAN-ENC"]
+            self.assertEqual(orp_trk["audible_segment_count"], 0)
+            self.assertEqual(orp_trk["missing_files"], 1)
+
+            # 4) Export Audio Compound Clip & verify clean unencrypted waveform + alimiter peak guard
+            exp_aud = export_draft_audio(
+                draft_dir,
+                AudioExportConfig(mode="audio_tracks", selected_track_ids=["TRK-MAIN-AUD"]),
+                tmp_dir / "out_aud",
+            )
+            self.assertEqual(exp_aud["segment_count"], 2)
+            self.assertAlmostEqual(exp_aud["duration_s"], 3.0, places=2)
+            with wave.open(exp_aud["audio_path"], "rb") as wf:
+                samples = array.array("h", wf.readframes(wf.getnframes()))
+            peak = max(abs(x) for x in samples)
+            self.assertGreater(peak, 4000)
+            self.assertLessEqual(peak, 32700)  # alimiter prevented full-scale +-32768 hard clipping
+
+            # 5) Export Video Compound Clip & insert SRT back into compound-clip draft
+            exp_vid = export_draft_audio(
+                draft_dir,
+                AudioExportConfig(mode="video_tracks", selected_track_ids=["TRK-MAIN-VID"]),
+                tmp_dir / "out_vid",
+            )
+            self.assertEqual(exp_vid["segment_count"], 2)
+            self.assertAlmostEqual(exp_vid["duration_s"], 2.2, places=2)
+
+            ins = insert_srt_into_draft(
+                draft_dir,
+                "1\n00:00:00,400 --> 00:00:02,100\nPhụ đề cho video và audio clip ghép\n",
+                SubtitleStyleConfig(),
+            )
+            self.assertTrue(ins["ok"])
+            self.assertEqual(ins["cue_count"], 1)
+
     def test_forbidden_paths_rejected(self) -> None:
         for forbidden in (r"D:\Bao\111926\some_draft", r"E:\capcut rv\draft1", r"\\MYCLOUDPR4100\share\draft"):
             with self.assertRaises(ElevenLabsSttError) as ctx:
@@ -3519,8 +3884,12 @@ with sync_playwright() as p:
     # Set playback speed to 1.5x before loading draft audio to verify persistence across audio.load()
     page.select_option("#elsttSpeedSel", "1.5")
 
-    page.fill("#elsttFolderPathInput", draft_dir)
-    page.click('#elevenLabsSttWorkspace button:has-text("Quét")')
+    # Verify removed Chọn tất cả / Chọn / Quét controls are absent and 1-click #elsttCapCutPcScanBtn is visible
+    assert page.locator("#elsttCapCutPcScanBtn").is_visible()
+    assert page.locator("#elsttSelectAllDraftsChk").count() == 0
+    assert page.locator("#elsttFolderPathInput").count() == 0
+
+    page.evaluate("(d) => window.SunnyElevenLabsStt.scanDraftFolder(d)", draft_dir)
     page.wait_for_selector("#elsttDraftList .elstt-draft-row", timeout=15000)
     page.click("#elsttDraftList .elstt-draft-row")
     page.wait_for_selector("#elsttTimelineCueBlocks .elstt-tl-cue-block", timeout=15000)
@@ -3827,8 +4196,8 @@ with sync_playwright() as p:
     page.route("**/api/editor/elevenlabs/resplit", _words_resplit_route)
     page.route("**/api/editor/elevenlabs/auto-fit", _words_autofit_route)
 
-    page.fill("#elsttFolderPathInput", words_draft_dir)
-    page.locator("#elsttFolderPathInput").press("Enter")
+    # Click 1-click #elsttCapCutPcScanBtn (intercepted by _words_scan_route) or scanDraftFolder
+    page.evaluate("(d) => window.SunnyElevenLabsStt.scanDraftFolder(d)", words_draft_dir)
     page.wait_for_function(
         "(name) => (document.getElementById('elsttDraftList')?.textContent || '').includes(name)",
         arg="Words Recovery Draft",
@@ -4085,8 +4454,7 @@ with sync_playwright() as p:
     page.route("**/api/editor/elevenlabs/job*", _lane_job_route)
 
     page.evaluate("() => window.SunnyElevenLabsStt.setAudioMode('audio_tracks')")
-    page.fill("#elsttFolderPathInput", fake_vd1_dir)
-    page.locator("#elsttFolderPathInput").press("Enter")
+    page.evaluate("(d) => window.SunnyElevenLabsStt.scanDraftFolder(d)", fake_vd1_dir)
     page.wait_for_function(
         "() => (document.getElementById('elsttDraftList')?.textContent || '').includes('Vấn đề 1 Lane Test')",
         timeout=10000,
@@ -4116,8 +4484,7 @@ with sync_playwright() as p:
 
     # Now scan Vấn đề 2 (0 Audio tracks, 2 Video tracks) while starting from audio_tracks -> auto-switches to video_tracks!
     page.evaluate("() => window.SunnyElevenLabsStt.setAudioMode('audio_tracks')")
-    page.fill("#elsttFolderPathInput", fake_vd2_dir)
-    page.locator("#elsttFolderPathInput").press("Enter")
+    page.evaluate("(d) => window.SunnyElevenLabsStt.scanDraftFolder(d)", fake_vd2_dir)
     page.wait_for_function(
         "() => (document.getElementById('elsttDraftList')?.textContent || '').includes('Vấn đề 2 Video Only')",
         timeout=10000,

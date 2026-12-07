@@ -201,6 +201,82 @@ body[data-theme="aura-clash"] .studio-brand-shine {
 /* ========================================================================= */
 /* AURA CLASH HEADER CONTROL BAR                                             */
 /* ========================================================================= */
+/* Unified 3-UI Switcher inside #auraClashControlBar */
+.sunny-ui-switcher {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(8, 10, 20, 0.92);
+  border: 1.5px solid rgba(186, 206, 255, 0.26);
+  min-width: 0;
+  max-width: 100%;
+}
+.sunny-ui-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #b7c0de;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.1s ease;
+}
+.sunny-ui-tab:hover {
+  color: #ffffff;
+}
+.sunny-ui-tab.is-active {
+  background: var(--ac-grad, linear-gradient(100deg, #6e22e8, #e852ff));
+  color: var(--ac-cta-fg, #ffffff);
+  box-shadow: 0 0 14px var(--ac-glow, rgba(168, 77, 255, 0.45));
+}
+.ac-theme-subbar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.ac-theme-subbar[hidden] {
+  display: none !important;
+}
+body[data-theme="atelier"] #auraClashControlBar {
+  background: linear-gradient(145deg, rgba(18, 41, 56, 0.92), rgba(10, 25, 37, 0.95));
+  border: 1px solid rgba(231, 202, 150, 0.38);
+  box-shadow: 0 12px 28px -18px rgba(2, 8, 18, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+body[data-theme="atelier"] .sunny-ui-switcher {
+  background: rgba(7, 19, 29, 0.85);
+  border-color: rgba(231, 202, 150, 0.34);
+}
+body[data-theme="atelier"] .sunny-ui-tab {
+  color: #bfd0de;
+}
+body[data-theme="atelier"] .sunny-ui-tab.is-active {
+  background: linear-gradient(135deg, #e7ca96, #c9a362);
+  color: #0e1e2b;
+  box-shadow: 0 2px 10px rgba(231, 202, 150, 0.32);
+}
+body[data-theme="atelier"] .ac-atelier-tag {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e7ca96;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(231, 202, 150, 0.32);
+  background: rgba(231, 202, 150, 0.10);
+}
+
 #auraClashControlBar {
   display: flex;
   flex-wrap: wrap;
@@ -406,7 +482,7 @@ body[data-theme="aura-clash"] #workflowTaskPanel {
 /* ========================================================================= */
 /* AURA COMPONENT HOST SLOTS (HIDDEN IN ATELIER BACKUP)                      */
 /* ========================================================================= */
-body[data-theme="atelier"] .ac-slot {
+body:not([data-theme="aura-clash"]) .ac-slot {
   display: none !important;
 }
 body[data-theme="aura-clash"] .ac-slot {
@@ -569,6 +645,114 @@ body[data-theme="aura-clash"] #srcSmartSuggestBadge {
   min-width: 0;
   max-width: 100%;
   overflow: visible;
+}
+
+/* Tab 3 Card 1: Loading-Only <aura-dropzone> (01 Pentagon Glyphs -> 02 Alchemy Forge) for 1-Click CapCut PC Scan */
+#acCapCutScanSlot {
+  position: relative;
+  overflow: hidden;
+  margin: 2px 0 12px;
+  border-radius: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--ac-pri, #a84dff) 48%, rgba(186, 206, 255, 0.22));
+  background:
+    radial-gradient(
+      ellipse 72% 68% at 50% 46%,
+      color-mix(in srgb, var(--ac-pri, #a84dff) 20%, rgba(14, 18, 40, 0.96)) 0%,
+      rgba(7, 9, 21, 0.98) 78%
+    );
+  box-shadow:
+    0 0 28px -6px var(--ac-glow-soft, rgba(168, 72, 255, 0.45)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+  user-select: none;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 0.22s ease, transform 0.22s ease, border-color 0.25s ease;
+}
+#acCapCutScanSlot[hidden],
+body:not([data-theme="aura-clash"]) #acCapCutScanSlot {
+  display: none !important;
+}
+#acCapCutScanSlot.is-closing {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.985);
+}
+#acCapCutScanSlot[data-scan-phase="alchemy-forge"] {
+  border-color: color-mix(in srgb, var(--ac-sec, #e879f9) 72%, #ffffff);
+  box-shadow:
+    0 0 36px -4px var(--ac-glow, rgba(168, 72, 255, 0.68)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.ac-capcut-scan-arena {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(0.86);
+  transform-origin: center center;
+  margin: -14px 0 -16px;
+}
+.ac-capcut-scan-hud {
+  position: relative;
+  z-index: 16;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--ac-pri, #a84dff) 28%, rgba(186, 206, 255, 0.14));
+  background: rgba(8, 10, 24, 0.78);
+  backdrop-filter: blur(6px);
+}
+.ac-capcut-scan-steps {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ac-capcut-step-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: rgba(203, 213, 225, 0.65);
+  background: rgba(15, 20, 42, 0.72);
+  border: 1px solid rgba(186, 206, 255, 0.16);
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.ac-capcut-step-pill.is-active {
+  color: #ffffff;
+  background: color-mix(in srgb, var(--ac-pri, #a84dff) 36%, rgba(16, 18, 40, 0.95));
+  border-color: color-mix(in srgb, var(--ac-sec, #f0abfc) 75%, #ffffff);
+  box-shadow: 0 0 14px -2px var(--ac-glow, rgba(168, 72, 255, 0.65));
+}
+.ac-capcut-step-arrow {
+  font-size: 11px;
+  font-weight: 800;
+  color: rgba(186, 206, 255, 0.45);
+}
+.ac-capcut-scan-status {
+  font-size: 12px;
+  font-weight: 750;
+  color: #f1f5ff;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .ac-capcut-scan-arena {
+    transform: scale(0.72);
+    margin: -42px 0 -44px;
+  }
+  .ac-capcut-scan-hud {
+    justify-content: center;
+    text-align: center;
+    padding: 7px 10px;
+  }
 }
 body[data-theme="aura-clash"] .codex-quick-grid {
   gap: 18px !important;
@@ -808,7 +992,7 @@ body[data-theme="aura-clash"] .elstt-aura-field:focus-within {
 #auraToastDock aura-toast[data-open="true"] {
   pointer-events: auto;
 }
-body[data-theme="atelier"] #auraToastDock {
+body:not([data-theme="aura-clash"]) #auraToastDock {
   display: none !important;
 }
 

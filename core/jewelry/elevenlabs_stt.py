@@ -5122,6 +5122,181 @@ def _compact_timeline_spans(
     return [[round(a, 2), round(b, 2)] for a, b in merged]
 
 
+def _is_valid_unencrypted_media_header(header: bytes) -> bool:
+    if len(header) < 4:
+        return False
+    if header.startswith((b"RIFF", b"ID3", b"OggS", b"fLaC", b"\x1a\x45\xdf\xa3", b"FORM")):
+        return True
+    if len(header) >= 8 and header[4:8] in {b"ftyp", b"moov", b"mdat", b"wide", b"free"}:
+        return True
+    # MP3 MPEG syncword or ADTS AAC syncword (0xFFFx with layer == 00 for ADTS or valid MPEG frame)
+    if header[0] == 0xFF and (header[1] & 0xE0) == 0xE0:
+        return True
+    return False
+
+
+def _is_encrypted_combination_cache_file(media_path: Path, raw_path: str = "") -> bool:
+    """Detect CapCut PC encrypted Resources/combination/*_audio.aac cache files.
+
+    CapCut encrypts pre-rendered compound-clip audio caches using crypto_key_store.dat;
+    feeding raw ciphertext to ffmpeg produces random false-positive ADTS frames (white-noise static).
+    """
+    norm = f"{raw_path} {media_path}".replace("\\", "/").casefold()
+    if "resources/combination/" not in norm and media_path.parent.name.casefold() != "combination":
+        return False
+    try:
+        with media_path.open("rb") as fh:
+            head = fh.read(16)
+    except OSError:
+        return True
+    return not _is_valid_unencrypted_media_header(head)
+
+
+def _index_draft_materials(
+    materials: dict[str, Any],
+) -> tuple[
+    dict[str, dict[str, Any]],
+    dict[str, float],
+    dict[str, dict[str, Any]],
+    dict[str, dict[str, Any]],
+]:
+    mat_index: dict[str, dict[str, Any]] = {}
+    for bucket in ("audios", "videos"):
+        for item in materials.get(bucket) or []:
+            if isinstance(item, dict) and item.get("id"):
+                mat_index[str(item["id"])] = item
+
+    speeds_by_id: dict[str, float] = {}
+    for sp in materials.get("speeds") or []:
+        if isinstance(sp, dict) and sp.get("id") and sp.get("speed") is not None:
+            try:
+                val = float(sp["speed"])
+                if math.isfinite(val) and val > 0:
+                    speeds_by_id[str(sp["id"])] = val
+            except (TypeError, ValueError):
+                pass
+
+    drafts_by_id: dict[str, dict[str, Any]] = {}
+    drafts_by_comb_id: dict[str, dict[str, Any]] = {}
+    for dm in materials.get("drafts") or []:
+        if not isinstance(dm, dict):
+            continue
+        dm_id = str(dm.get("id") or "").strip()
+        if dm_id:
+            drafts_by_id[dm_id] = dm
+        sub = dm.get("draft")
+        if isinstance(sub, dict):
+            sub_id = str(sub.get("id") or "").strip()
+            if sub_id and sub_id not in drafts_by_id:
+                drafts_by_id[sub_id] = dm
+        comb_id = str(dm.get("combination_id") or "").strip().casefold()
+        if comb_id:
+            drafts_by_comb_id[comb_id] = dm
+
+    return mat_index, speeds_by_id, drafts_by_id, drafts_by_comb_id
+
+
+def _load_subdraft_from_disk(sub_id: str, comb_id: str, draft_dir: Path) -> dict[str, Any] | None:
+    subdraft_root = draft_dir / "subdraft"
+    if not subdraft_root.is_dir():
+        return None
+    candidates: list[Path] = []
+    if sub_id:
+        candidates.append(subdraft_root / sub_id / "draft_content.json")
+        candidates.append(subdraft_root / sub_id / "draft_info.json")
+    for cand in candidates:
+        if cand.is_file():
+            try:
+                data = json.loads(cand.read_text(encoding="utf-8-sig"))
+                if isinstance(data, dict) and isinstance(data.get("tracks"), list):
+                    return data
+            except (OSError, ValueError):
+                pass
+    if comb_id:
+        comb_low = comb_id.casefold()
+        for cfg_path in subdraft_root.glob("*/sub_draft_config.json"):
+            try:
+                cfg = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(cfg, dict):
+                continue
+            audio_ref = str(cfg.get("audio_path") or "").casefold()
+            cfg_id = str(cfg.get("id") or "").casefold()
+            if comb_low in audio_ref or comb_low == cfg_id:
+                jf_name = str(cfg.get("draft_json_file") or "draft_content.json")
+                jf_path = cfg_path.parent / jf_name
+                if jf_path.is_file():
+                    try:
+                        data = json.loads(jf_path.read_text(encoding="utf-8-sig"))
+                        if isinstance(data, dict) and isinstance(data.get("tracks"), list):
+                            return data
+                    except (OSError, ValueError):
+                        pass
+    return None
+
+
+def _resolve_compound_subdraft_for_segment(
+    seg: dict[str, Any],
+    mat: dict[str, Any],
+    drafts_by_id: dict[str, dict[str, Any]],
+    drafts_by_comb_id: dict[str, dict[str, Any]],
+    draft_dir: Path,
+) -> tuple[dict[str, Any] | None, str, str]:
+    """Return (sub_draft_content, unique_compound_key, display_name) if segment is a CapCut Compound Clip."""
+    matched_dm: dict[str, Any] | None = None
+    mid = str(seg.get("material_id") or "").strip()
+    if mid and mid in drafts_by_id:
+        matched_dm = drafts_by_id[mid]
+    if matched_dm is None:
+        for ref in seg.get("extra_material_refs") or []:
+            ref_id = str(ref or "").strip()
+            if ref_id and ref_id in drafts_by_id:
+                matched_dm = drafts_by_id[ref_id]
+                break
+
+    raw_path = str(mat.get("path") or "").strip()
+    comb_id_from_path = ""
+    norm_path = raw_path.replace("\\", "/")
+    if "resources/combination/" in norm_path.casefold():
+        stem = Path(norm_path).stem
+        if stem.lower().endswith("_audio"):
+            stem = stem[:-6]
+        comb_id_from_path = stem.strip().casefold()
+        if matched_dm is None and comb_id_from_path in drafts_by_comb_id:
+            matched_dm = drafts_by_comb_id[comb_id_from_path]
+
+    if matched_dm is None and not comb_id_from_path:
+        return None, "", ""
+
+    inline_sub = matched_dm.get("draft") if isinstance(matched_dm, dict) else None
+    sub_id = str((inline_sub or {}).get("id") or (matched_dm or {}).get("id") or "").strip()
+    comb_id = str((matched_dm or {}).get("combination_id") or comb_id_from_path or "").strip()
+
+    sub_content: dict[str, Any] | None = None
+    if isinstance(inline_sub, dict) and isinstance(inline_sub.get("tracks"), list) and inline_sub.get("tracks"):
+        sub_content = inline_sub
+    else:
+        sub_content = _load_subdraft_from_disk(sub_id, comb_id, draft_dir)
+
+    if not isinstance(sub_content, dict) or not isinstance(sub_content.get("tracks"), list):
+        return None, "", ""
+
+    disp_name = str(
+        sub_content.get("name")
+        or (inline_sub or {}).get("name")
+        or (matched_dm or {}).get("name")
+        or mat.get("name")
+        or mat.get("material_name")
+        or ""
+    ).strip()
+    comp_key = f"{(matched_dm or {}).get('id') or ''}:{sub_content.get('id') or sub_id or comb_id}"
+    return sub_content, comp_key, disp_name
+
+
+MAX_COMPOUND_CLIP_DEPTH = 8
+
+
 def _classify_track(
     track: dict[str, Any],
     materials_by_id: dict[str, dict[str, Any]],
@@ -5129,6 +5304,8 @@ def _classify_track(
     draft_dir: Path,
     probe_cache: dict[str, bool],
     *,
+    drafts_by_id: dict[str, dict[str, Any]] | None = None,
+    drafts_by_comb_id: dict[str, dict[str, Any]] | None = None,
     probe_media: bool = True,
     is_main_video_track: bool = True,
 ) -> dict[str, Any]:
@@ -5143,27 +5320,171 @@ def _classify_track(
     audible_spans_raw: list[tuple[float, float]] = []
     muted_spans_raw: list[tuple[float, float]] = []
     missing_files = 0
+    compound_clip_count = 0
+    leaf_segment_total = 0
     volumes: list[float] = []
     durations_us: list[int] = []
     mat_names: list[str] = []
+    compound_names: list[str] = []
     mat_types: list[str] = []
     mat_categories: list[str] = []
     mat_paths: list[str] = []
 
-    for seg in segments:
-        visible = seg.get("visible", True)
-        if visible is False:
-            continue
+    root_drafts_by_id = drafts_by_id or {}
+    root_drafts_by_comb = drafts_by_comb_id or {}
+
+    def _visit_segment(
+        seg: dict[str, Any],
+        eff_track_type: str,
+        eff_track_muted: bool,
+        cur_mats_by_id: dict[str, dict[str, Any]],
+        cur_speeds_by_id: dict[str, float],
+        cur_drafts_by_id: dict[str, dict[str, Any]],
+        cur_drafts_by_comb: dict[str, dict[str, Any]],
+        visited_compounds: frozenset[str],
+        depth: int,
+    ) -> None:
+        nonlocal missing_files, compound_clip_count, leaf_segment_total
+
+        if seg.get("visible", True) is False:
+            return
         vol = float(seg.get("volume", 1.0) if seg.get("volume") is not None else 1.0)
         tr = seg.get("target_timerange") or {}
         dur_us = int(tr.get("duration") or 0)
         if dur_us <= 0:
-            continue
+            return
         st_us = max(0, int(tr.get("start") or 0))
         seg_start_s = st_us / 1_000_000.0
         seg_end_s = (st_us + dur_us) / 1_000_000.0
         mid = str(seg.get("material_id") or "")
-        mat = materials_by_id.get(mid) or {}
+        mat = cur_mats_by_id.get(mid) or {}
+
+        # Check if this segment is a CapCut Compound Clip ("Clip ghép" / combination sub-draft)
+        if depth < MAX_COMPOUND_CLIP_DEPTH:
+            sub_content, comp_key, comp_name = _resolve_compound_subdraft_for_segment(
+                seg,
+                mat,
+                cur_drafts_by_id,
+                cur_drafts_by_comb,
+                draft_dir,
+            )
+            if sub_content is not None and comp_key not in visited_compounds:
+                compound_clip_count += 1
+                if comp_name:
+                    compound_names.append(comp_name)
+                if eff_track_muted or vol <= CAPCUT_MUTED_VOLUME_EPS:
+                    leaf_segment_total += 1
+                    muted_spans_raw.append((seg_start_s, seg_end_s))
+                    return
+
+                sub_mats, sub_speeds, sub_drafts_id, sub_drafts_comb = _index_draft_materials(
+                    sub_content.get("materials") or {}
+                )
+                sub_video_mute = bool((sub_content.get("config") or {}).get("video_mute"))
+                o_spd = _resolve_segment_speed(seg, cur_speeds_by_id)
+                sr = seg.get("source_timerange") or {}
+                o_src_start = max(0, int(sr.get("start") or 0))
+                raw_o_src_dur = int(sr.get("duration") or 0)
+                o_src_dur = raw_o_src_dur if raw_o_src_dur > 0 else max(1, round(dur_us * o_spd))
+                o_src_end = o_src_start + o_src_dur
+                r_out = o_src_dur / max(1, dur_us)
+                o_rev = bool(seg.get("reverse", False))
+                next_visited = visited_compounds | {comp_key}
+
+                projected_any = False
+                for sub_trk in sub_content.get("tracks") or []:
+                    if not isinstance(sub_trk, dict):
+                        continue
+                    sub_t_type = str(sub_trk.get("type") or "").lower()
+                    if sub_t_type not in {"audio", "video"}:
+                        continue
+                    sub_trk_muted = bool(int(sub_trk.get("attribute") or 0) & 1) or (
+                        sub_t_type == "video" and sub_video_mute
+                    )
+                    for in_seg in sub_trk.get("segments") or []:
+                        if not isinstance(in_seg, dict) or in_seg.get("visible", True) is False:
+                            continue
+                        in_tr = in_seg.get("target_timerange") or {}
+                        i_tgt_dur = int(in_tr.get("duration") or 0)
+                        if i_tgt_dur <= 0:
+                            continue
+                        i_tgt_start = max(0, int(in_tr.get("start") or 0))
+                        i_tgt_end = i_tgt_start + i_tgt_dur
+
+                        vis_start = max(i_tgt_start, o_src_start)
+                        vis_end = min(i_tgt_end, o_src_end)
+                        vis_dur = vis_end - vis_start
+                        if vis_dur <= 0:
+                            continue
+
+                        delta_sub = (o_src_end - vis_end) if o_rev else (vis_start - o_src_start)
+                        mapped_tgt_start = max(0, st_us + round(delta_sub / r_out))
+                        mapped_tgt_dur = max(1, round(vis_dur / r_out))
+
+                        i_spd = _resolve_segment_speed(in_seg, sub_speeds)
+                        in_sr = in_seg.get("source_timerange") or {}
+                        i_src_start = max(0, int(in_sr.get("start") or 0))
+                        raw_i_src_dur = int(in_sr.get("duration") or 0)
+                        i_src_dur = (
+                            raw_i_src_dur
+                            if raw_i_src_dur > 0
+                            else max(1, round(i_tgt_dur * i_spd))
+                        )
+                        r_in = i_src_dur / max(1, i_tgt_dur)
+                        i_rev = bool(in_seg.get("reverse", False))
+                        src_offset = (
+                            round((i_tgt_end - vis_end) * r_in)
+                            if i_rev
+                            else round((vis_start - i_tgt_start) * r_in)
+                        )
+                        mapped_src_start = max(0, i_src_start + src_offset)
+                        mapped_src_dur = max(1, round(vis_dur * r_in))
+
+                        in_vol = float(
+                            in_seg.get("volume", 1.0)
+                            if in_seg.get("volume") is not None
+                            else 1.0
+                        )
+                        kept_refs = [
+                            r
+                            for r in (in_seg.get("extra_material_refs") or [])
+                            if str(r or "") not in sub_speeds
+                        ]
+                        proj_seg = {
+                            "id": f"{seg.get('id') or 'cmp'}__{in_seg.get('id') or ''}",
+                            "material_id": in_seg.get("material_id"),
+                            "extra_material_refs": kept_refs,
+                            "target_timerange": {
+                                "start": mapped_tgt_start,
+                                "duration": mapped_tgt_dur,
+                            },
+                            "source_timerange": {
+                                "start": mapped_src_start,
+                                "duration": mapped_src_dur,
+                            },
+                            "volume": vol * in_vol,
+                            "speed": o_spd * i_spd,
+                            "reverse": bool(o_rev ^ i_rev),
+                            "visible": True,
+                        }
+                        projected_any = True
+                        _visit_segment(
+                            proj_seg,
+                            sub_t_type,
+                            sub_trk_muted,
+                            sub_mats,
+                            {},
+                            sub_drafts_id,
+                            sub_drafts_comb,
+                            next_visited,
+                            depth + 1,
+                        )
+                if not projected_any:
+                    leaf_segment_total += 1
+                    muted_spans_raw.append((seg_start_s, seg_end_s))
+                return
+
+        leaf_segment_total += 1
         m_raw_path = str(mat.get("path") or "").strip()
         m_name = str(mat.get("name") or mat.get("material_name") or "").strip()
         if not m_name and m_raw_path:
@@ -5184,25 +5505,29 @@ def _classify_track(
         if m_raw_path:
             mat_paths.append(m_raw_path)
 
-        if track_muted or vol <= CAPCUT_MUTED_VOLUME_EPS:
+        if eff_track_muted or vol <= CAPCUT_MUTED_VOLUME_EPS:
             muted_spans_raw.append((seg_start_s, seg_end_s))
-            continue
+            return
 
         resolved = _resolve_material_path(m_raw_path, draft_dir)
-        if resolved is None:
+        if resolved is None or _is_encrypted_combination_cache_file(resolved, m_raw_path):
             missing_files += 1
             muted_spans_raw.append((seg_start_s, seg_end_s))
-            continue
+            return
 
-        if t_type == "video":
+        if eff_track_type == "video":
             # Skip static images or videos flagged/probed without an audio stream
             if m_type == "photo" or mat.get("has_audio") is False:
                 muted_spans_raw.append((seg_start_s, seg_end_s))
-                continue
+                return
             if probe_media and not _media_has_audio_stream(resolved, probe_cache):
                 muted_spans_raw.append((seg_start_s, seg_end_s))
-                continue
+                return
 
+        sr_leaf = seg.get("source_timerange") or {}
+        spd_leaf = _resolve_segment_speed(seg, cur_speeds_by_id)
+        raw_src_dur = int(sr_leaf.get("duration") or 0)
+        src_dur_us = raw_src_dur if raw_src_dur > 0 else max(1, round(dur_us * spd_leaf))
         volumes.append(vol)
         durations_us.append(dur_us)
         audible_spans_raw.append((seg_start_s, seg_end_s))
@@ -5213,14 +5538,25 @@ def _classify_track(
                 "path": str(resolved),
                 "target_start_us": st_us,
                 "target_duration_us": dur_us,
-                "source_start_us": int((seg.get("source_timerange") or {}).get("start") or 0),
-                "source_duration_us": int(
-                    (seg.get("source_timerange") or {}).get("duration") or dur_us
-                ),
+                "source_start_us": max(0, int(sr_leaf.get("start") or 0)),
+                "source_duration_us": src_dur_us,
                 "volume": vol,
-                "speed": _resolve_segment_speed(seg, speeds_by_id),
+                "speed": spd_leaf,
                 "reverse": bool(seg.get("reverse", False)),
             }
+        )
+
+    for seg in segments:
+        _visit_segment(
+            seg,
+            t_type,
+            track_muted,
+            materials_by_id,
+            speeds_by_id,
+            root_drafts_by_id,
+            root_drafts_by_comb,
+            frozenset(),
+            0,
         )
 
     avg_vol = sum(volumes) / len(volumes) if volumes else 0.0
@@ -5306,14 +5642,18 @@ def _classify_track(
     ref_spans = audible_spans_raw if audible_spans_raw else muted_spans_raw
     span_start_s = round(min((s for s, _ in ref_spans), default=0.0), 2)
     span_end_s = round(max((e for _, e in ref_spans), default=0.0), 2)
+    eff_total_segs = max(len(segments), leaf_segment_total)
+    compound_tag = " · Clip ghép" if compound_clip_count > 0 else ""
     if track_muted:
-        status_label = "Đang tắt tiếng track"
+        status_label = f"Đang tắt tiếng track{compound_tag}"
     elif not audible_segments:
-        status_label = "Không có tiếng / -60dB"
-    elif len(audible_segments) < len(segments):
-        status_label = f"Có tiếng {len(audible_segments)}/{len(segments)} đoạn"
+        status_label = f"Không có tiếng / -60dB{compound_tag}"
+    elif len(audible_segments) < eff_total_segs:
+        status_label = f"Có tiếng {len(audible_segments)}/{eff_total_segs} đoạn{compound_tag}"
     else:
-        status_label = f"Có tiếng · {len(audible_segments)} đoạn"
+        status_label = f"Có tiếng · {len(audible_segments)} đoạn{compound_tag}"
+
+    sample_list = list(dict.fromkeys([*compound_names[:2], *mat_names]))[:4]
 
     return {
         "track_id": t_id,
@@ -5326,8 +5666,9 @@ def _classify_track(
         "role_label": role_label,
         "status_label": status_label,
         "default_voice_selected": default_voice_selected,
-        "segment_count": len(segments),
+        "segment_count": eff_total_segs,
         "audible_segment_count": len(audible_segments),
+        "compound_clip_count": compound_clip_count,
         "missing_files": missing_files,
         "avg_volume": round(avg_vol, 3),
         "total_duration_s": total_dur_s,
@@ -5335,7 +5676,7 @@ def _classify_track(
         "span_end_s": span_end_s,
         "spans": _compact_timeline_spans(audible_spans_raw, max_spans=48),
         "muted_spans": _compact_timeline_spans(muted_spans_raw, max_spans=32),
-        "sample_materials": list(dict.fromkeys(mat_names))[:4],
+        "sample_materials": sample_list,
         "_audible_segments": audible_segments,
     }
 
@@ -5349,20 +5690,7 @@ def inspect_draft_tracks(
     content_path, content = store.load(draft_path)
     draft_dir = store.draft_dir_for_content(content_path)
     materials = content.get("materials") or {}
-    mat_index: dict[str, dict[str, Any]] = {}
-    for bucket in ("audios", "videos"):
-        for item in materials.get(bucket) or []:
-            if isinstance(item, dict) and item.get("id"):
-                mat_index[str(item["id"])] = item
-    speeds_by_id: dict[str, float] = {}
-    for sp in materials.get("speeds") or []:
-        if isinstance(sp, dict) and sp.get("id") and sp.get("speed") is not None:
-            try:
-                val = float(sp["speed"])
-                if math.isfinite(val) and val > 0:
-                    speeds_by_id[str(sp["id"])] = val
-            except (TypeError, ValueError):
-                pass
+    mat_index, speeds_by_id, drafts_by_id, drafts_by_comb_id = _index_draft_materials(materials)
 
     probe_cache: dict[str, bool] = {}
     audio_tracks: list[dict[str, Any]] = []
@@ -5394,6 +5722,8 @@ def inspect_draft_tracks(
                 speeds_by_id,
                 draft_dir,
                 probe_cache,
+                drafts_by_id=drafts_by_id,
+                drafts_by_comb_id=drafts_by_comb_id,
                 probe_media=probe_media,
                 is_main_video_track=(t_type == "video" and idx == main_video_idx),
             )
@@ -5773,6 +6103,8 @@ def export_draft_audio(
             chain.append(tempo)
         if abs(vol - 1.0) >= 0.01:
             chain.append(f"volume={vol:.4f}")
+            if vol > 1.35:
+                chain.append("alimiter=limit=0.98:level=0:attack=5:release=50")
         if tgt_start_ms > 0:
             chain.append(f"adelay={tgt_start_ms}:all=1")
         label = f"seg{idx}"
@@ -7013,6 +7345,7 @@ class ElevenLabsSttService:
         }
         sig = json.dumps(
             {
+                "v": 2,
                 "draft": draft_norm,
                 "mtime_ns": st.st_mtime_ns,
                 "size": st.st_size,

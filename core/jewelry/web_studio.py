@@ -668,21 +668,34 @@ class StudioWebServer:
                         "/ui/editor_elevenlabs_stt.js", "/ui/editor_elevenlabs_stt.css",
                         "/ui/editor_ui_inspector.js", "/ui/editor_ui_inspector.css",
                         "/ui/aura_clash_theme.css", "/ui/aura_clash_bridge.js",
+                        "/ui/rubber_hose_theme.css", "/ui/rubber_hose_bridge.js",
                     ):
                         self._send_file(studio.workspace / "ui" / Path(path).name)
-                    elif path.startswith("/ui/vendor/aura-clash-ui/"):
-                        vendor_root = (studio.workspace / "ui" / "vendor" / "aura-clash-ui").resolve()
-                        rel = path[len("/ui/vendor/aura-clash-ui/"):].lstrip("/")
+                    elif path.startswith(("/ui/vendor/aura-clash-ui/", "/ui/vendor/rubber-hose-ui/")):
+                        is_hose = path.startswith("/ui/vendor/rubber-hose-ui/")
+                        pkg_name = "rubber-hose-ui" if is_hose else "aura-clash-ui"
+                        prefix = f"/ui/vendor/{pkg_name}/"
+                        allowed_exts = (
+                            {".js", ".css", ".jpg", ".jpeg", ".webp", ".woff2", ".json"}
+                            if is_hose
+                            else {".js", ".css", ".wav", ".json"}
+                        )
+                        vendor_root = (studio.workspace / "ui" / "vendor" / pkg_name).resolve()
+                        rel = path[len(prefix):].lstrip("/")
                         cand = (vendor_root / rel).resolve()
                         if not cand.is_relative_to(vendor_root) or not cand.is_file():
-                            self._send_json(404, {"error": "Không tìm thấy tệp Aura Clash."})
-                        elif cand.suffix.lower() not in {".js", ".css", ".wav", ".json"}:
+                            self._send_json(404, {"error": f"Không tìm thấy tệp {pkg_name}."})
+                        elif cand.suffix.lower() not in allowed_exts:
                             self._send_json(403, {"error": "Định dạng tệp không được phép."})
                         else:
                             st = cand.stat()
                             ext = cand.suffix.lower()
                             etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
-                            cache_hdr = "private, max-age=86400" if ext == ".wav" else "no-cache"
+                            cache_hdr = (
+                                "private, max-age=86400"
+                                if ext in {".wav", ".jpg", ".jpeg", ".webp", ".woff2"}
+                                else "no-cache"
+                            )
                             inm = (self.headers.get("If-None-Match") or "").strip()
                             if inm and (inm == etag or etag in [x.strip() for x in inm.split(",")]):
                                 self.send_response(304)
@@ -699,6 +712,9 @@ class StudioWebServer:
                                 "application/javascript; charset=utf-8" if ext == ".js"
                                 else "text/css; charset=utf-8" if ext == ".css"
                                 else "audio/wav" if ext == ".wav"
+                                else "image/jpeg" if ext in {".jpg", ".jpeg"}
+                                else "image/webp" if ext == ".webp"
+                                else "font/woff2" if ext == ".woff2"
                                 else "application/json; charset=utf-8"
                             )
                             self.send_response(200)

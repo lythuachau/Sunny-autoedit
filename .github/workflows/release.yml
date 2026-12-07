@@ -50,12 +50,14 @@ jobs:
             'ui/studio_runtime.js',
             'ui/source_workspace.js',
             'ui/aura_clash_bridge.js',
+            'ui/rubber_hose_bridge.js',
             'ui/editor_elevenlabs_stt.js',
             'ui/editor_ui_inspector.js',
             'ui/capcut_workbench_v5.js',
             'ui/editor_unified_v5.js',
             'ui/editor_folder_intake.js',
             'ui/vendor/aura-clash-ui/src/bundle.js',
+            'ui/vendor/rubber-hose-ui/bundle.js',
             'sunny_portal/app.js'
           )) {
             node --check $js

@@ -1300,14 +1300,8 @@
     const selCountEl = $('elsttSelectedDraftsCount');
     const runBtn = $('elsttRunBtn');
     const total = STATE.drafts.length;
-    const selectableCount = STATE.drafts.filter((d) => !d.error).length;
     const selCount = STATE.selectedDraftDirs.size;
 
-    const selAllChk = $('elsttSelectAllDraftsChk');
-    if (selAllChk) {
-      selAllChk.checked = selectableCount > 0 && selCount >= selectableCount;
-      selAllChk.indeterminate = selCount > 0 && selCount < selectableCount;
-    }
     if (selCountEl) selCountEl.textContent = `${selCount}/${total} Draft`;
     if (runBtn) {
       runBtn.disabled = STATE.busy || selCount === 0;
@@ -1317,7 +1311,7 @@
     }
     if (!box) return;
     if (!total) {
-      box.innerHTML = '<p class="atelier-caption" style="margin:6px 0;">Chưa có Draft</p>';
+      box.innerHTML = '<p class="atelier-caption" style="margin:6px 10px;">Chưa có Draft</p>';
       return;
     }
     box.innerHTML = STATE.drafts.map((d) => {
@@ -3069,29 +3063,50 @@
         toast('Chế độ Xem trước UI ẩn: thao tác ghi thật đã được chặn an toàn.');
         return;
       }
-      const folder = String(explicitPath || $('elsttFolderPathInput')?.value || '').trim();
+      const folder = String(explicitPath || STATE.defaultDraftsDir || '').trim();
       if (!folder) {
-        toast('Nhập đường dẫn thư mục Draft CapCut hoặc bấm "Chọn thư mục…".');
+        toast('Chưa phát hiện thư mục dự án CapCut PC mặc định trên máy này.');
         return;
       }
-      if ($('elsttFolderPathInput')) $('elsttFolderPathInput').value = folder;
+      const scanBtn = $('elsttCapCutPcScanBtn');
+      if (scanBtn) scanBtn.disabled = true;
+      window.dispatchEvent(new CustomEvent('sunny:elstt-draft-scan', {
+        detail: { phase: 'start', folder }
+      }));
       try {
         const res = await apiJson('/api/editor/elevenlabs/drafts/scan', {
           method: 'POST',
           body: JSON.stringify({ folder_path: folder })
         });
-        this._applyScannedDrafts(res.drafts || []);
-        toast(`✓ Đã quét ${res.count || 0} Draft CapCut!`);
+        const drafts = res.drafts || [];
+        const count = Number(res.count ?? drafts.length) || 0;
+        this._applyScannedDrafts(drafts);
+        window.dispatchEvent(new CustomEvent('sunny:elstt-draft-scan', {
+          detail: { phase: 'success', count, folder }
+        }));
+        toast(`✓ Đã rà soát ${count} Draft CapCut PC!`);
       } catch (err) {
+        window.dispatchEvent(new CustomEvent('sunny:elstt-draft-scan', {
+          detail: { phase: 'error', error: err?.message || String(err), folder }
+        }));
         toast(`⚠ ${err.message}`);
+      } finally {
+        if (scanBtn) scanBtn.disabled = false;
       }
     },
-    scanDefaultCapCutDir() {
+    async scanDefaultCapCutDir() {
+      if (window.SunnyUiInspector?.getState?.().previewMode) {
+        toast('Chế độ Xem trước UI ẩn: thao tác ghi thật đã được chặn an toàn.');
+        return;
+      }
+      if (!STATE.bootstrapped && !STATE.defaultDraftsDir) {
+        await this.bootstrap();
+      }
       if (!STATE.defaultDraftsDir) {
         toast('Chưa phát hiện thư mục dự án CapCut mặc định trên máy này.');
         return;
       }
-      this.scanDraftFolder(STATE.defaultDraftsDir);
+      await this.scanDraftFolder(STATE.defaultDraftsDir);
     },
     _applyScannedDrafts(drafts) {
       STATE.drafts = Array.isArray(drafts) ? drafts : [];

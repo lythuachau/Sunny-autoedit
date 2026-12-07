@@ -22,7 +22,7 @@ EXCLUDED = {
     "db",
     "re_artifacts",
 }
-BINARY_SUFFIXES = {".png", ".wav", ".woff", ".woff2", ".ttf"}
+BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".wav", ".woff", ".woff2", ".ttf"}
 SECRET = re.compile(
     r"(?:sk-|fe_oa_|ghp_|gho_|github_pat_)[A-Za-z0-9_=-]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"
 )
@@ -69,7 +69,7 @@ def release_files(root: Path, kind: str):
     suffixes = (
         {".py"}
         if kind == "workstation"
-        else {".py", ".json", ".html", ".js", ".css", ".ps1", ".cmd", ".bat", ".png", ".wav"}
+        else {".py", ".json", ".html", ".js", ".css", ".ps1", ".cmd", ".bat", ".png", ".jpg", ".jpeg", ".webp", ".wav"}
     )
     files = []
     for source in sources:
