@@ -44,6 +44,16 @@ from .presentation import (
     rgb,
 )
 from .providers import environment_key
+from .srt_ai_agent import (
+    DEFAULT_GPT_SRT_MODELS,
+    AiReviewConfig,
+    SrtAiAgentError,
+    build_capcut_multicolor_styles,
+    list_available_gpt_srt_models,
+    openai_key_status,
+    review_cues_with_gpt,
+    sanitize_cue_spans_for_text,
+)
 from .workflow import write_json
 
 ELEVENLABS_STT_URL = "https://api.elevenlabs.io/v1/speech-to-text"
@@ -185,25 +195,6 @@ def assert_writable_draft_path(draft_dir: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
-def _sanitize_elevenlabs_keyterm(raw: str) -> str:
-    """Enforce ElevenLabs Scribe v2 limits: <= 5 words (max 4 spaces) and <= 50 chars."""
-    text = " ".join(str(raw or "").strip().split())
-    if not text:
-        return ""
-    words = text.split(" ")
-    if len(words) > 5:
-        text = " ".join(words[:5])
-    if len(text) > 50:
-        # Trim cleanly on word boundary if possible
-        cut = text[:50].rstrip()
-        if " " in cut and len(text) > 50 and text[50] != " ":
-            candidate = cut.rsplit(" ", 1)[0].rstrip()
-            if candidate:
-                cut = candidate
-        text = cut[:50].rstrip()
-    return text
-
-
 class ElevenLabsSttParams(BaseModel):
     model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
 
@@ -211,7 +202,6 @@ class ElevenLabsSttParams(BaseModel):
     language_code: str = Field(default="vi", max_length=16)
     secondary_language_codes: list[str] = Field(default_factory=list)
     numbers_format: Literal["", "digits", "words"] = ""
-    keyterms: list[str] = Field(default_factory=list)
     # Subtitle layout preference: strictly 1 line or 2 lines inside TikTok Safe Zone
     max_lines: Literal[1, 2] = 2
     # Optional legacy/programmatic SRT export overrides (None = auto-computed from TikTok Safe Zone)
@@ -270,36 +260,6 @@ class ElevenLabsSttParams(BaseModel):
             seen.add(code)
             cleaned.append(code[:16])
             if len(cleaned) >= 10:
-                break
-        return cleaned
-
-    @field_validator("keyterms", mode="before")
-    @classmethod
-    def _clean_keyterms(cls, value: Any) -> list[str]:
-        if value is None:
-            return []
-        if isinstance(value, str):
-            raw_items = re.split(r"[\r\n,;，；]+", value)
-        elif isinstance(value, (list, tuple)):
-            raw_items = [
-                part
-                for x in value
-                for part in re.split(r"[\r\n,;，；]+", str(x))
-            ]
-        else:
-            raw_items = []
-        cleaned: list[str] = []
-        seen: set[str] = set()
-        for item in raw_items:
-            t = _sanitize_elevenlabs_keyterm(item)
-            if not t:
-                continue
-            k = t.casefold()
-            if k in seen:
-                continue
-            seen.add(k)
-            cleaned.append(t)
-            if len(cleaned) >= 1000:
                 break
         return cleaned
 
@@ -450,9 +410,8 @@ class SubtitleStyleConfig(BaseModel):
 class PostProcessConfig(BaseModel):
     model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
 
-    apply_sunny_glossary: bool = True
+    apply_sunny_glossary: bool = False
     strip_trailing_punctuation: bool = True
-    auto_include_glossary_keyterms: bool = False
     # Layer 3: Smart Vietnamese Splitter + Balanced 2-Line Wrapper
     smart_vi_split: bool = True
     balanced_two_line_wrap: bool = True
@@ -500,6 +459,7 @@ class ElevenLabsProfile(BaseModel):
     post_process: PostProcessConfig = Field(default_factory=PostProcessConfig)
     style: SubtitleStyleConfig = Field(default_factory=SubtitleStyleConfig)
     audio_export: AudioExportConfig = Field(default_factory=AudioExportConfig)
+    ai_review: AiReviewConfig = Field(default_factory=AiReviewConfig)
     updated_at: str = Field(default="")
 
 
@@ -509,7 +469,7 @@ def default_starter_profiles() -> list[ElevenLabsProfile]:
         ElevenLabsProfile(
             profile_id="tiktok_vi_short",
             name="TikTok / Reels Tiếng Việt (Scribe v3)",
-            description="Tối ưu khung dọc 9:16: tự tính ký tự trong vùng an toàn TikTok (1–2 dòng), lọc giọng nói, đối chiếu Keyterms & Từ điển Sunny.",
+            description="Tối ưu khung dọc 9:16: tự tính ký tự trong vùng an toàn TikTok (1–2 dòng), lọc giọng nói, AI Agent GPT rà vi phạm & tô màu câu từ.",
             stt=ElevenLabsSttParams(
                 model_id="scribe_v3",
                 language_code="vi",
@@ -525,9 +485,8 @@ def default_starter_profiles() -> list[ElevenLabsProfile]:
                 timestamps_granularity="character",
             ),
             post_process=PostProcessConfig(
-                apply_sunny_glossary=True,
+                apply_sunny_glossary=False,
                 strip_trailing_punctuation=True,
-                auto_include_glossary_keyterms=True,
                 smart_vi_split=True,
                 balanced_two_line_wrap=True,
                 snap_short_gaps=True,
@@ -551,6 +510,7 @@ def default_starter_profiles() -> list[ElevenLabsProfile]:
                 safe_width_protect=True,
             ),
             audio_export=AudioExportConfig(mode="voice_only"),
+            ai_review=AiReviewConfig(),
             updated_at=now,
         ),
         ElevenLabsProfile(
@@ -572,9 +532,8 @@ def default_starter_profiles() -> list[ElevenLabsProfile]:
                 timestamps_granularity="character",
             ),
             post_process=PostProcessConfig(
-                apply_sunny_glossary=True,
+                apply_sunny_glossary=False,
                 strip_trailing_punctuation=True,
-                auto_include_glossary_keyterms=False,
                 smart_vi_split=True,
                 balanced_two_line_wrap=True,
                 snap_short_gaps=True,
@@ -598,6 +557,7 @@ def default_starter_profiles() -> list[ElevenLabsProfile]:
                 safe_width_protect=True,
             ),
             audio_export=AudioExportConfig(mode="voice_only"),
+            ai_review=AiReviewConfig(),
             updated_at=now,
         ),
         ElevenLabsProfile(
@@ -618,9 +578,8 @@ def default_starter_profiles() -> list[ElevenLabsProfile]:
                 timestamps_granularity="character",
             ),
             post_process=PostProcessConfig(
-                apply_sunny_glossary=True,
+                apply_sunny_glossary=False,
                 strip_trailing_punctuation=False,
-                auto_include_glossary_keyterms=False,
             ),
             style=SubtitleStyleConfig(
                 font_resource_id="",
@@ -635,6 +594,7 @@ def default_starter_profiles() -> list[ElevenLabsProfile]:
                 shadow_settings=SubtitleShadowSettings(),
             ),
             audio_export=AudioExportConfig(mode="voice_only"),
+            ai_review=AiReviewConfig(),
             updated_at=now,
         ),
     ]
@@ -1928,297 +1888,13 @@ def _extract_speaker_prefix(text: str) -> tuple[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# Keyterm Reconciliation & Canonical Capitalization Engine
+# Token Edge Punctuation Helper
 # ---------------------------------------------------------------------------
 
-_VI_NON_LEVEL_TONE_MARKS: frozenset[str] = frozenset(
-    {"\u0300", "\u0301", "\u0303", "\u0309", "\u0323"}
-)
 _TOKEN_EDGE_PUNCT_RE = re.compile(
     r"^([\s.,!?;:…\"'()\[\]«»“”‘’\-—]*)(.*?)([\s.,!?;:…\"'()\[\]«»“”‘’\-—]*)$"
 )
 _SPEAKER_TOKEN_RE = re.compile(r"^\[[^\]]{1,40}\]$")
-_KEYTERM_BOUNDARY_STOPWORDS: frozenset[str] = frozenset(
-    {
-        "là",
-        "của",
-        "với",
-        "cho",
-        "một",
-        "hai",
-        "ba",
-        "bốn",
-        "năm",
-        "cái",
-        "chiếc",
-        "này",
-        "kia",
-        "đó",
-        "đây",
-        "rất",
-        "quá",
-        "hơi",
-        "khá",
-        "đẹp",
-        "xinh",
-        "nha",
-        "nhé",
-        "nhỉ",
-        "ơi",
-        "luôn",
-        "ạ",
-        "à",
-        "á",
-        "nè",
-        "thì",
-        "mà",
-        "và",
-        "hay",
-        "hoặc",
-        "nhưng",
-        "không",
-        "chưa",
-        "đang",
-        "đã",
-        "sẽ",
-        "vừa",
-        "vẫn",
-        "cũng",
-        "có",
-        "về",
-        "ở",
-        "tại",
-        "từ",
-        "đến",
-        "tới",
-        "bên",
-        "trong",
-        "ngoài",
-        "trên",
-        "dưới",
-        "em",
-        "anh",
-        "chị",
-        "bạn",
-        "mấy",
-        "người",
-        "nó",
-        "mình",
-        "tôi",
-        "mới",
-        "mốt",
-        "món",
-        "mỗi",
-        "nhiều",
-        "được",
-        "rồi",
-        "nữa",
-        "thôi",
-        "vậy",
-        "sao",
-        "như",
-        "khi",
-        "nếu",
-        "vì",
-        "nên",
-        "còn",
-        "để",
-        "bằng",
-        "lắm",
-        "giá",
-        "màu",
-        "bản",
-        "bán",
-        "mua",
-        "đeo",
-        "nhìn",
-        "xem",
-        "thấy",
-    }
-)
-
-
-_VI_SYLLABLE_PARTS_RE = re.compile(
-    r"^(ngh|ng|nh|ch|gh|gi(?=[aàáảãạăằắẳẵặâầấẩẫậeèéẻẽẹêềếểễệoòóỏõọôồốổỗộơờớởỡợuùúủũụưừứửữựyỳýỷỹỵ])|"
-    r"kh|ph|qu(?=[aàáảãạăằắẳẵặâầấẩẫậeèéẻẽẹêềếểễệiìíỉĩịoòóỏõọôồốổỗộơờớởỡợyỳýỷỹỵ])|th|tr|[bcdđghklmnpqrstvx])?"
-    r"([aàáảãạăằắẳẵặâầấẩẫậeèéẻẽẹêềếểễệiìíỉĩịoòóỏõọôồốổỗộơờớởỡợuùúủũụưừứửữựyỳýỷỹỵ]{1,3})"
-    r"(ch|ng|nh|[cmnpt])?$"
-)
-_VI_CONFUSABLE_ONSETS: frozenset[frozenset[str]] = frozenset(
-    {
-        frozenset({"tr", "ch"}),
-        frozenset({"d", "gi"}),
-        frozenset({"d", "r"}),
-        frozenset({"gi", "r"}),
-        frozenset({"s", "x"}),
-        frozenset({"l", "n"}),
-        frozenset({"c", "k"}),
-        frozenset({"g", "gh"}),
-        frozenset({"ng", "ngh"}),
-    }
-)
-_VI_CONFUSABLE_CODAS: frozenset[frozenset[str]] = frozenset(
-    {
-        frozenset({"n", "ng"}),
-        frozenset({"t", "c"}),
-        frozenset({"nh", "n"}),
-        frozenset({"ch", "t"}),
-        frozenset({"ch", "c"}),
-    }
-)
-_VI_CONFUSABLE_VOWELS: frozenset[frozenset[str]] = frozenset(
-    {
-        frozenset({"â", "ơ"}),
-        frozenset({"a", "ă"}),
-        frozenset({"a", "â"}),
-        frozenset({"ă", "â"}),
-        frozenset({"o", "ô"}),
-        frozenset({"o", "ơ"}),
-        frozenset({"ô", "ơ"}),
-        frozenset({"e", "ê"}),
-        frozenset({"u", "ư"}),
-        frozenset({"i", "y"}),
-    }
-)
-
-
-def _strip_vi_diacritics(text: str) -> str:
-    nfd = unicodedata.normalize("NFD", str(text or ""))
-    stripped = "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn")
-    return stripped.replace("đ", "d").replace("Đ", "D").casefold()
-
-
-def _has_non_level_vi_tone(word: str) -> bool:
-    nfd = unicodedata.normalize("NFD", str(word or ""))
-    return any(ch in _VI_NON_LEVEL_TONE_MARKS for ch in nfd)
-
-
-def _extract_vi_tone_and_notone(text: str) -> tuple[str, str]:
-    nfd = unicodedata.normalize("NFD", str(text or "").casefold())
-    tone = ""
-    kept: list[str] = []
-    for ch in nfd:
-        if ch in _VI_NON_LEVEL_TONE_MARKS:
-            tone = ch
-        else:
-            kept.append(ch)
-    return tone, unicodedata.normalize("NFC", "".join(kept))
-
-
-def _split_vi_syllable_parts(word: str) -> tuple[str, str, str, str, str, str] | None:
-    """Return (onset, vowel_full, coda, vowel_notone, tone, rhyme_base) for a valid Vietnamese syllable."""
-    cf = unicodedata.normalize("NFC", str(word or "")).casefold()
-    m = _VI_SYLLABLE_PARTS_RE.fullmatch(cf)
-    if not m:
-        return None
-    onset = m.group(1) or ""
-    vowel_full = m.group(2) or ""
-    coda = m.group(3) or ""
-    tone, vowel_notone = _extract_vi_tone_and_notone(vowel_full)
-    rhyme_base = _strip_vi_diacritics(vowel_full + coda)
-    return onset, vowel_full, coda, vowel_notone, tone, rhyme_base
-
-
-def _vi_diacritic_variant_compatible(w_raw: str, k_raw: str) -> bool:
-    """True when two same-base Vietnamese syllables differ only in tone OR vowel-quality (or input is unaccented)."""
-    w_cf = unicodedata.normalize("NFC", str(w_raw or "")).casefold()
-    k_cf = unicodedata.normalize("NFC", str(k_raw or "")).casefold()
-    if w_cf == k_cf:
-        return True
-    w_b = _strip_vi_diacritics(w_cf)
-    if w_cf == w_b:
-        return True
-    p_w = _split_vi_syllable_parts(w_cf)
-    p_k = _split_vi_syllable_parts(k_cf)
-    if p_w is None or p_k is None:
-        return True
-    _o1, _vf1, _c1, vn1, t1, _rb1 = p_w
-    _o2, _vf2, _c2, vn2, t2, _rb2 = p_k
-    # Reject simultaneous different vowel quality AND different tone (e.g. "trắng" vs "tràng", "đỏ" vs "đồ")
-    return vn1 == vn2 or t1 == t2
-
-
-def _vi_syllables_phonetically_confusable(w_raw: str, k_raw: str, *, phrase_len: int) -> bool:
-    """True when two distinct Vietnamese syllables are a plausible STT phonetic confusion inside a multi-word keyterm."""
-    p_w = _split_vi_syllable_parts(w_raw)
-    p_k = _split_vi_syllable_parts(k_raw)
-    if p_w is None or p_k is None:
-        return False
-    o1, vf1, c1, vn1, t1, rb1 = p_w
-    o2, vf2, c2, vn2, t2, rb2 = p_k
-    # 1. Confusable Vietnamese onset pair (tr/ch, d/gi/r, s/x, l/n, c/k) with identical base rhyme ("chầm"/"trầm", "giây"/"dây")
-    if rb1 == rb2 and frozenset({o1, o2}) in _VI_CONFUSABLE_ONSETS:
-        return True
-    # 2. Same onset + same base vowel + confusable VI coda (-t/-c, -n/-ng, -nh/-n, -ch/-t) ("bạt"/"bạc", "vàn"/"vàng")
-    if o1 == o2 and _strip_vi_diacritics(vf1) == _strip_vi_diacritics(vf2) and frozenset({c1, c2}) in _VI_CONFUSABLE_CODAS:
-        return True
-    # 3. Same onset + same coda + same tone + close Vietnamese vowel pair ("sân"/"sơn", "tóc"/"tốc", "đũa"/"đưa")
-    if o1 == o2 and c1 == c2 and t1 == t2 and frozenset({vn1, vn2}) in _VI_CONFUSABLE_VOWELS:
-        return True
-    # 4. Exact identical full rhyme (vowel + tone + coda, e.g. "bóc"/"tóc") on >= 3-word phrase with 1-char onset diff
-    return bool(
-        phrase_len >= 3
-        and vf1 == vf2
-        and c1 == c2
-        and _damerau_levenshtein(o1, o2) <= 1
-    )
-
-
-def _phonetic_key_vi_en(text: str) -> str:
-    """Compact VI/EN phonetic signature for catching STT look-alikes & loanword spellings."""
-    s = re.sub(r"[^a-z0-9]", "", _strip_vi_diacritics(text))
-    if not s:
-        return ""
-    s = s.replace("pph", "f").replace("ph", "f").replace("gh", "g").replace("kh", "k").replace("qu", "kw")
-    s = s.replace("ck", "k").replace("sh", "s").replace("th", "t")
-    s = s.replace("oh", "o").replace("ee", "i").replace("oo", "u").replace("ou", "u")
-    s = s.replace("ei", "ai").replace("ey", "ai").replace("ay", "ai")
-    s = re.sub(r"c(?=[eiy])", "s", s)
-    s = s.replace("c", "k").replace("x", "s").replace("z", "s").replace("y", "i")
-    s = re.sub(r"([a-z])\1+", r"\1", s)
-    # Gemstone / mineral suffixes: '-ite' -> '/ait/' (Moissanite -> moisanait), '-ire' -> '/ia/' (Sapphire -> safia)
-    if len(s) >= 6 and s.endswith("ite") and not s.endswith("aite"):
-        s = s[:-3] + "ait"
-    elif len(s) >= 6 and s.endswith("ire"):
-        s = s[:-3] + "ia"
-    elif len(s) >= 4 and s.endswith("e") and s[-2] not in "aeiou":
-        s = s[:-1]
-    return s
-
-
-def _damerau_levenshtein(a: str, b: str) -> int:
-    """Optimal string alignment (Damerau-Levenshtein) distance."""
-    if a == b:
-        return 0
-    la, lb = len(a), len(b)
-    if la == 0:
-        return lb
-    if lb == 0:
-        return la
-    prev2: list[int] | None = None
-    prev1 = list(range(lb + 1))
-    for i in range(1, la + 1):
-        cur = [i] + [0] * lb
-        ai = a[i - 1]
-        for j in range(1, lb + 1):
-            cost = 0 if ai == b[j - 1] else 1
-            best = min(
-                prev1[j] + 1,
-                cur[j - 1] + 1,
-                prev1[j - 1] + cost,
-            )
-            if (
-                prev2 is not None
-                and i > 1
-                and j > 1
-                and ai == b[j - 2]
-                and a[i - 2] == b[j - 1]
-            ):
-                best = min(best, prev2[j - 2] + cost)
-            cur[j] = best
-        prev2 = prev1
-        prev1 = cur
-    return prev1[lb]
 
 
 def _split_token_punct(token: str) -> tuple[str, str, str]:
@@ -2229,437 +1905,6 @@ def _split_token_punct(token: str) -> tuple[str, str, str]:
     if not m:
         return "", s, ""
     return m.group(1), m.group(2), m.group(3)
-
-
-def _is_vi_syllable(word: str) -> bool:
-    cf = unicodedata.normalize("NFC", str(word or "")).casefold()
-    return bool(cf and _VI_SYLLABLE_RE.fullmatch(cf))
-
-
-def _extract_keyterm_strict_pairs(
-    keyterms: list[str] | tuple[str, ...] | None,
-) -> frozenset[tuple[str, str]]:
-    """Build atomic adjacent lowercase word pairs from multi-word keyterms so DP/wrap avoid tearing product names."""
-    if not keyterms:
-        return frozenset()
-    pairs: set[tuple[str, str]] = set()
-    for raw in keyterms:
-        words = " ".join(unicodedata.normalize("NFC", str(raw or "")).strip().split()).split(" ")
-        if len(words) < 2:
-            continue
-        norms = [_vi_norm_word(w) for w in words]
-        for j in range(len(norms) - 1):
-            if norms[j] and norms[j + 1]:
-                pairs.add((norms[j], norms[j + 1]))
-    return frozenset(pairs)
-
-
-def _keyterm_candidate_lengths(kt: dict[str, Any]) -> list[int]:
-    """Candidate token span lengths to test for a compiled keyterm (supports up to 4-syllable foreign phonetic splits)."""
-    m = kt["word_count"]
-    if kt["has_foreign"]:
-        extra_cap = 3 if (m == 1 and len(kt["joined_base"]) >= 8) else 2
-        max_l = min(5, m + extra_cap)
-        min_l = max(1, m - 1)
-        out = [m]
-        for extra_l in range(max_l, min_l - 1, -1):
-            if extra_l != m:
-                out.append(extra_l)
-        return out
-    out = [m]
-    if m > 1:
-        if m + 1 <= 5:
-            out.append(m + 1)
-        out.append(m - 1)
-    return out
-
-
-def _compile_keyterms(
-    keyterms: list[str] | tuple[str, ...] | None,
-) -> list[dict[str, Any]]:
-    """Precompile user keyterms sorted longest-first for fast, deterministic reconciliation."""
-    if not keyterms:
-        return []
-    compiled: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    for idx, raw in enumerate(keyterms):
-        clean = " ".join(unicodedata.normalize("NFC", str(raw or "")).strip().split())
-        if not clean:
-            continue
-        cf_key = clean.casefold()
-        if cf_key in seen:
-            continue
-        seen.add(cf_key)
-        words = clean.split(" ")
-        words_cf = [w.casefold() for w in words]
-        words_base = [re.sub(r"[^a-z0-9]", "", _strip_vi_diacritics(w)) for w in words]
-        words_phon = [_phonetic_key_vi_en(w) for w in words]
-        joined_cf = re.sub(r"[\s\-_]+", "", clean).casefold()
-        joined_base = "".join(words_base)
-        joined_phon = _phonetic_key_vi_en(joined_base)
-        if not joined_base:
-            continue
-        digits = re.findall(r"\d+", clean)
-        vi_flags = [_is_vi_syllable(w) for w in words]
-        compiled.append(
-            {
-                "index": idx,
-                "canonical": clean,
-                "words": words,
-                "words_cf": words_cf,
-                "words_base": words_base,
-                "words_phon": words_phon,
-                "word_count": len(words),
-                "joined_cf": joined_cf,
-                "joined_base": joined_base,
-                "joined_phon": joined_phon,
-                "digits": digits,
-                "all_vi": all(vi_flags),
-                "has_foreign": any(not f for f in vi_flags),
-            }
-        )
-    compiled.sort(key=lambda item: (-item["word_count"], -len(item["joined_base"]), item["index"]))
-    return compiled
-
-
-def _match_span_to_keyterm_ranked(
-    span_cores: list[str],
-    kt: dict[str, Any],
-) -> tuple[int, bool]:
-    """
-    Compare candidate token core strings against a compiled keyterm.
-    Returns (match_tier, already_exact_casing) where match_tier is:
-      0 = Exact case-insensitive (Tier A)
-      1 = Exact joined space/hyphen tokenization match (Tier B)
-      2 = Exact ASCII base / Vietnamese diacritic-only match (Tier C1)
-      3 = Phonetic / fuzzy match (Tier C2 / C3 / D)
-     -1 = No match
-    Guards strictly against digit/alphanumeric spec corruption, unrelated Vietnamese words, and short-word collisions.
-    """
-    span_len = len(span_cores)
-    kt_len = kt["word_count"]
-    if span_len == 0 or kt_len == 0:
-        return -1, False
-
-    span_joined_raw = " ".join(span_cores)
-    # Invariant 1: Never alter numeric specs/codes (e.g. 14K != 18K, S999 != S925, Mohs 8 != Mohs 9)
-    if re.findall(r"\d+", span_joined_raw) != kt["digits"]:
-        return -1, False
-
-    span_cf = [w.casefold() for w in span_cores]
-
-    # Tier 0 (A): Exact case-insensitive match (fixes lowercase / wrong capitalization safely for ALL lengths)
-    if span_len == kt_len and span_cf == kt["words_cf"]:
-        exact_case = span_cores == kt["words"]
-        return 0, exact_case
-
-    # Tier 1 (B): Space / hyphen tokenization mismatch with exact characters & diacritics
-    # (e.g., "SunnyGems" <-> "Sunny Gems", "nhẫn bạc s 925" <-> "Nhẫn Bạc S925", "18 k" <-> "18K", "ti so" <-> "TISO")
-    span_joined_cf = re.sub(r"[\s\-_]+", "", span_joined_raw).casefold()
-    if span_joined_cf == kt["joined_cf"]:
-        min_single_joined = 3 if kt["digits"] else 4
-        if kt_len == 1 and span_len > 1 and len(kt["joined_base"]) < min_single_joined:
-            return -1, False
-        return 1, False
-
-    span_base = [re.sub(r"[^a-z0-9]", "", _strip_vi_diacritics(w)) for w in span_cores]
-    span_joined_base = "".join(span_base)
-    if not span_joined_base:
-        return -1, False
-
-    # Tier C: Multi-word keyterm reconciliation (same word count >= 2)
-    if kt_len >= 2 and span_len == kt_len:
-        all_base_exact = True
-        exact_base_words = 0
-        exact_diacritic_words = 0
-        span_has_no_diacritics = all(w_cf == w_b for w_cf, w_b in zip(span_cf, span_base, strict=True))
-        for w_raw, w_cf, w_b, k_cf, k_b, k_p in zip(
-            span_cores,
-            span_cf,
-            span_base,
-            kt["words_cf"],
-            kt["words_base"],
-            kt["words_phon"],
-            strict=True,
-        ):
-            if w_cf == k_cf:
-                exact_base_words += 1
-                exact_diacritic_words += 1
-                continue
-            # Alphanumeric spec integrity: never fuzzy-match plain "18" to "18K" or "925" to "S925"
-            if (any(ch.isdigit() for ch in w_b) or any(ch.isdigit() for ch in k_b)) and w_b != k_b:
-                return -1, False
-            if w_b == k_b and w_b:
-                if not span_has_no_diacritics and not _vi_diacritic_variant_compatible(w_raw, k_cf):
-                    return -1, False
-                exact_base_words += 1
-                continue
-            all_base_exact = False
-            w_is_vi = _is_vi_syllable(w_raw)
-            k_is_vi = _is_vi_syllable(k_cf)
-            if w_is_vi and k_is_vi:
-                # For Vietnamese syllable pairs inside multi-word keyterms, require true VI phonetic confusability
-                if not _vi_syllables_phonetically_confusable(w_raw, k_cf, phrase_len=kt_len):
-                    return -1, False
-                continue
-
-            max_w = max(len(w_b), len(k_b), 1)
-            raw_d = _damerau_levenshtein(w_b, k_b)
-            raw_sim = 1.0 - (raw_d / max_w)
-            w_p = _phonetic_key_vi_en(w_raw)
-            phon_max = max(len(w_p), len(k_p), 1)
-            phon_d = _damerau_levenshtein(w_p, k_p)
-            phon_sim = 1.0 - (phon_d / phon_max)
-            word_sim = max(raw_sim, phon_sim * 0.95)
-
-            # Reject any completely unrelated word inside the phrase (e.g. "đỏ" vs "vàng", "cổ" vs "tay")
-            if max_w <= 3 and raw_d > 1:
-                return -1, False
-            if word_sim < 0.65:
-                return -1, False
-
-        if all_base_exact:
-            # Tier 2 (C1): Diacritic/tone-only errors across multi-word phrase (e.g. "thạch anh tốc vàng", "ngọc cầm thạch")
-            if exact_diacritic_words >= 1 or len(kt["joined_base"]) >= 6 or span_has_no_diacritics:
-                return 2, False
-            return -1, False
-
-        # Tier 3 (C2): Fuzzy/phonetic multi-word match (e.g. "sani gems", "sanny gem", "vòng tay chầm hương", "thạch anh bóc vàng")
-        if kt["all_vi"]:
-            # For pure Vietnamese multi-word phrases, allow at most 1 phonetically confusable syllable
-            if exact_base_words < kt_len - 1:
-                return -1, False
-            if kt_len == 2 and len(kt["joined_base"]) < 7:
-                return -1, False
-            return 3, False
-
-        max_j = max(len(span_joined_base), len(kt["joined_base"]), 1)
-        phrase_base_sim = 1.0 - (_damerau_levenshtein(span_joined_base, kt["joined_base"]) / max_j)
-        span_j_phon = _phonetic_key_vi_en(span_joined_base)
-        max_jp = max(len(span_j_phon), len(kt["joined_phon"]), 1)
-        phrase_phon_sim = 1.0 - (_damerau_levenshtein(span_j_phon, kt["joined_phon"]) / max_jp)
-        if phrase_base_sim >= 0.77 or (phrase_phon_sim >= 0.84 and phrase_base_sim >= 0.60):
-            return 3, False
-        return -1, False
-
-    # Tier 3 (C3): Multi-token phonetic split/join for keyterms containing foreign/brand terms
-    # (e.g. "Ti xô" -> "TISO", "Tai pây" -> "Taipei", "Săn ni gem" -> "Sunny Gems", "A qua ma rin" -> "Aquamarine")
-    if span_len != kt_len and kt["has_foreign"]:
-        # Never swallow a Vietnamese boundary stopword on either edge
-        if span_cf[0] in _KEYTERM_BOUNDARY_STOPWORDS or span_cf[-1] in _KEYTERM_BOUNDARY_STOPWORDS:
-            return -1, False
-        # Never fuzzy-merge an unmatched numeric spec across tokens (exact joins already matched Tier 1 above)
-        if kt["digits"]:
-            return -1, False
-        kb = kt["joined_base"]
-        if len(kb) < 4:
-            return -1, False
-        len_diff = abs(len(span_joined_base) - len(kb))
-        if len_diff > max(2, len(kb) // 4):
-            return -1, False
-        base_d = _damerau_levenshtein(span_joined_base, kb)
-        span_j_phon = _phonetic_key_vi_en(span_joined_base)
-        kp = kt["joined_phon"]
-        phon_d = _damerau_levenshtein(span_j_phon, kp)
-        max_b = max(len(span_joined_base), len(kb), 1)
-        max_p = max(len(span_j_phon), len(kp), 1)
-        base_sim = 1.0 - (base_d / max_b)
-        phon_sim = 1.0 - (phon_d / max_p)
-
-        # Allow dropped trailing English plural '-s' on multi-word foreign brands (e.g. "săn ni gem" / "sa ni gem" -> "Sunny Gems")
-        if kt_len >= 2 and kp.endswith("s") and len(kp) >= 6 and not span_j_phon.endswith("s"):
-            kp_sing = kp[:-1]
-            kb_sing = re.sub(r"([a-z])\1+", r"\1", kb.removesuffix("s"))
-            sb_dedup = re.sub(r"([a-z])\1+", r"\1", span_joined_base)
-            phon_sim_sing = 1.0 - (_damerau_levenshtein(span_j_phon, kp_sing) / max(len(span_j_phon), len(kp_sing), 1))
-            base_sim_sing = 1.0 - (_damerau_levenshtein(sb_dedup, kb_sing) / max(len(sb_dedup), len(kb_sing), 1))
-            if phon_sim_sing > phon_sim:
-                phon_sim = phon_sim_sing
-                base_sim = max(base_sim, base_sim_sing)
-
-        if len(kb) == 4:
-            # Strict guard for 4-char loanwords (TISO, Mohs, Ruby): require exact phonetic match, base_d <= 1,
-            # and reject Vietnamese phrases carrying >= 2 non-level tones (e.g. "tỉ số", "tử số", "từ số").
-            non_level_tones = sum(1 for w in span_cores if _has_non_level_vi_tone(w))
-            if span_j_phon == kp and base_d <= 1 and non_level_tones <= 1:
-                return 3, False
-            return -1, False
-
-        if (phon_sim >= 0.87 and base_sim >= 0.58) or (phon_sim >= 0.84 and base_sim >= 0.66):
-            return 3, False
-        return -1, False
-
-    # Tier 3 (D): Single-word fuzzy / phonetic reconciliation (M == 1, L == 1)
-    if kt_len == 1 and span_len == 1:
-        w_raw = span_cores[0]
-        w_cf = span_cf[0]
-        w_b = span_base[0]
-        k_cf = kt["words_cf"][0]
-        k_b = kt["words_base"][0]
-        k_p = kt["words_phon"][0]
-
-        if not w_b or w_cf in _KEYTERM_BOUNDARY_STOPWORDS:
-            return -1, False
-        # Never fuzzy-match digit-bearing codes (prevents plain "925" -> "S925" or "18" -> "18K")
-        if any(ch.isdigit() for ch in w_b) or any(ch.isdigit() for ch in k_b):
-            return -1, False
-        # Never fuzzy-match single-syllable Vietnamese keyterms (prevents bạn->Bạc, ngọt->Ngọc, phương->Phượng, thường->Thương)
-        if _is_vi_syllable(k_cf):
-            return -1, False
-        if len(k_b) < 4:
-            return -1, False
-
-        raw_d = _damerau_levenshtein(w_b, k_b)
-        w_p = _phonetic_key_vi_en(w_raw)
-        phon_d = _damerau_levenshtein(w_p, k_p)
-
-        if len(k_b) == 4:
-            # e.g. Mosh/Mose/Mos -> Mohs, Tixo/Tisso -> TISO, Rubi -> Ruby; never touch valid Vietnamese syllables
-            if _is_vi_syllable(w_raw):
-                return -1, False
-            if raw_d <= 1 or (w_p == k_p and raw_d <= 2):
-                return 3, False
-            return -1, False
-
-        if len(k_b) == 5:
-            # e.g. Suny/Sanny/Suni -> Sunny
-            if _is_vi_syllable(w_raw) and _has_non_level_vi_tone(w_raw):
-                return -1, False
-            if raw_d <= 1 or (w_p == k_p and raw_d <= 2):
-                return 3, False
-            return -1, False
-
-        # Length >= 6 (e.g. Taipei, Jadeite, Pandora, Cartier, Sapphire, Moissanite, Swarovski)
-        if len(w_b) < max(4, len(k_b) - 3):
-            return -1, False
-        max_b = max(len(w_b), len(k_b), 1)
-        max_p = max(len(w_p), len(k_p), 1)
-        base_sim = 1.0 - (raw_d / max_b)
-        phon_sim = 1.0 - (phon_d / max_p)
-        if base_sim >= 0.75 or (phon_sim >= 0.86 and base_sim >= 0.62):
-            return 3, False
-
-    return -1, False
-
-
-def _match_span_to_keyterm(
-    span_cores: list[str],
-    kt: dict[str, Any],
-) -> tuple[bool, bool]:
-    tier, exact_case = _match_span_to_keyterm_ranked(span_cores, kt)
-    return (tier >= 0), exact_case
-
-
-def apply_keyterms_correction(
-    text: str,
-    keyterms: list[str] | tuple[str, ...] | None,
-) -> tuple[str, int]:
-    """
-    Reconcile transcript/cue text against user's priority keyterms:
-    - Fixes lowercase / inconsistent product & brand capitalization to match keyterms exactly.
-    - Corrects near-miss STT spelling, diacritic, tokenization, and phonetic variants safely.
-    - Ranks candidates by match tier (exact -> exact-joined -> diacritic -> phonetic) and span length
-      so exact matches always beat fuzzy matches and multi-token joins never leave orphan suffixes.
-    - Preserves surrounding punctuation, [speaker] tags, and newline layout.
-    """
-    src = unicodedata.normalize("NFC", str(text or ""))
-    if not src.strip() or not keyterms:
-        return src, 0
-    compiled = _compile_keyterms(keyterms)
-    if not compiled:
-        return src, 0
-
-    # Split into alternating (non-ws token, trailing ws separator) preserving exact newlines & spaces
-    raw_parts = re.findall(r"\S+|\s+", src)
-    tokens: list[dict[str, Any]] = []
-    seps: list[str] = []
-    leading_ws = ""
-    idx_p = 0
-    if raw_parts and raw_parts[0].isspace():
-        leading_ws = raw_parts[0]
-        idx_p = 1
-    while idx_p < len(raw_parts):
-        tok_raw = raw_parts[idx_p]
-        sep = raw_parts[idx_p + 1] if (idx_p + 1 < len(raw_parts) and raw_parts[idx_p + 1].isspace()) else ""
-        lead, core, trail = _split_token_punct(tok_raw)
-        tokens.append({"raw": tok_raw, "lead": lead, "core": core, "trail": trail})
-        seps.append(sep)
-        idx_p += 2 if sep else 1
-
-    n = len(tokens)
-    if n == 0:
-        return src, 0
-
-    out_chunks: list[str] = [leading_ws] if leading_ws else []
-    changes = 0
-    i = 0
-    while i < n:
-        if not tokens[i]["core"]:
-            out_chunks.append(tokens[i]["raw"])
-            out_chunks.append(seps[i])
-            i += 1
-            continue
-
-        # Rank all candidate matches at position i: better tier wins; ties break by longer span then longer keyterm
-        best_choice: tuple[tuple[int, int, int, int], dict[str, Any], int, bool] | None = None
-
-        for kt in compiled:
-            if best_choice is not None and best_choice[0][0] == 0 and kt["word_count"] < best_choice[2]:
-                # Already found an exact Tier 0 match longer than any remaining keyterm
-                break
-            for span_l in _keyterm_candidate_lengths(kt):
-                if i + span_l > n:
-                    continue
-                span_slice = tokens[i : i + span_l]
-                if any(not t["core"] for t in span_slice):
-                    continue
-                if any(_SENTENCE_END_RE.search(t["trail"]) or _CLAUSE_PUNCT_RE.search(t["trail"]) for t in span_slice[:-1]):
-                    continue
-                if any(t["lead"] for t in span_slice[1:]):
-                    continue
-                cores = [t["core"] for t in span_slice]
-                tier, exact_case = _match_span_to_keyterm_ranked(cores, kt)
-                if tier >= 0:
-                    rank_key = (tier, -span_l, -len(kt["joined_base"]), kt["index"])
-                    if best_choice is None or rank_key < best_choice[0]:
-                        best_choice = (rank_key, kt, span_l, exact_case)
-
-        if best_choice is None:
-            out_chunks.append(tokens[i]["raw"])
-            out_chunks.append(seps[i])
-            i += 1
-            continue
-
-        _, matched_kt, matched_span, matched_exact_case = best_choice
-
-        if matched_exact_case:
-            for k in range(i, i + matched_span):
-                out_chunks.append(tokens[k]["raw"])
-                out_chunks.append(seps[k])
-            i += matched_span
-            continue
-
-        lead_p = tokens[i]["lead"]
-        trail_p = tokens[i + matched_span - 1]["trail"]
-        repl_words = list(matched_kt["words"])
-        # Preserve interior newline positions when word counts match (so non-rewrapped 2-line cues stay intact)
-        if matched_span == len(repl_words) and matched_span > 1:
-            rebuilt_parts: list[str] = []
-            for offset, rw in enumerate(repl_words):
-                lp = lead_p if offset == 0 else ""
-                tp = trail_p if offset == len(repl_words) - 1 else ""
-                rebuilt_parts.append(f"{lp}{rw}{tp}")
-                if offset < len(repl_words) - 1:
-                    orig_sep = seps[i + offset]
-                    rebuilt_parts.append("\n" if "\n" in orig_sep else " ")
-            out_chunks.append("".join(rebuilt_parts))
-        else:
-            out_chunks.append(f"{lead_p}{matched_kt['canonical']}{trail_p}")
-        out_chunks.append(seps[i + matched_span - 1])
-        changes += 1
-        i += matched_span
-
-    return "".join(out_chunks), changes
 
 
 def _distribute_token_timestamps(
@@ -2700,7 +1945,7 @@ def _apply_glossary_replacements_to_word_tokens(
     tokens: list[dict[str, Any]],
     glossary_text: str,
 ) -> list[dict[str, Any]]:
-    """Apply explicit `wrong => correct` Sunny Glossary rules onto timed words[] before fuzzy keyterm matching."""
+    """Apply explicit `wrong => correct` Sunny Glossary rules onto timed words[]."""
     if not tokens or not str(glossary_text or "").strip():
         return list(tokens)
     replacements, _ = _parse_glossary(glossary_text)
@@ -2790,135 +2035,6 @@ def _apply_glossary_replacements_to_word_tokens(
                 )
         i += span_l
     return out
-
-
-def _apply_keyterms_to_word_tokens(
-    tokens: list[dict[str, Any]],
-    keyterms: list[str] | tuple[str, ...] | None,
-) -> tuple[list[dict[str, Any]], int]:
-    """
-    Apply priority keyterm reconciliation directly on timed ElevenLabs words[] before DP splitting.
-    Tags matched spans with `is_keyterm` / `keyterm_group` so downstream utterance splitting & DP
-    never misclassify capitalized product names as new sentences or tear multi-word keyterms apart.
-    """
-    if not tokens or not keyterms:
-        return list(tokens), 0
-    compiled = _compile_keyterms(keyterms)
-    if not compiled:
-        return list(tokens), 0
-
-    n = len(tokens)
-    out: list[dict[str, Any]] = []
-    changes = 0
-    kt_group_seq = 0
-    i = 0
-    while i < n:
-        tok = tokens[i]
-        if tok.get("type", "word") != "word":
-            out.append(dict(tok))
-            i += 1
-            continue
-        lead0, core0, _trail0 = _split_token_punct(tok["text"])
-        if not core0:
-            out.append(dict(tok))
-            i += 1
-            continue
-
-        best_choice: tuple[tuple[int, int, int, int], dict[str, Any], int, bool] | None = None
-
-        for kt in compiled:
-            if best_choice is not None and best_choice[0][0] == 0 and kt["word_count"] < best_choice[2]:
-                break
-            for span_l in _keyterm_candidate_lengths(kt):
-                if i + span_l > n:
-                    continue
-                span_toks = tokens[i : i + span_l]
-                if any(t.get("type", "word") != "word" for t in span_toks):
-                    continue
-                spk0 = span_toks[0].get("speaker", "")
-                if any(t.get("speaker", "") != spk0 for t in span_toks[1:]):
-                    continue
-                if any(
-                    (span_toks[j]["start"] - span_toks[j - 1]["end"]) > 0.45
-                    for j in range(1, span_l)
-                ):
-                    continue
-                parsed = [_split_token_punct(t["text"]) for t in span_toks]
-                if any(not p[1] for p in parsed):
-                    continue
-                if any(_SENTENCE_END_RE.search(p[2]) or _CLAUSE_PUNCT_RE.search(p[2]) for p in parsed[:-1]):
-                    continue
-                if any(p[0] for p in parsed[1:]):
-                    continue
-                cores = [p[1] for p in parsed]
-                tier, exact_case = _match_span_to_keyterm_ranked(cores, kt)
-                if tier >= 0:
-                    # Do not let fuzzy Tier 3 overwrite a token explicitly rewritten by Sunny Glossary
-                    if tier >= 3 and any(t.get("from_glossary") for t in span_toks):
-                        continue
-                    rank_key = (tier, -span_l, -len(kt["joined_base"]), kt["index"])
-                    if best_choice is None or rank_key < best_choice[0]:
-                        best_choice = (rank_key, kt, span_l, exact_case)
-
-        if best_choice is None:
-            out.append(dict(tokens[i]))
-            i += 1
-            continue
-
-        _, matched_kt, matched_span, matched_exact_case = best_choice
-        kt_group_seq += 1
-        group_id = kt_group_seq if matched_kt["word_count"] >= 2 else 0
-
-        if matched_exact_case:
-            for k in range(i, i + matched_span):
-                nt = dict(tokens[k])
-                nt["is_keyterm"] = True
-                if group_id:
-                    nt["keyterm_group"] = group_id
-                out.append(nt)
-            i += matched_span
-            continue
-
-        span_toks = tokens[i : i + matched_span]
-        last_trail = _split_token_punct(span_toks[-1]["text"])[2]
-        repl_words = list(matched_kt["words"])
-        next_start = float(tokens[i + matched_span]["start"]) if (i + matched_span < n) else None
-        changes += 1
-
-        if len(repl_words) == matched_span:
-            for offset, (orig_t, rw) in enumerate(zip(span_toks, repl_words, strict=True)):
-                lp = lead0 if offset == 0 else ""
-                tp = last_trail if offset == len(repl_words) - 1 else ""
-                nt = dict(orig_t)
-                nt["text"] = f"{lp}{rw}{tp}"
-                nt["is_keyterm"] = True
-                if group_id:
-                    nt["keyterm_group"] = group_id
-                out.append(nt)
-        else:
-            time_spans = _distribute_token_timestamps(
-                repl_words,
-                float(span_toks[0]["start"]),
-                float(span_toks[-1]["end"]),
-                next_start_s=next_start,
-            )
-            for offset, (rw, (s_t, e_t)) in enumerate(zip(repl_words, time_spans, strict=True)):
-                lp = lead0 if offset == 0 else ""
-                tp = last_trail if offset == len(repl_words) - 1 else ""
-                nt = {
-                    "text": f"{lp}{rw}{tp}",
-                    "start": s_t,
-                    "end": e_t,
-                    "type": "word",
-                    "speaker": span_toks[0].get("speaker", ""),
-                    "is_keyterm": True,
-                }
-                if group_id:
-                    nt["keyterm_group"] = group_id
-                out.append(nt)
-        i += matched_span
-
-    return out, changes
 
 
 def _collapse_colloquial_repeats_in_text(text: str) -> str:
@@ -3380,19 +2496,13 @@ def _segment_utterance_dp(
                 w_left = word_texts[b - 1]
                 w_right = word_texts[b]
                 gap_after = utterance[b]["start"] - utterance[b - 1]["end"]
-                same_kt_grp = bool(
-                    utterance[b - 1].get("keyterm_group")
-                    and utterance[b - 1].get("keyterm_group") == utterance[b].get("keyterm_group")
-                )
 
                 if _CLAUSE_PUNCT_RE.search(w_left):
                     cost -= 24.0
                 if gap_after >= 0.16:
                     cost -= min(38.0, (gap_after / 0.16) * 16.0)
 
-                if same_kt_grp:
-                    cost += 135.0
-                elif is_vi:
+                if is_vi:
                     starter_lvl = _starts_vi_clause(word_texts, b)
                     if starter_lvl == 2:
                         cost -= 32.0
@@ -3463,7 +2573,7 @@ def _merge_orphan_token_groups(
         first_is_upper = _starts_with_upper(g[0]["text"])
         g_ended = bool(g[-1].get("sentence_end") or _SENTENCE_END_RE.search(txt))
         if len(g) == 1:
-            if first_is_upper and not g[0].get("is_keyterm"):
+            if first_is_upper:
                 # Never merge standalone capitalized 1-word cues ("OK", "Đây", "Trắng", "Mịn") when duration >= 0.38s
                 is_orphan = dur < 0.38 and not g_ended
             else:
@@ -3497,13 +2607,11 @@ def _merge_orphan_token_groups(
                 return False, 9999.0
             if (
                 is_vi
-                and not right[0].get("is_keyterm")
                 and _is_vi_sentence_boundary_between(left[-1]["text"], [t["text"] for t in right[:3]])
             ):
                 return False, 9999.0
             if (
                 is_vi
-                and not right[0].get("is_keyterm")
                 and len(left) == 1
                 and _starts_with_upper(left[0]["text"])
                 and len(right) >= 2
@@ -3574,30 +2682,6 @@ def _merge_orphan_token_groups(
     return merged
 
 
-def _merge_reconciliation_keyterms(
-    keyterms: list[str] | tuple[str, ...] | None,
-    *,
-    post_process: PostProcessConfig | None = None,
-    glossary_text: str = "",
-) -> list[str]:
-    """Combine user priority keyterms with canonical Sunny Glossary terms when `auto_include_glossary_keyterms` is enabled."""
-    merged: list[str] = []
-    seen: set[str] = set()
-    for term in keyterms or []:
-        clean = " ".join(str(term or "").strip().split())
-        if clean and clean.casefold() not in seen:
-            seen.add(clean.casefold())
-            merged.append(clean)
-    if post_process and post_process.auto_include_glossary_keyterms and str(glossary_text or "").strip():
-        _, canonical_terms = _parse_glossary(glossary_text)
-        for term in canonical_terms[:200]:
-            clean = " ".join(str(term or "").strip().split())
-            if clean and clean.casefold() not in seen:
-                seen.add(clean.casefold())
-                merged.append(clean)
-    return merged
-
-
 def smart_words_to_srt(
     words: list[dict[str, Any]],
     params: ElevenLabsSttParams,
@@ -3606,7 +2690,6 @@ def smart_words_to_srt(
     style: SubtitleStyleConfig | None = None,
     stats_out: dict[str, int] | None = None,
     glossary_text: str = "",
-    extra_keyterms: list[str] | tuple[str, ...] | None = None,
 ) -> str:
     """Layer 3 Smart Vietnamese Splitter + Balanced 1/2-Line Wrapper built directly from word-level timestamps."""
     pp = post_process or PostProcessConfig()
@@ -3618,21 +2701,9 @@ def smart_words_to_srt(
     if pp.collapse_colloquial_repeats:
         tokens = _collapse_colloquial_word_tokens(tokens)
 
-    # Apply explicit Sunny Glossary wrong => right rules BEFORE fuzzy keyterms so explicit rules always win
+    # Apply explicit Sunny Glossary wrong => right rules when enabled
     if pp.apply_sunny_glossary and str(glossary_text or "").strip():
         tokens = _apply_glossary_replacements_to_word_tokens(tokens, glossary_text)
-
-    effective_kts = _merge_reconciliation_keyterms(
-        [*params.keyterms, *(extra_keyterms or [])],
-        post_process=pp,
-        glossary_text=glossary_text,
-    )
-    kt_changes = 0
-    if effective_kts:
-        tokens, kt_changes = _apply_keyterms_to_word_tokens(tokens, effective_kts)
-    if stats_out is not None:
-        stats_out["keyterms_applied"] = kt_changes
-    kt_strict_pairs = _extract_keyterm_strict_pairs(effective_kts)
 
     budget = resolve_subtitle_split_budget(params, style)
     max_lines_lim = budget["max_lines"]
@@ -3642,7 +2713,7 @@ def smart_words_to_srt(
     hard_silence_s = float(params.segment_on_silence_longer_than_s or 0.55)
 
     # Step 1: split into hard utterances at sentence-end punctuation, speaker switches, audio events,
-    # silences, or unpunctuated capitalized Vietnamese sentence starts (never cutting right before a capitalized keyterm!)
+    # silences, or unpunctuated capitalized Vietnamese sentence starts
     utterances: list[list[dict[str, Any]]] = []
     cur_utt: list[dict[str, Any]] = []
     for idx_tok, tok in enumerate(tokens):
@@ -3657,7 +2728,7 @@ def smart_words_to_srt(
         event_boundary = tok["type"] != prev["type"]
         prev_ended_sentence = bool(_SENTENCE_END_RE.search(prev["text"]))
         vi_cap_boundary = False
-        if is_vi and not prev_ended_sentence and not tok.get("is_keyterm"):
+        if is_vi and not prev_ended_sentence:
             next_slice = [tokens[j]["text"] for j in range(idx_tok, min(len(tokens), idx_tok + 3))]
             if _is_vi_sentence_boundary_between(prev["text"], next_slice):
                 tok_norm = _vi_norm_word(tok["text"])
@@ -3715,7 +2786,6 @@ def smart_words_to_srt(
             speaker_prefix=spk_prefix,
             is_vi=is_vi,
             max_lines=max_lines_lim,
-            extra_strict_pairs=kt_strict_pairs,
         )
         groups.extend(segs)
 
@@ -3728,7 +2798,6 @@ def smart_words_to_srt(
         include_speakers=bool(params.include_speakers),
         is_vi=is_vi,
         max_lines=max_lines_lim,
-        extra_strict_pairs=kt_strict_pairs,
     )
 
     # Step 4: Format cues with strict 1-line mode or Balanced 2-Line Wrapper
@@ -3749,7 +2818,6 @@ def smart_words_to_srt(
                 raw_text,
                 max_line_chars,
                 lang="vi" if is_vi else "en",
-                extra_strict_pairs=kt_strict_pairs,
             )
         else:
             wrapped = _wrap_caption_text(raw_text, max_line_chars)
@@ -3777,21 +2845,6 @@ def smart_words_to_srt(
     return format_srt(cues)
 
 
-def _words_start_with_keyterm(
-    words: list[str],
-    compiled_keyterms: list[dict[str, Any]],
-) -> bool:
-    """True when `words` starts with an exact compiled keyterm (prevents false sentence splits before product names)."""
-    if not words or not compiled_keyterms:
-        return False
-    norms = [_split_token_punct(w)[1].casefold() for w in words[:5]]
-    for kt in compiled_keyterms:
-        m = kt["word_count"]
-        if len(norms) >= m and norms[:m] == kt["words_cf"]:
-            return True
-    return False
-
-
 def _split_long_cue_with_flags(
     cue: SrtCue,
     *,
@@ -3800,7 +2853,6 @@ def _split_long_cue_with_flags(
     lang: str = "vi",
     strip_trailing_punctuation: bool = False,
     max_lines: int = 2,
-    keyterms: list[str] | tuple[str, ...] | None = None,
     max_segment_duration_s: float | None = None,
 ) -> tuple[list[tuple[SrtCue, bool]], int]:
     """
@@ -3810,8 +2862,6 @@ def _split_long_cue_with_flags(
     """
     max_lines_lim = 1 if int(max_lines or 2) <= 1 else 2
     eff_seg_cap = max(max_line_chars, min(int(max_seg_chars or max_line_chars * max_lines_lim), max_line_chars * max_lines_lim))
-    compiled_kts = _compile_keyterms(keyterms) if keyterms else []
-    kt_strict_pairs = _extract_keyterm_strict_pairs(keyterms)
     raw_lines = [ln.strip() for ln in str(cue.text or "").splitlines() if ln.strip()]
     if not raw_lines:
         return [], 0
@@ -3847,7 +2897,6 @@ def _split_long_cue_with_flags(
         if (
             is_vi
             and words
-            and not _words_start_with_keyterm(clean_ln_words, compiled_kts)
             and _is_vi_sentence_boundary_between(words[-1], clean_ln_words)
         ):
             hard_break_indices.add(len(words))
@@ -3879,14 +2928,14 @@ def _split_long_cue_with_flags(
     wrapped = (
         flat
         if max_lines_lim == 1 and _line_fits_limit(flat, max_line_chars)
-        else wrap_caption_balanced(flat, max_line_chars, lang=lang, extra_strict_pairs=kt_strict_pairs)
+        else wrap_caption_balanced(flat, max_line_chars, lang=lang)
     )
     w_lines = wrapped.split("\n")
     tears_compound = (
-        (is_vi or bool(kt_strict_pairs))
+        is_vi
         and len(fast_words) >= 4
         and (cue.end_us - cue.start_us) >= 850_000
-        and _lines_tear_strict_compound(w_lines, extra_strict_pairs=kt_strict_pairs)
+        and _lines_tear_strict_compound(w_lines)
     )
     total_dur_s = max(0.2, (cue.end_us - cue.start_us) / 1_000_000.0)
     over_tiktok_dur = bool(
@@ -3985,7 +3034,6 @@ def _split_long_cue_with_flags(
             speaker_prefix=spk_prefix,
             is_vi=is_vi,
             max_lines=max_lines_lim,
-            extra_strict_pairs=kt_strict_pairs,
         )
         groups.extend(segs)
 
@@ -4005,7 +3053,7 @@ def _split_long_cue_with_flags(
         seg_text = (
             seg_raw
             if max_lines_lim == 1
-            else wrap_caption_balanced(seg_raw, max_line_chars, lang=lang, extra_strict_pairs=kt_strict_pairs)
+            else wrap_caption_balanced(seg_raw, max_line_chars, lang=lang)
         )
         if strip_trailing_punctuation:
             seg_lines = [
@@ -4035,7 +3083,6 @@ def _split_long_cue_proportionally(
     lang: str = "vi",
     strip_trailing_punctuation: bool = False,
     max_lines: int = 2,
-    keyterms: list[str] | tuple[str, ...] | None = None,
     max_segment_duration_s: float | None = None,
 ) -> list[SrtCue]:
     """
@@ -4049,7 +3096,6 @@ def _split_long_cue_proportionally(
         lang=lang,
         strip_trailing_punctuation=strip_trailing_punctuation,
         max_lines=max_lines,
-        keyterms=keyterms,
         max_segment_duration_s=max_segment_duration_s,
     )
     return [c for c, _ in items]
@@ -4065,10 +3111,9 @@ def _enforce_two_line_safe_cues(
     max_snap_gap_s: float = 0.20,
     strip_trailing_punctuation: bool = False,
     max_lines: int = 2,
-    keyterms: list[str] | tuple[str, ...] | None = None,
     max_segment_duration_s: float | None = None,
 ) -> str:
-    """Split any cue that grew beyond max_lines (1 or 2) or safe visual width (e.g. after glossary/keyterm expansion)."""
+    """Split any cue that grew beyond max_lines (1 or 2) or safe visual width."""
     max_lines_lim = 1 if int(max_lines or 2) <= 1 else 2
     eff_seg_cap = max(max_line_chars, min(int(max_seg_chars or max_line_chars * max_lines_lim), max_line_chars * max_lines_lim))
     cues = parse_srt(srt_text)
@@ -4086,7 +3131,6 @@ def _enforce_two_line_safe_cues(
                 lang=lang,
                 strip_trailing_punctuation=strip_trailing_punctuation,
                 max_lines=max_lines_lim,
-                keyterms=keyterms,
                 max_segment_duration_s=max_segment_duration_s,
             )
             if len(parts) != 1 or parts[0].text != cue.text:
@@ -4109,7 +3153,6 @@ def post_process_srt(
     *,
     max_chars_per_line: int | None = None,
     lang: str = "vi",
-    keyterms: list[str] | tuple[str, ...] | None = None,
     max_lines: int = 2,
 ) -> tuple[str, dict[str, Any]]:
     max_lines_lim = 1 if int(max_lines or 2) <= 1 else 2
@@ -4118,18 +3161,12 @@ def post_process_srt(
         return srt_text, {
             "cue_count": 0,
             "glossary_applied_cues": 0,
-            "keyterms_applied_cues": 0,
             "punctuation_stripped_lines": 0,
             "inner_punctuation_cleaned_lines": 0,
             "repeats_collapsed_cues": 0,
             "gaps_snapped": 0,
         }
-    effective_kts = _merge_reconciliation_keyterms(
-        keyterms, post_process=post_process, glossary_text=glossary_text
-    )
-    kt_strict_pairs = _extract_keyterm_strict_pairs(effective_kts)
     glossary_applied = 0
-    keyterms_applied = 0
     punct_stripped = 0
     inner_punct_cleaned = 0
     repeats_collapsed = 0
@@ -4142,7 +3179,7 @@ def post_process_srt(
                 repeats_collapsed += 1
             raw_text = after_rep
 
-        # Apply Sunny Glossary first (explicit wrong => right rules)
+        # Apply Sunny Glossary (explicit wrong => right rules) when enabled
         gloss_lines: list[str] = []
         cue_glossary_changed = False
         for line in raw_text.splitlines():
@@ -4157,13 +3194,6 @@ def post_process_srt(
         if cue_glossary_changed:
             glossary_applied += 1
         cue_body = "\n".join(gloss_lines) if gloss_lines else raw_text
-
-        # Apply priority Keyterms reconciliation & capitalization across full cue (handles multi-word terms across line breaks)
-        if effective_kts and cue_body.strip():
-            after_kt, kt_hits = apply_keyterms_correction(cue_body, effective_kts)
-            if kt_hits > 0 and after_kt != cue_body:
-                keyterms_applied += 1
-                cue_body = after_kt
 
         new_lines: list[str] = []
         for line in cue_body.splitlines():
@@ -4190,9 +3220,7 @@ def post_process_srt(
         if max_chars_per_line and max_lines_lim == 1:
             final_text = " ".join(final_text.split())
         elif max_chars_per_line and post_process.balanced_two_line_wrap:
-            final_text = wrap_caption_balanced(
-                final_text, max_chars_per_line, lang=lang, extra_strict_pairs=kt_strict_pairs
-            )
+            final_text = wrap_caption_balanced(final_text, max_chars_per_line, lang=lang)
         elif max_chars_per_line:
             final_text = _wrap_caption_text(final_text, max_chars_per_line)
         if max_chars_per_line and post_process.strip_trailing_punctuation:
@@ -4218,7 +3246,6 @@ def post_process_srt(
     return format_srt(processed), {
         "cue_count": len(processed),
         "glossary_applied_cues": glossary_applied,
-        "keyterms_applied_cues": keyterms_applied,
         "punctuation_stripped_lines": punct_stripped,
         "inner_punctuation_cleaned_lines": inner_punct_cleaned,
         "repeats_collapsed_cues": repeats_collapsed,
@@ -4413,7 +3440,6 @@ def resplit_srt_cues(
     glossary_text: str = "",
     lang: str = "vi",
     max_lines: int = 2,
-    keyterms: list[str] | tuple[str, ...] | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """Fallback local re-splitter when cached words[] are unavailable: splits long cues, merges tiny orphans, wraps cleanly."""
     cues = normalize_srt_cues(parse_srt(srt_text))
@@ -4423,7 +3449,6 @@ def resplit_srt_cues(
             "split_cues": 0,
             "merged_orphans": 0,
             "repaired_compounds": 0,
-            "keyterms_applied_cues": 0,
         }
 
     max_lines_lim = 1 if int(max_lines or 2) <= 1 else 2
@@ -4438,13 +3463,8 @@ def resplit_srt_cues(
     eff_dur_s = float(max_segment_duration_s or auto_dur_s)
     eff_dur_us = max(500_000, round(eff_dur_s * 1_000_000))
     is_vi = not lang or lang.lower().startswith("vi")
-    effective_kts = _merge_reconciliation_keyterms(
-        keyterms, post_process=post_process, glossary_text=glossary_text
-    )
-    compiled_kts = _compile_keyterms(effective_kts) if effective_kts else []
-    kt_strict_pairs = _extract_keyterm_strict_pairs(effective_kts)
 
-    # 1. Clean text, apply glossary + keyterms & collapse repeats per cue first, deferring trailing period/comma stripping
+    # 1. Clean text, apply glossary & collapse repeats per cue first, deferring trailing period/comma stripping
     #    and gap snapping until Step 2 (where sentence-end flags are extracted before stripping) and Step 5 (gap snapping).
     pre_pp = post_process.model_copy(
         update={
@@ -4458,7 +3478,6 @@ def resplit_srt_cues(
         pre_pp,
         glossary_text,
         lang=lang,
-        keyterms=effective_kts,
         max_lines=max_lines_lim,
     )
     cues = normalize_srt_cues(parse_srt(cleaned_srt))
@@ -4479,7 +3498,6 @@ def resplit_srt_cues(
                 post_process.strip_trailing_punctuation or post_process.clean_inner_punctuation
             ),
             max_lines=max_lines_lim,
-            keyterms=effective_kts,
             max_segment_duration_s=eff_dur_s,
         )
         punct_stripped += local_stripped
@@ -4538,18 +3556,15 @@ def resplit_srt_cues(
             # Never glue a lowercase tail word forward onto a capitalized Vietnamese sentence start
             a_words = body_a.split()
             b_words = body_b.split()
-            b_starts_kt = _words_start_with_keyterm(b_words, compiled_kts)
             if (
                 is_vi
                 and a_words
                 and b_words
-                and not b_starts_kt
                 and _is_vi_sentence_boundary_between(a_words[-1], b_words)
             ):
                 return None, 9999.0
             if (
                 is_vi
-                and not b_starts_kt
                 and len(a_words) == 1
                 and _starts_with_upper(a_words[0])
                 and len(b_words) >= 2
@@ -4569,7 +3584,7 @@ def resplit_srt_cues(
             wrapped = (
                 comb
                 if max_lines_lim == 1
-                else wrap_caption_balanced(comb, eff_line, lang=lang, extra_strict_pairs=kt_strict_pairs)
+                else wrap_caption_balanced(comb, eff_line, lang=lang)
             )
             w_lines = wrapped.split("\n")
             if len(w_lines) > max_lines_lim or any(not _line_fits_limit(ln, eff_line) for ln in w_lines):
@@ -4588,14 +3603,14 @@ def resplit_srt_cues(
             p_words = p_body.split()
             n_words = n_body.split()
             joins_prev_cmp = bool(
-                (is_vi or kt_strict_pairs)
+                is_vi
                 and p_words
-                and _is_vi_strict_compound(p_words[-1], words[0], extra_strict_pairs=kt_strict_pairs)
+                and _is_vi_strict_compound(p_words[-1], words[0])
             )
             joins_next_cmp = bool(
-                (is_vi or kt_strict_pairs)
+                is_vi
                 and n_words
-                and _is_vi_strict_compound(words[-1], n_words[0], extra_strict_pairs=kt_strict_pairs)
+                and _is_vi_strict_compound(words[-1], n_words[0])
             )
             if joins_prev_cmp and not joins_next_cmp:
                 merge_prev = True
@@ -4639,7 +3654,7 @@ def resplit_srt_cues(
             ended_flags.pop(i)
             merged_orphans += 1
 
-    # 4. Repair strict 2-word Vietnamese compounds & multi-word keyterms torn across adjacent tiny-gap cue boundaries
+    # 4. Repair strict 2-word Vietnamese compounds torn across adjacent tiny-gap cue boundaries
     split_list, repaired_compounds = _repair_torn_cross_cue_compounds(
         split_list,
         max_line_chars=eff_line,
@@ -4648,7 +3663,6 @@ def resplit_srt_cues(
         lang=lang,
         ended_flags=ended_flags,
         max_lines=max_lines_lim,
-        extra_strict_pairs=kt_strict_pairs,
     )
 
     # 5. Strip any remaining line-end '.' / ',' after merging/repair, drop empty punctuation-only cues,
@@ -4673,9 +3687,7 @@ def resplit_srt_cues(
             else:
                 new_text = "\n".join(new_lines)
                 if cue_changed and max_lines_lim >= 2 and post_process.balanced_two_line_wrap:
-                    rewrapped = wrap_caption_balanced(
-                        new_text, eff_line, lang=lang, extra_strict_pairs=kt_strict_pairs
-                    )
+                    rewrapped = wrap_caption_balanced(new_text, eff_line, lang=lang)
                     if len(rewrapped.splitlines()) <= max_lines_lim:
                         new_text = rewrapped
             cleaned_cues.append(
@@ -4737,9 +3749,6 @@ def auto_fit_srt_for_tiktok(
         max_lines=max_lines_lim,
     )
 
-    effective_kts = _merge_reconciliation_keyterms(
-        stt.keyterms, post_process=pp, glossary_text=glossary_text
-    )
     source = "srt_cues"
     if prefer_words and words:
         fit_params = stt.model_copy(
@@ -4759,7 +3768,6 @@ def auto_fit_srt_for_tiktok(
             style=fit_style,
             stats_out=smart_stats,
             glossary_text=glossary_text,
-            extra_keyterms=effective_kts,
         )
         fitted_srt, stats = post_process_srt(
             rebuilt,
@@ -4767,13 +3775,8 @@ def auto_fit_srt_for_tiktok(
             glossary_text,
             max_chars_per_line=target_line_chars,
             lang=lang,
-            keyterms=effective_kts,
             max_lines=max_lines_lim,
         )
-        if smart_stats.get("keyterms_applied"):
-            stats["keyterms_applied_cues"] = int(stats.get("keyterms_applied_cues", 0)) + int(
-                smart_stats["keyterms_applied"]
-            )
         fitted_srt = _enforce_two_line_safe_cues(
             fitted_srt,
             max_line_chars=target_line_chars,
@@ -4783,7 +3786,6 @@ def auto_fit_srt_for_tiktok(
             max_snap_gap_s=fit_pp.max_snap_gap_s,
             strip_trailing_punctuation=fit_pp.strip_trailing_punctuation,
             max_lines=max_lines_lim,
-            keyterms=effective_kts,
             max_segment_duration_s=target_dur_s,
         )
         source = "cached_words"
@@ -4798,7 +3800,6 @@ def auto_fit_srt_for_tiktok(
             glossary_text=glossary_text,
             lang=lang,
             max_lines=max_lines_lim,
-            keyterms=effective_kts,
         )
 
     after_safety = analyze_srt_tiktok_safety(
@@ -4860,10 +3861,6 @@ def words_to_srt(
     if not tokens:
         return ""
 
-    if params.keyterms:
-        tokens, _ = _apply_keyterms_to_word_tokens(tokens, params.keyterms)
-    kt_strict_pairs = _extract_keyterm_strict_pairs(params.keyterms)
-
     cues: list[SrtCue] = []
     buf: list[dict[str, Any]] = []
 
@@ -4881,9 +3878,7 @@ def words_to_srt(
         if max_lines_lim == 1:
             wrapped = raw_text
         else:
-            wrapped = wrap_caption_balanced(
-                raw_text, max_line_chars, lang=lang, extra_strict_pairs=kt_strict_pairs
-            )
+            wrapped = wrap_caption_balanced(raw_text, max_line_chars, lang=lang)
         cues.append(
             SrtCue(
                 index=len(cues) + 1,
@@ -4900,9 +3895,7 @@ def words_to_srt(
         txt = f"{_buf_prefix(items)}{_join_word_tokens(items)}"
         if max_lines_lim == 1:
             return _line_fits_limit(txt, max_line_chars)
-        wrapped_cand = wrap_caption_balanced(
-            txt, max_line_chars, lang=lang, extra_strict_pairs=kt_strict_pairs
-        )
+        wrapped_cand = wrap_caption_balanced(txt, max_line_chars, lang=lang)
         w_lines = wrapped_cand.split("\n")
         return (
             len(txt) <= max_seg_chars
@@ -4933,23 +3926,7 @@ def words_to_srt(
             or gap >= silence_gap_s
             or (prev_sentence_end and len(cur_text) >= max(12, max_seg_chars // 2))
         ):
-            # Avoid tearing a multi-word keyterm across cues when moving its prefix to the next cue fits safely
-            carry: list[dict[str, Any]] = []
-            tok_kt_grp = tok.get("keyterm_group")
-            if (
-                not speaker_changed
-                and tok_kt_grp
-                and buf[-1].get("keyterm_group") == tok_kt_grp
-            ):
-                kt_start = len(buf) - 1
-                while kt_start > 0 and buf[kt_start - 1].get("keyterm_group") == tok_kt_grp:
-                    kt_start -= 1
-                if kt_start > 0 and _items_fit_budget([*buf[kt_start:], tok]):
-                    carry = buf[kt_start:]
-                    del buf[kt_start:]
             flush()
-            if carry:
-                buf.extend(carry)
         buf.append(tok)
     flush()
     return format_srt(cues)
@@ -6399,8 +5376,6 @@ def compute_audio_peaks(audio_path: Path, buckets: int = 180) -> list[float]:
 
 def build_elevenlabs_multipart_fields(
     params: ElevenLabsSttParams,
-    *,
-    extra_keyterms: list[str] | None = None,
 ) -> tuple[list[tuple[str, str]], dict[str, Any]]:
     """Build exact multipart form-data fields and canonical cache signature dict."""
     fields: list[tuple[str, str]] = [("model_id", params.model_id)]
@@ -6422,24 +5397,11 @@ def build_elevenlabs_multipart_fields(
         fields.append(("seed", str(params.seed)))
     fields.append(("use_multi_channel", "true" if params.use_multi_channel else "false"))
 
-    # Merge keyterms (scribe_v2 / scribe_v3 feature; enforce <= 5 words / <= 50 chars / <= 1000 items)
+    # Scribe v3 exclusive parameters (numbers_format & secondary_language_codes)
+    # Keyterms & entity_detection have been removed (never transmitted to ElevenLabs).
     supports_v2_plus = params.model_id in {"scribe_v2", "scribe_v2_medical", "scribe_v3"}
     is_v3 = params.model_id == "scribe_v3"
 
-    merged_keyterms: list[str] = []
-    seen_kt: set[str] = set()
-    for term in [*params.keyterms, *(extra_keyterms or [])]:
-        clean = _sanitize_elevenlabs_keyterm(term)
-        if clean and clean.casefold() not in seen_kt:
-            seen_kt.add(clean.casefold())
-            merged_keyterms.append(clean)
-            if len(merged_keyterms) >= 1000:
-                break
-    if supports_v2_plus and merged_keyterms:
-        for term in merged_keyterms:
-            fields.append(("keyterms", term))
-
-    # Scribe v3 exclusive parameters (numbers_format & secondary_language_codes)
     effective_sec_langs: list[str] = []
     if is_v3:
         if params.numbers_format in {"digits", "words"}:
@@ -6452,20 +5414,7 @@ def build_elevenlabs_multipart_fields(
         for code in effective_sec_langs:
             fields.append(("secondary_language_codes", code))
 
-    # Entity detection (scribe_v2 / scribe_v3 feature)
     ent_tokens: list[str] = []
-    if supports_v2_plus and params.entity_detection:
-        if params.entity_detection.casefold() == "all":
-            fields.append(("entity_detection", "all"))
-            ent_tokens = ["all"]
-        else:
-            ent_tokens = [
-                tok.strip()
-                for tok in re.split(r"[\r\n,]+", params.entity_detection)
-                if tok.strip()
-            ]
-            for tok in ent_tokens:
-                fields.append(("entity_detection", tok))
 
     srt_export_cfg: dict[str, Any] = {
         "format": "srt",
@@ -6515,7 +5464,6 @@ def build_elevenlabs_multipart_fields(
         "temperature": params.temperature,
         "seed": params.seed,
         "use_multi_channel": params.use_multi_channel,
-        "keyterms": merged_keyterms if supports_v2_plus else [],
         "entity_detection": ent_tokens if supports_v2_plus else [],
         "srt_format": srt_export_cfg,
         "request_server_srt": can_request_server_srt,
@@ -6677,14 +5625,11 @@ class ElevenLabsSttClient:
         audio_sha256: str,
         params: ElevenLabsSttParams,
         *,
-        extra_keyterms: list[str] | None = None,
         bypass_cache: bool = False,
         api_key: str | None = None,
         timeout: tuple[int, int] = (15, 300),
     ) -> dict[str, Any]:
-        fields, canonical_params = build_elevenlabs_multipart_fields(
-            params, extra_keyterms=extra_keyterms
-        )
+        fields, canonical_params = build_elevenlabs_multipart_fields(params)
         cache_key = compute_stt_cache_key(audio_sha256, canonical_params)
         cache_file = self._cache_path(cache_key)
 
@@ -6970,6 +5915,7 @@ def insert_srt_into_draft(
     replace_track_id: str = "",
     always_new_track: bool = True,
     max_lines: int = 2,
+    cue_spans: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """
     Backup draft_content.json, save .srt into draft_dir, and add a NEW CapCut text track
@@ -7051,7 +5997,27 @@ def insert_srt_into_draft(
     script.add_track(library.TrackType.text, final_track_name, absolute_index=max_text_render_idx)
 
     ss = style.shadow_settings or SubtitleShadowSettings()
+    span_lookup = cue_spans if isinstance(cue_spans, dict) else {}
     for cue in cues:
+        border_obj = (
+            library.TextBorder(
+                color=rgb(style.border_color),
+                width=style.border_width,
+            )
+            if style.border_width > 0
+            else None
+        )
+        shadow_obj = (
+            library.TextShadow(
+                alpha=ss.opacity_percent / 100.0,
+                color=rgb(ss.color or "#000000"),
+                diffuse=ss.blur,
+                distance=ss.distance,
+                angle=ss.angle,
+            )
+            if style.shadow
+            else None
+        )
         seg = library.TextSegment(
             cue.text,
             library.Timerange(cue.start_us, cue.duration_us),
@@ -7069,22 +6035,23 @@ def insert_srt_into_draft(
                 transform_x=style.x_percent / 50.0,
                 transform_y=style.y_percent / 50.0,
             ),
-            border=library.TextBorder(
-                color=rgb(style.border_color),
-                width=style.border_width,
-            )
-            if style.border_width > 0
-            else None,
-            shadow=library.TextShadow(
-                alpha=ss.opacity_percent / 100.0,
-                color=rgb(ss.color or "#000000"),
-                diffuse=ss.blur,
-                distance=ss.distance,
-                angle=ss.angle,
-            )
-            if style.shadow
-            else None,
+            border=border_obj,
+            shadow=shadow_obj,
         )
+        raw_spans = span_lookup.get(str(cue.index)) or span_lookup.get(cue.index)  # type: ignore[arg-type]
+        if raw_spans:
+            multi_styles = build_capcut_multicolor_styles(
+                cue.text,
+                raw_spans,
+                base_color_hex=style.color,
+                size=style.size,
+                bold=style.bold,
+                border_json=border_obj.export_json() if border_obj is not None else None,
+                shadow_json=shadow_obj.export_json() if shadow_obj is not None else None,
+            )
+            if multi_styles:
+                seg.extra_styles = multi_styles
+                seg.use_extra_styles_only = True
         script.add_segment(seg, final_track_name)
 
     generated = json.loads(script.dumps())
@@ -7229,11 +6196,14 @@ class ElevenLabsSttService:
         self.preview_dir = (self.root / "preview_audio").resolve()
         self.preview_dir.mkdir(parents=True, exist_ok=True)
         self.words_index_path = self.root / "draft_words_index.json"
+        self.workspace_prefs_path = self.root / "workspace_prefs.json"
         self._jobs: dict[str, dict[str, Any]] = {}
         self._lock = threading.RLock()
         self._quota_cache: dict[str, Any] | None = None
         self._quota_cache_ts: float = 0.0
         self._quota_cache_fp: str = ""
+        self._openai_models_cache: list[dict[str, str]] | None = None
+        self._openai_key_live_state: dict[str, Any] = {}
 
     def _load_words_index(self) -> dict[str, Any]:
         if self.words_index_path.is_file():
@@ -7521,6 +6491,133 @@ class ElevenLabsSttService:
             "message": "Đã xóa khóa ElevenLabs khỏi Windows Credential Manager.",
         }
 
+    def openai_key_status(self) -> dict[str, Any]:
+        base = openai_key_status()
+        with self._lock:
+            live_state = dict(self._openai_key_live_state) if base.get("configured_anywhere") else {}
+        if live_state:
+            base.update(live_state)
+        return base
+
+    def refresh_openai_models(self, raw_key: str = "") -> dict[str, Any]:
+        catalog = list_available_gpt_srt_models(api_key=raw_key, fetch_live=True)
+        live_state: dict[str, Any] = {}
+        if catalog.get("key_expired"):
+            live_state = {"expired": True, "live_verified": False, "live_error": catalog.get("live_error", "")}
+        elif catalog.get("live_ok"):
+            live_state = {"expired": False, "live_verified": True, "live_error": ""}
+        elif catalog.get("live_error"):
+            live_state = {"live_error": catalog.get("live_error", "")}
+        if not raw_key.strip():
+            with self._lock:
+                self._openai_key_live_state = live_state
+                if catalog.get("live_ok") and catalog.get("models"):
+                    self._openai_models_cache = list(catalog["models"])
+        key_st = {**openai_key_status(), **live_state}
+        return {
+            **catalog,
+            "openai_key": key_st,
+            "gpt_models": catalog["models"],
+        }
+
+    def save_openai_key(self, raw_key: str) -> dict[str, Any]:
+        CredentialStore().write("OPENAI_API_KEY", raw_key)
+        catalog = list_available_gpt_srt_models(api_key=raw_key, fetch_live=True)
+        live_state: dict[str, Any] = {}
+        if catalog.get("key_expired"):
+            live_state = {"expired": True, "live_verified": False, "live_error": catalog.get("live_error", "")}
+            msg = f"Đã lưu khóa nhưng OpenAI báo hết hạn: {catalog['live_error']}"
+        elif catalog.get("live_ok"):
+            live_state = {"expired": False, "live_verified": True, "live_error": ""}
+            msg = f"Đã lưu khóa OpenAI API & tải {catalog['live_count']} model GPT mới nhất từ OpenAI!"
+        elif catalog.get("live_error"):
+            live_state = {"live_error": catalog.get("live_error", "")}
+            msg = f"Đã lưu khóa OpenAI API (lưu ý kiểm tra: {catalog['live_error']})"
+        else:
+            msg = "Đã lưu khóa OpenAI API (dùng chung toàn hệ thống) vào Windows Credential Manager!"
+        with self._lock:
+            self._openai_key_live_state = live_state
+            self._openai_models_cache = list(catalog["models"]) if catalog.get("live_ok") else None
+        key_st = self.openai_key_status()
+        return {
+            "ok": True,
+            "openai_key": key_st,
+            "gpt_models": catalog["models"],
+            "live_ok": catalog.get("live_ok", False),
+            "key_expired": catalog.get("key_expired", False),
+            "live_error": catalog.get("live_error", ""),
+            "message": msg,
+        }
+
+    def delete_openai_key(self) -> dict[str, Any]:
+        CredentialStore().delete("OPENAI_API_KEY")
+        with self._lock:
+            self._openai_key_live_state = {}
+            self._openai_models_cache = None
+        return {
+            "ok": True,
+            "openai_key": self.openai_key_status(),
+            "gpt_models": list_available_gpt_srt_models(fetch_live=False)["models"],
+            "message": "Đã xóa khóa OpenAI API khỏi Windows Credential Manager.",
+        }
+
+    def load_workspace_prefs(self) -> dict[str, Any]:
+        with self._lock:
+            if self.workspace_prefs_path.is_file():
+                try:
+                    raw = json.loads(self.workspace_prefs_path.read_text(encoding="utf-8"))
+                    if isinstance(raw, dict):
+                        return raw
+                except (OSError, ValueError):
+                    pass
+            return {}
+
+    def save_workspace_prefs(self, patch: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(patch, dict):
+            return self.load_workspace_prefs()
+        with self._lock:
+            current = self.load_workspace_prefs()
+            allowed_scalar = {
+                "ui_theme",
+                "aura_element",
+                "active_mode",
+                "active_profile_id",
+                "editor_view",
+                "folder_path",
+                "bypass_cache",
+                "always_new_track",
+                "playback_rate",
+                "adv_open",
+                "auto_follow",
+            }
+            for k in allowed_scalar:
+                if k in patch:
+                    val = patch[k]
+                    if isinstance(val, str):
+                        current[k] = val[:400]
+                    elif isinstance(val, (bool, int, float)):
+                        current[k] = val
+            if isinstance(patch.get("working_config"), dict):
+                wc = patch["working_config"]
+                sanitized_wc: dict[str, Any] = {}
+                if isinstance(wc.get("stt"), dict):
+                    sanitized_wc["stt"] = ElevenLabsSttParams.model_validate(wc["stt"]).model_dump()
+                if isinstance(wc.get("post_process"), dict):
+                    sanitized_wc["post_process"] = PostProcessConfig.model_validate(wc["post_process"]).model_dump()
+                if isinstance(wc.get("style"), dict):
+                    sanitized_wc["style"] = SubtitleStyleConfig.model_validate(wc["style"]).model_dump()
+                if isinstance(wc.get("audio_export"), dict):
+                    sanitized_wc["audio_export"] = AudioExportConfig.model_validate(wc["audio_export"]).model_dump()
+                if isinstance(wc.get("ai_review"), dict):
+                    sanitized_wc["ai_review"] = AiReviewConfig.model_validate(wc["ai_review"]).model_dump()
+                if sanitized_wc:
+                    prev_wc = current.get("working_config") if isinstance(current.get("working_config"), dict) else {}
+                    current["working_config"] = {**prev_wc, **sanitized_wc}
+            current["updated_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+            self.root.mkdir(parents=True, exist_ok=True)
+            write_json(self.workspace_prefs_path, current)
+            return deepcopy(current)
+
     def check_key_and_quota(
         self, *, raw_key: str = "", force: bool = True
     ) -> dict[str, Any]:
@@ -7636,14 +6733,13 @@ class ElevenLabsSttService:
         return {
             "ok": True,
             "key": self.key_status(),
+            "openai_key": self.openai_key_status(),
+            "gpt_models": list(self._openai_models_cache) if self._openai_models_cache else list_available_gpt_srt_models(fetch_live=False)["models"],
             "active_profile_id": prof_data["active_profile_id"],
             "profiles": prof_data["profiles"],
+            "workspace_prefs": self.load_workspace_prefs(),
             "fonts": self.available_fonts(),
             "default_capcut_drafts_dir": default_dir,
-            "sunny_glossary_line_count": len(
-                [ln for ln in glossary.splitlines() if ln.strip() and not ln.strip().startswith("#")]
-            ),
-            "sunny_glossary_canonical_count": len(canonical_terms),
             "ffmpeg_ready": bool(shutil.which("ffmpeg")),
             "ffprobe_ready": bool(shutil.which("ffprobe")),
             "recent_jobs": [self._public_job(j) for j in recent_jobs],
@@ -7693,15 +6789,17 @@ class ElevenLabsSttService:
         post_process: PostProcessConfig,
         style: SubtitleStyleConfig,
         audio_export: AudioExportConfig,
+        ai_review: AiReviewConfig | None = None,
         bypass_cache: bool = False,
         on_step=None,
     ) -> dict[str, Any]:
         draft_dir = assert_writable_draft_path(Path(draft_path))
-        glossary_text = self._get_sunny_glossary()
-        extra_keyterms: list[str] = []
-        if post_process.auto_include_glossary_keyterms and glossary_text.strip():
-            _, canonical_terms = _parse_glossary(glossary_text)
-            extra_keyterms = canonical_terms[:200]
+        # Sunny Dictionary has been removed from the Tạo SRT tab (replaced by AI Agent GPT Highlighting)
+        glossary_text = ""
+        post_process = post_process.model_copy(
+            update={"apply_sunny_glossary": False}
+        )
+        eff_ai_review = ai_review if ai_review is not None else AiReviewConfig()
 
         if on_step:
             on_step("exporting_audio", "Đang xuất audio giọng nói từ Draft CapCut…")
@@ -7720,7 +6818,6 @@ class ElevenLabsSttService:
                 Path(export_info["audio_path"]),
                 export_info["audio_sha256"],
                 stt_params,
-                extra_keyterms=extra_keyterms,
                 bypass_cache=bypass_cache,
             )
             if not stt_res.get("cache_hit"):
@@ -7755,9 +6852,6 @@ class ElevenLabsSttService:
                     or valid_words_count >= max(2, int(raw_word_total * 0.75))
                 )
             )
-            effective_kts = _merge_reconciliation_keyterms(
-                stt_params.keyterms, post_process=post_process, glossary_text=glossary_text
-            )
             if use_smart_words:
                 smart_stats: dict[str, int] = {}
                 source_srt = smart_words_to_srt(
@@ -7767,7 +6861,6 @@ class ElevenLabsSttService:
                     style=style,
                     stats_out=smart_stats,
                     glossary_text=glossary_text,
-                    extra_keyterms=extra_keyterms,
                 )
                 effective_srt_source = "smart_vi_words"
                 processed_srt, pp_stats = post_process_srt(
@@ -7776,13 +6869,8 @@ class ElevenLabsSttService:
                     glossary_text,
                     max_chars_per_line=eff_line_chars if (post_process.balanced_two_line_wrap or max_lines_lim == 1) else None,
                     lang=lang,
-                    keyterms=effective_kts,
                     max_lines=max_lines_lim,
                 )
-                if smart_stats.get("keyterms_applied"):
-                    pp_stats["keyterms_applied_cues"] = int(pp_stats.get("keyterms_applied_cues", 0)) + int(
-                        smart_stats["keyterms_applied"]
-                    )
                 if post_process.balanced_two_line_wrap or style.safe_width_protect or max_lines_lim == 1:
                     processed_srt = _enforce_two_line_safe_cues(
                         processed_srt,
@@ -7792,10 +6880,9 @@ class ElevenLabsSttService:
                         snap_short_gaps=post_process.snap_short_gaps,
                         max_snap_gap_s=post_process.max_snap_gap_s,
                         strip_trailing_punctuation=(
-                post_process.strip_trailing_punctuation or post_process.clean_inner_punctuation
-            ),
+                            post_process.strip_trailing_punctuation or post_process.clean_inner_punctuation
+                        ),
                         max_lines=max_lines_lim,
-                        keyterms=effective_kts,
                         max_segment_duration_s=eff_dur_s,
                     )
             elif post_process.smart_vi_split:
@@ -7809,7 +6896,6 @@ class ElevenLabsSttService:
                     glossary_text=glossary_text,
                     lang=lang,
                     max_lines=max_lines_lim,
-                    keyterms=effective_kts,
                 )
                 effective_srt_source = stt_res["srt_source"]
             else:
@@ -7820,7 +6906,6 @@ class ElevenLabsSttService:
                     glossary_text,
                     max_chars_per_line=eff_line_chars if (post_process.balanced_two_line_wrap or max_lines_lim == 1) else None,
                     lang=lang,
-                    keyterms=effective_kts,
                     max_lines=max_lines_lim,
                 )
                 if style.safe_width_protect or max_lines_lim == 1:
@@ -7832,12 +6917,54 @@ class ElevenLabsSttService:
                         snap_short_gaps=post_process.snap_short_gaps,
                         max_snap_gap_s=post_process.max_snap_gap_s,
                         strip_trailing_punctuation=(
-                post_process.strip_trailing_punctuation or post_process.clean_inner_punctuation
-            ),
+                            post_process.strip_trailing_punctuation or post_process.clean_inner_punctuation
+                        ),
                         max_lines=max_lines_lim,
-                        keyterms=effective_kts,
                         max_segment_duration_s=eff_dur_s,
                     )
+
+            cue_spans: dict[str, list[dict[str, Any]]] = {}
+            ai_review_report: dict[str, Any] = {
+                "ran": False,
+                "model": eff_ai_review.gpt_model,
+                "violation_mode": eff_ai_review.violation_mode,
+                "violation_color": eff_ai_review.violation_color,
+                "violation_count": 0,
+                "highlight_enabled": bool(eff_ai_review.highlight_enabled),
+                "highlight_color": eff_ai_review.highlight_color,
+                "highlight_count": 0,
+                "items": [],
+            }
+            if eff_ai_review.is_active():
+                if on_step:
+                    on_step(
+                        "ai_reviewing",
+                        f"AI Agent ({eff_ai_review.gpt_model}) đang rà vi phạm & tô màu câu từ…",
+                    )
+                parsed_cues = normalize_srt_cues(parse_srt(processed_srt))
+                cue_dicts = [
+                    {
+                        "index": c.index,
+                        "start_us": c.start_us,
+                        "end_us": c.end_us,
+                        "text": c.text,
+                    }
+                    for c in parsed_cues
+                ]
+                ai_res = review_cues_with_gpt(cue_dicts, eff_ai_review)
+                if ai_res.get("ran_ai"):
+                    updated_cue_objs = [
+                        SrtCue(
+                            index=int(c["index"]),
+                            start_us=int(c["start_us"]),
+                            end_us=int(c["end_us"]),
+                            text=str(c["text"]),
+                        )
+                        for c in ai_res["cues"]
+                    ]
+                    processed_srt = format_srt(updated_cue_objs)
+                    cue_spans = ai_res.get("cue_spans") or {}
+                    ai_review_report = ai_res.get("report") or ai_review_report
 
             if on_step:
                 on_step("inserting_srt", "Đang backup draft_content.json, lưu .srt & chèn track phụ đề mới…")
@@ -7847,6 +6974,7 @@ class ElevenLabsSttService:
                 style,
                 always_new_track=True,
                 max_lines=max_lines_lim,
+                cue_spans=cue_spans,
             )
 
             # Store preview audio AFTER draft_content.json is updated so its token matches subsequent prepare_preview_audio calls
@@ -7878,7 +7006,9 @@ class ElevenLabsSttService:
             "srt_source": effective_srt_source,
             "language_code": stt_res["language_code"],
             "word_count": stt_res["word_count"],
-            "entities": stt_res.get("entities") or [],
+            "entities": [],
+            "cue_spans": cue_spans,
+            "ai_review_report": ai_review_report,
             "post_process_stats": pp_stats,
             "raw_srt": raw_srt,
             "srt_text": insert_res["srt_text"],
@@ -7930,6 +7060,9 @@ class ElevenLabsSttService:
         )
         audio_export = AudioExportConfig.model_validate(
             {**base_profile.audio_export.model_dump(), **(data.get("audio_export") or {})}
+        )
+        ai_review = AiReviewConfig.model_validate(
+            {**base_profile.ai_review.model_dump(), **(data.get("ai_review") or {})}
         )
         bypass_cache = bool(data.get("bypass_cache", False))
 
@@ -7989,6 +7122,7 @@ class ElevenLabsSttService:
                         post_process=post_process,
                         style=style,
                         audio_export=audio_export,
+                        ai_review=ai_review,
                         bypass_cache=bypass_cache,
                         on_step=_on_step,
                     )
@@ -7996,9 +7130,17 @@ class ElevenLabsSttService:
                         item = self._jobs[job_id]["items"][idx]
                         item["draft_name"] = res["draft_name"]
                         item["status"] = "done"
+                        ai_rep = res.get("ai_review_report") or {}
+                        ai_note = ""
+                        if ai_rep.get("ran"):
+                            ai_note = (
+                                f" · GPT: {int(ai_rep.get('violation_count') or 0)} vi phạm, "
+                                f"{int(ai_rep.get('highlight_count') or 0)} tô màu"
+                            )
                         item["step_message"] = (
                             f"Xong ({res['cue_count']} dòng SRT · "
                             + ("Cache 0 credit" if res["cache_hit"] else "ElevenLabs API mới")
+                            + ai_note
                             + ")"
                         )
                         item["result"] = res
@@ -8050,6 +7192,105 @@ class ElevenLabsSttService:
                 )
             return self._public_job(job)
 
+    def run_ai_review_on_srt(
+        self,
+        data: dict[str, Any],
+        *,
+        http_post_fn=None,
+    ) -> dict[str, Any]:
+        """Run ONLY OpenAI GPT violation review & phrase highlighting on existing SRT (0 ElevenLabs credits)."""
+        draft_path = str(data.get("draft_path") or data.get("draft_dir") or "").strip()
+        srt_text = str(data.get("srt_text") or "")
+        if not srt_text.strip() and draft_path:
+            srt_text, _ = extract_existing_srt_from_draft(draft_path)
+        parsed_cues = normalize_srt_cues(parse_srt(srt_text))
+        if not parsed_cues:
+            raise ElevenLabsSttError(
+                "EMPTY_SRT",
+                "Chưa có nội dung SRT để AI GPT rà soát / tô màu.",
+                400,
+            )
+
+        ai_review = AiReviewConfig.model_validate(data.get("ai_review") or {})
+        if not ai_review.is_active():
+            raise ElevenLabsSttError(
+                "AI_REVIEW_DISABLED",
+                "Hãy bật 'Rà vi phạm TikTok' (Tô đỏ / ***) hoặc '✨ AI Tô màu câu từ' trước khi chạy AI GPT.",
+                400,
+            )
+
+        cue_dicts = [
+            {
+                "index": c.index,
+                "start_us": c.start_us,
+                "end_us": c.end_us,
+                "text": c.text,
+            }
+            for c in parsed_cues
+        ]
+        ai_res = review_cues_with_gpt(
+            cue_dicts,
+            ai_review,
+            api_key=str(data.get("openai_api_key") or "").strip(),
+            http_post_fn=http_post_fn,
+        )
+        updated_cues = [
+            SrtCue(
+                index=int(c["index"]),
+                start_us=int(c["start_us"]),
+                end_us=int(c["end_us"]),
+                text=str(c["text"]),
+            )
+            for c in ai_res["cues"]
+        ]
+        final_srt = format_srt(updated_cues)
+        cue_spans = ai_res.get("cue_spans") or {}
+        report = ai_res.get("report") or {}
+
+        out: dict[str, Any] = {
+            "ok": True,
+            "srt_text": final_srt,
+            "cue_count": len(updated_cues),
+            "cue_spans": cue_spans,
+            "ai_review_report": report,
+            "applied_to_draft": False,
+        }
+        if bool(data.get("apply_to_draft", False)) and draft_path:
+            style = SubtitleStyleConfig.model_validate(data.get("style") or {})
+            replace_track_id = str(data.get("replace_track_id") or "").strip()
+            always_new_track = bool(data.get("always_new_track", False))
+            raw_ml = data.get("max_lines")
+            if raw_ml is None and isinstance(data.get("stt"), dict):
+                raw_ml = data["stt"].get("max_lines")
+            max_lines_lim = 1 if str(raw_ml or "2").strip() == "1" else 2
+            ins = insert_srt_into_draft(
+                draft_path,
+                final_srt,
+                style,
+                replace_track_id=replace_track_id,
+                always_new_track=always_new_track,
+                max_lines=max_lines_lim,
+                cue_spans=cue_spans,
+            )
+            out.update(ins)
+            out["applied_to_draft"] = True
+            out["cue_spans"] = cue_spans
+            out["ai_review_report"] = report
+
+        v_cnt = int(report.get("violation_count") or 0)
+        h_cnt = int(report.get("highlight_count") or 0)
+        mode_lbl = (
+            "che ***"
+            if ai_review.violation_mode == "mask_stars"
+            else ("tô đỏ" if ai_review.violation_mode == "highlight_red" else "tắt")
+        )
+        draft_note = " & đã cập nhật thẳng vào CapCut Draft!" if out["applied_to_draft"] else "."
+        out["message"] = (
+            f"🤖 AI GPT ({ai_review.gpt_model}) đã quét {len(updated_cues)} câu "
+            f"(vi phạm [{mode_lbl}]: {v_cnt} · tô màu: {h_cnt}, 0 điểm ElevenLabs){draft_note}"
+        )
+        return out
+
     def apply_edited_srt(self, data: dict[str, Any]) -> dict[str, Any]:
         draft_path = str(data.get("draft_path") or data.get("draft_dir") or "").strip()
         if not draft_path:
@@ -8063,7 +7304,8 @@ class ElevenLabsSttService:
         if raw_ml is None and isinstance(data.get("stt"), dict):
             raw_ml = data["stt"].get("max_lines")
         max_lines_lim = 1 if str(raw_ml or "2").strip() == "1" else 2
-        return insert_srt_into_draft(
+        raw_spans = data.get("cue_spans") if isinstance(data.get("cue_spans"), dict) else None
+        res = insert_srt_into_draft(
             draft_path,
             srt_text,
             style,
@@ -8071,7 +7313,11 @@ class ElevenLabsSttService:
             replace_track_id=replace_track_id,
             always_new_track=always_new_track,
             max_lines=max_lines_lim,
+            cue_spans=raw_spans,
         )
+        if raw_spans is not None:
+            res["cue_spans"] = raw_spans
+        return res
 
     def resplit_draft_srt(self, data: dict[str, Any]) -> dict[str, Any]:
         """Layer 3 instant 0-credit local re-split from cached words[] (or fallback SRT cues)."""
@@ -8081,9 +7327,11 @@ class ElevenLabsSttService:
         prefer_words = bool(data.get("prefer_words", True))
 
         stt_params = ElevenLabsSttParams.model_validate(data.get("stt") or {})
-        post_process = PostProcessConfig.model_validate(data.get("post_process") or {})
+        post_process = PostProcessConfig.model_validate(data.get("post_process") or {}).model_copy(
+            update={"apply_sunny_glossary": False}
+        )
         style = SubtitleStyleConfig.model_validate(data.get("style") or {})
-        glossary_text = self._get_sunny_glossary()
+        glossary_text = ""
 
         budget = resolve_subtitle_split_budget(stt_params, style)
         max_lines_lim = budget["max_lines"]
@@ -8109,9 +7357,6 @@ class ElevenLabsSttService:
             and (srt_word_total == 0 or valid_cached_words >= max(2, int(srt_word_total * 0.75)))
         )
 
-        effective_kts = _merge_reconciliation_keyterms(
-            stt_params.keyterms, post_process=post_process, glossary_text=glossary_text
-        )
         if words_cover_srt and post_process.smart_vi_split:
             smart_stats: dict[str, int] = {}
             rebuilt = smart_words_to_srt(
@@ -8121,7 +7366,6 @@ class ElevenLabsSttService:
                 style=style,
                 stats_out=smart_stats,
                 glossary_text=glossary_text,
-                extra_keyterms=effective_kts,
             )
             final_srt, stats = post_process_srt(
                 rebuilt,
@@ -8129,13 +7373,8 @@ class ElevenLabsSttService:
                 glossary_text,
                 max_chars_per_line=eff_line_chars if (post_process.balanced_two_line_wrap or max_lines_lim == 1) else None,
                 lang=lang,
-                keyterms=effective_kts,
                 max_lines=max_lines_lim,
             )
-            if smart_stats.get("keyterms_applied"):
-                stats["keyterms_applied_cues"] = int(stats.get("keyterms_applied_cues", 0)) + int(
-                    smart_stats["keyterms_applied"]
-                )
             if post_process.balanced_two_line_wrap or style.safe_width_protect or max_lines_lim == 1:
                 final_srt = _enforce_two_line_safe_cues(
                     final_srt,
@@ -8145,10 +7384,9 @@ class ElevenLabsSttService:
                     snap_short_gaps=post_process.snap_short_gaps,
                     max_snap_gap_s=post_process.max_snap_gap_s,
                     strip_trailing_punctuation=(
-                post_process.strip_trailing_punctuation or post_process.clean_inner_punctuation
-            ),
+                        post_process.strip_trailing_punctuation or post_process.clean_inner_punctuation
+                    ),
                     max_lines=max_lines_lim,
-                    keyterms=effective_kts,
                     max_segment_duration_s=eff_dur_s,
                 )
             source = "cached_words"
@@ -8159,7 +7397,6 @@ class ElevenLabsSttService:
                     "max_characters_per_line": eff_line_chars,
                     "max_segment_chars": eff_seg_chars,
                     "max_segment_duration_s": eff_dur_s,
-                    "keyterms": effective_kts,
                 }
             )
             rebuilt = words_to_srt(cached_words, basic_params, style=style)
@@ -8169,7 +7406,6 @@ class ElevenLabsSttService:
                 glossary_text,
                 max_chars_per_line=eff_line_chars if (post_process.balanced_two_line_wrap or max_lines_lim == 1) else None,
                 lang=lang,
-                keyterms=effective_kts,
                 max_lines=max_lines_lim,
             )
             if style.safe_width_protect or max_lines_lim == 1:
@@ -8181,10 +7417,9 @@ class ElevenLabsSttService:
                     snap_short_gaps=post_process.snap_short_gaps,
                     max_snap_gap_s=post_process.max_snap_gap_s,
                     strip_trailing_punctuation=(
-                post_process.strip_trailing_punctuation or post_process.clean_inner_punctuation
-            ),
+                        post_process.strip_trailing_punctuation or post_process.clean_inner_punctuation
+                    ),
                     max_lines=max_lines_lim,
-                    keyterms=effective_kts,
                     max_segment_duration_s=eff_dur_s,
                 )
             source = "cached_words_basic"
@@ -8206,7 +7441,6 @@ class ElevenLabsSttService:
                 glossary_text=glossary_text,
                 lang=lang,
                 max_lines=max_lines_lim,
-                keyterms=effective_kts,
             )
             source = "srt_cues"
 
@@ -8239,9 +7473,11 @@ class ElevenLabsSttService:
         prefer_words = bool(data.get("prefer_words", False))
 
         stt_params = ElevenLabsSttParams.model_validate(data.get("stt") or {})
-        post_process = PostProcessConfig.model_validate(data.get("post_process") or {})
+        post_process = PostProcessConfig.model_validate(data.get("post_process") or {}).model_copy(
+            update={"apply_sunny_glossary": False}
+        )
         style = SubtitleStyleConfig.model_validate(data.get("style") or {})
-        glossary_text = self._get_sunny_glossary()
+        glossary_text = ""
 
         cached_words: list[dict[str, Any]] = []
         if prefer_words:

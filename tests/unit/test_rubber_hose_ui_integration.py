@@ -219,8 +219,19 @@ with sync_playwright() as p:
     page.wait_for_function("() => !document.getElementById('modePane_srt').hidden", timeout=10000)
     page.wait_for_timeout(150)
     out["tab3_sync"] = page.evaluate("""() => {
-        // Max lines radio: switch to 1 line then back to 2 lines
+        // Max lines radio: verify side-by-side 2-column horizontal cards filling full width + switch 1 <-> 2 lines
         const mlRadio = document.getElementById('rhMaxLinesRadio');
+        const mlSlotRect = document.getElementById('rhMaxLinesRadioSlot').getBoundingClientRect();
+        const mlRect = mlRadio.getBoundingClientRect();
+        const mlLabels = mlRadio.shadowRoot.querySelectorAll('label');
+        const mlL0 = mlLabels[0].getBoundingClientRect();
+        const mlL1 = mlLabels[1].getBoundingClientRect();
+        const maxLinesHoriz = {
+            widthRatio: mlSlotRect.width > 0 ? mlRect.width / mlSlotRect.width : 0,
+            sideBySide: mlL1.left > mlL0.right - 2 && Math.abs(mlL1.top - mlL0.top) <= 4,
+            label0W: mlL0.width,
+            label1W: mlL1.width,
+        };
         mlRadio.shadowRoot.querySelectorAll('input[type="radio"]')[0].click();
         const activeAfter1 = document.getElementById('elsttMaxLinesBar').dataset.activeLines;
         mlRadio.shadowRoot.querySelectorAll('input[type="radio"]')[1].click();
@@ -244,10 +255,10 @@ with sync_playwright() as p:
         const filmZ = parseInt(getComputedStyle(document.querySelector('.rh-film-grain')).zIndex || '0', 10);
         const pvZ = parseInt(getComputedStyle(document.getElementById('elsttCapcutPreviewBox')).zIndex || '0', 10);
 
-        // Verify ALL 14 Tab 3 <hose-input> fountain-pen fields exist & 2-way sync, and removed Draft controls are gone
+        // Verify ALL 13 Tab 3 <hose-input> fountain-pen fields exist & 2-way sync, and removed Draft + Keyterms controls are gone
         const tab3InputIds = [
             'rhProfileNameInput', 'rhApiKeyInput',
-            'rhLangInput', 'rhSecondaryLangsInput', 'rhKeytermsInput',
+            'rhLangInput', 'rhSecondaryLangsInput',
             'rhNumSpeakersInput', 'rhStyleSizeInput', 'rhStyleBorderWidthInput',
             'rhShadowHexInput', 'rhShadowOpacityInput', 'rhShadowBlurInput',
             'rhShadowDistanceInput', 'rhShadowAngleInput', 'rhActiveCueInput',
@@ -257,18 +268,20 @@ with sync_playwright() as p:
             !document.getElementById('elsttFolderPathInput') &&
             !document.getElementById('elsttSelectAllDraftsChk') &&
             !document.getElementById('rhFolderPathInput') &&
+            !document.getElementById('elsttKeytermsInput') &&
+            !document.getElementById('rhKeytermsInput') &&
+            !document.getElementById('rhKeytermsChips') &&
             !!document.getElementById('elsttCapCutPcScanBtn')
         );
 
-        // Test <hose-input> -> native 2-way sync (Keyterms + Style Size + Shadow Hex + Password type)
+        // Test <hose-input> -> native 2-way sync (Secondary Langs + Style Size + Shadow Hex + Password type)
         const apiKeyInner = document.getElementById('rhApiKeyInput').shadowRoot.querySelector('input');
         const apiKeyType = apiKeyInner.type;
 
-        const ktInner = document.getElementById('rhKeytermsInput').shadowRoot.querySelector('input');
-        ktInner.value = 'Sunny Gems, Vàng 18K';
-        ktInner.dispatchEvent(new Event('input', { bubbles: true }));
-        const nativeKeyterms = document.getElementById('elsttKeytermsInput').value;
-        const keytermChipCount = document.querySelectorAll('#rhKeytermsChips .rh-keyterm-chip').length;
+        const secLangInner = document.getElementById('rhSecondaryLangsInput').shadowRoot.querySelector('input');
+        secLangInner.value = 'en, zh';
+        secLangInner.dispatchEvent(new Event('input', { bubbles: true }));
+        const nativeSecLangs = document.getElementById('elsttSecondaryLangs').value;
 
         // Test native programmatic .value -> <hose-input> descriptor sync
         document.getElementById('elsttProfileName').value = 'Profile Test 1930s';
@@ -321,6 +334,7 @@ with sync_playwright() as p:
         const bubbleHidden = !!document.getElementById('rhToastBubble')?.hidden;
 
         return {
+            maxLinesHoriz,
             activeAfter1,
             activeAfter2,
             punctToggled: beforePunct !== afterPunct,
@@ -330,8 +344,7 @@ with sync_playwright() as p:
             missingInputs,
             removedDraftUiGone,
             apiKeyType,
-            nativeKeyterms,
-            keytermChipCount,
+            nativeSecLangs,
             syncedProfileHose,
             syncedShadowOpacityHose,
             runWidthRatio,
@@ -428,6 +441,8 @@ print(json.dumps(out, ensure_ascii=False))
                 self.assertTrue(report["tab2_sync"]["stageAboveFilm"])
 
                 t3 = report["tab3_sync"]
+                self.assertGreater(t3["maxLinesHoriz"]["widthRatio"], 0.94, t3["maxLinesHoriz"])
+                self.assertTrue(t3["maxLinesHoriz"]["sideBySide"], t3["maxLinesHoriz"])
                 self.assertEqual(t3["activeAfter1"], "1")
                 self.assertEqual(t3["activeAfter2"], "2")
                 self.assertTrue(t3["punctToggled"])
@@ -437,8 +452,7 @@ print(json.dumps(out, ensure_ascii=False))
                 self.assertEqual(t3["missingInputs"], [])
                 self.assertTrue(t3["removedDraftUiGone"])
                 self.assertEqual(t3["apiKeyType"], "password")
-                self.assertEqual(t3["nativeKeyterms"], "Sunny Gems\nVàng 18K")
-                self.assertEqual(t3["keytermChipCount"], 2)
+                self.assertEqual(t3["nativeSecLangs"], "en, zh")
                 self.assertEqual(t3["syncedProfileHose"], "Profile Test 1930s")
                 self.assertEqual(t3["syncedShadowOpacityHose"], "72")
                 self.assertGreater(t3["runWidthRatio"], 0.94)

@@ -575,13 +575,6 @@ function escAttr(val) {
   ));
 }
 
-function splitKeytermsList(raw) {
-  return String(raw ?? '')
-    .split(/[\r\n,;，；]+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
 /**
  * Reusable 2-way binding helper for <hose-input> (Fountain-Pen character).
  * Hooks native instance .value/.disabled/.placeholder descriptors so programmatic
@@ -1526,62 +1519,6 @@ function wireTab3Srt() {
     extraSyncTargets: [{ el: 'elsttModelSel', event: 'change' }],
   });
 
-  // Priority Keyterms: Fountain-Pen <hose-input> + Live Interactive Tag Tray
-  const keytermsTa = document.getElementById('elsttKeytermsInput');
-  if (keytermsTa && !document.getElementById('rhKeytermsDeck')) {
-    const deck = document.createElement('div');
-    deck.id = 'rhKeytermsDeck';
-    deck.className = 'rh-slot rh-keyterms-deck';
-    const chipsBox = document.createElement('div');
-    chipsBox.id = 'rhKeytermsChips';
-    chipsBox.className = 'rh-keyterms-chips';
-    keytermsTa.insertAdjacentElement('afterend', deck);
-
-    const renderKeytermChips = (rawVal) => {
-      const terms = splitKeytermsList(rawVal);
-      if (!terms.length) {
-        chipsBox.innerHTML = `<span class="rh-keyterms-empty">✨ Gõ tên SP / từ khóa (cách bằng dấu phẩy) để ưu tiên nhận diện chính xác</span>`;
-        return;
-      }
-      chipsBox.innerHTML = terms
-        .map(
-          (t, idx) =>
-            `<span class="rh-keyterm-chip"><span>${escAttr(t)}</span><button type="button" data-rh-rm-term="${idx}" aria-label="Xóa từ khóa ${escAttr(t)}">×</button></span>`
-        )
-        .join('');
-    };
-
-    const ktBinding = mountHoseTextField({
-      nativeId: 'elsttKeytermsInput',
-      hoseId: 'rhKeytermsInput',
-      slotId: 'rhKeytermsSlot',
-      label: 'Từ khóa ưu tiên',
-      placeholder: 'VD: Sunny Gems, vàng 18K…',
-      sizeClass: 'rh-field-lg',
-      insertInto: deck,
-      toHose: (v) => splitKeytermsList(v).join(', '),
-      fromHose: (v) => splitKeytermsList(v).join('\n'),
-      onAfterSync: renderKeytermChips,
-      onAfterPush: renderKeytermChips,
-    });
-    deck.appendChild(chipsBox);
-    renderKeytermChips(keytermsTa.value || '');
-
-    chipsBox.addEventListener('click', (ev) => {
-      const rmBtn = ev.target.closest('[data-rh-rm-term]');
-      if (!rmBtn) return;
-      const idx = Number(rmBtn.dataset.rhRmTerm);
-      const terms = splitKeytermsList(keytermsTa.value);
-      if (idx >= 0 && idx < terms.length) {
-        terms.splice(idx, 1);
-        keytermsTa.value = terms.join('\n');
-        keytermsTa.dispatchEvent(new Event('input', { bubbles: true }));
-        ktBinding?.syncFromNative?.(true);
-        playFoley('pop');
-      }
-    });
-  }
-
   mountHoseTextField({
     nativeId: 'elsttNumSpeakers',
     hoseId: 'rhNumSpeakersInput',
@@ -1776,10 +1713,10 @@ function wireTab3Srt() {
   if (maxLinesStage && maxLinesBar && !document.getElementById('rhMaxLinesRadioSlot')) {
     const slot = document.createElement('div');
     slot.id = 'rhMaxLinesRadioSlot';
-    slot.className = 'rh-slot rh-radio-slot';
+    slot.className = 'rh-slot rh-radio-slot rh-radio-slot--horizontal';
     const startLines = maxLinesBar.dataset.activeLines === '1' ? '1' : '2';
     slot.innerHTML = `
-      <hose-radio id="rhMaxLinesRadio" label="Chọn số dòng phụ đề tối đa">
+      <hose-radio id="rhMaxLinesRadio" layout="horizontal" label="Chọn số dòng phụ đề tối đa">
         <option value="1" ${startLines === '1' ? 'selected' : ''}>1 dòng · Nhịp nhanh</option>
         <option value="2" ${startLines === '2' ? 'selected' : ''}>2 dòng · Cân đối</option>
       </hose-radio>
@@ -1820,18 +1757,17 @@ function wireTab3Srt() {
     }
   }
 
-  // 4) 4 Ink-Slapping <hose-checkbox> Fellows inside "🎛️ Thông số chung"
+  // 4) 3 Ink-Slapping <hose-checkbox> Fellows inside "🎛️ Thông số chung" (AI Tô màu moved to dedicated Card 5)
   const commonRow = document.getElementById('elsttCommonTogglesRow');
   if (commonRow && !document.getElementById('rhSrtCommonChecksSlot')) {
     const checks = [
-      { hoseId: 'rhChkGlossary', nativeId: 'elsttPpGlossary', label: '📚 Từ điển Sunny' },
       { hoseId: 'rhChkStripPunct', nativeId: 'elsttPpStripPunct', label: '✂️ Dọn dấu câu' },
       { hoseId: 'rhChkSmartSplit', nativeId: 'elsttPpSmartViSplit', label: '🧠 Chia câu thông minh' },
       { hoseId: 'rhChkBalancedWrap', nativeId: 'elsttPpBalancedWrap', label: '⚖️ 2 dòng cân đối' },
     ];
     const slot = document.createElement('div');
     slot.id = 'rhSrtCommonChecksSlot';
-    slot.className = 'rh-slot rh-char-grid-4';
+    slot.className = 'rh-slot rh-char-grid-3';
     slot.innerHTML = checks
       .map((c) => {
         const chk = document.getElementById(c.nativeId);

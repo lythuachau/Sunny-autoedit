@@ -1479,7 +1479,7 @@
       const host = document.getElementById('m2CanvasMount');
       if (pod && host && pod.parentElement !== host) host.append(pod);
     },
-    switchMode(mode, selectCid = '') {
+    switchMode(mode, selectCid = '', opts = {}) {
       if (mode === 'skills') {
         window.openSettingsModal?.('skills');
         return;
@@ -1493,6 +1493,9 @@
         ? 'timeline'
         : ((mode === 'srt' || mode === 'elevenlabs') ? 'srt' : 'create');
       MODE_STATE.active = normalized;
+      if (!opts.silent && window.SunnyWorkspacePrefs?.isHydrated?.()) {
+        window.SunnyWorkspacePrefs.save({ active_mode: normalized });
+      }
       ['create', 'timeline', 'srt'].forEach(k => {
         const tab = document.getElementById('modeTab_' + k);
         const pane = document.getElementById('modePane_' + k);

@@ -23,10 +23,8 @@ from core.jewelry.elevenlabs_stt import (
     PostProcessConfig,
     SubtitleShadowSettings,
     SubtitleStyleConfig,
-    _apply_keyterms_to_word_tokens,
     analyze_cue_tiktok_safety,
     analyze_srt_tiktok_safety,
-    apply_keyterms_correction,
     assert_writable_draft_path,
     auto_fit_srt_for_tiktok,
     build_elevenlabs_multipart_fields,
@@ -289,11 +287,11 @@ class TestElevenLabsSttUnit(unittest.TestCase):
         self.assertIsNone(p_default.num_speakers)
         self.assertEqual(p_default.entity_detection, "")
 
-        # Full scribe_v2 params
+        # Full scribe_v2 params (legacy keyterms & entity_detection silently ignored and never sent)
         p = ElevenLabsSttParams(
             model_id="scribe_v2",
             language_code="vi",
-            keyterms=["Sunny Gems", "Thạch Anh Tóc Vàng", "sunny gems"],  # duplicate casefold
+            keyterms=["Sunny Gems", "Thạch Anh Tóc Vàng"],
             max_characters_per_line=30,
             max_segment_chars=60,
             max_segment_duration_s=3.5,
@@ -309,7 +307,7 @@ class TestElevenLabsSttUnit(unittest.TestCase):
             use_multi_channel=False,
             entity_detection="pii,pci",
         )
-        fields, canonical = build_elevenlabs_multipart_fields(p, extra_keyterms=["Mohs"])
+        fields, canonical = build_elevenlabs_multipart_fields(p)
         field_map: dict[str, list[str]] = {}
         for k, v in fields:
             field_map.setdefault(k, []).append(v)
@@ -323,8 +321,8 @@ class TestElevenLabsSttUnit(unittest.TestCase):
         self.assertEqual(field_map["temperature"], ["0.200"])
         self.assertEqual(field_map["seed"], ["42"])
         self.assertEqual(field_map["use_multi_channel"], ["false"])
-        self.assertEqual(field_map["keyterms"], ["Sunny Gems", "Thạch Anh Tóc Vàng", "Mohs"])
-        self.assertEqual(field_map["entity_detection"], ["pii", "pci"])
+        self.assertNotIn("keyterms", field_map)
+        self.assertNotIn("entity_detection", field_map)
 
         add_fmts = json.loads(field_map["additional_formats"][0])
         self.assertEqual(len(add_fmts), 1)
@@ -352,27 +350,6 @@ class TestElevenLabsSttUnit(unittest.TestCase):
             self.assertNotIn("additional_formats", {k for k, _ in f_no_af})
             self.assertFalse(c_no_af["request_server_srt"])
 
-        # Keyterm sanitization enforces ElevenLabs Scribe v2 limits: <= 5 words (<= 4 spaces) and <= 50 chars
-        p_kt = ElevenLabsSttParams(
-            model_id="scribe_v2",
-            keyterms=[
-                "Thạch Anh Tóc Vàng Tự Nhiên Brazil Cao Cấp",
-                "SuperLongBrandNameWithoutAnySpacesAtAllExceedingFiftyCharacters12345",
-            ],
-        )
-        for kt in p_kt.keyterms:
-            self.assertLessEqual(kt.count(" "), 4)
-            self.assertLessEqual(len(kt), 50)
-        f_kt, _ = build_elevenlabs_multipart_fields(
-            p_kt,
-            extra_keyterms=["Một Hai Ba Bốn Năm Sáu Bảy", "A" * 65],
-        )
-        sent_kts = [v for k, v in f_kt if k == "keyterms"]
-        self.assertGreaterEqual(len(sent_kts), 4)
-        for kt in sent_kts:
-            self.assertLessEqual(kt.count(" "), 4)
-            self.assertLessEqual(len(kt), 50)
-
         # scribe_v1 omits keyterms and entity_detection
         p_v1 = ElevenLabsSttParams(model_id="scribe_v1", keyterms=["Mohs"], entity_detection="all")
         fields_v1, _ = build_elevenlabs_multipart_fields(p_v1)
@@ -394,7 +371,7 @@ class TestElevenLabsSttUnit(unittest.TestCase):
         self.assertNotIn("numbers_format", keys_v2_extra)
         self.assertNotIn("secondary_language_codes", keys_v2_extra)
 
-        # scribe_v3 sends keyterms, entity_detection, numbers_format, and non-primary secondary_language_codes
+        # scribe_v3 sends numbers_format and non-primary secondary_language_codes (keyterms & entity_detection removed)
         p_v3 = ElevenLabsSttParams(
             model_id="scribe_v3",
             language_code="vi",
@@ -410,8 +387,8 @@ class TestElevenLabsSttUnit(unittest.TestCase):
         self.assertEqual(fmap_v3["model_id"], ["scribe_v3"])
         self.assertEqual(fmap_v3["numbers_format"], ["digits"])
         self.assertEqual(fmap_v3["secondary_language_codes"], ["en", "zh"])
-        self.assertEqual(fmap_v3["keyterms"], ["Sunny Gems", "18K"])
-        self.assertEqual(fmap_v3["entity_detection"], ["pii"])
+        self.assertNotIn("keyterms", fmap_v3)
+        self.assertNotIn("entity_detection", fmap_v3)
         self.assertEqual(canonical_v3["numbers_format"], "digits")
         self.assertEqual(canonical_v3["secondary_language_codes"], ["en", "zh"])
 
@@ -2475,290 +2452,32 @@ class TestElevenLabsSttUnit(unittest.TestCase):
         for c in parse_srt(fit_1["srt_text"]):
             self.assertEqual(len(c.text.splitlines()), 1, c.text)
 
-    def test_keyterms_reconciliation_fuzzy_and_capitalization(self) -> None:
-        keyterms = [
-            "Sunny Gems",
-            "Thạch Anh Tóc Vàng",
-            "Nhẫn Bạc S925",
-            "Ngọc Cẩm Thạch",
-            "Vòng Tay Pandora",
-            "Pandora",
-            "Vòng Tay Phong Thủy",
-            "Cẩm Thạch Sơn Thủy",
-            "Moissanite",
-            "Jadeite",
-            "Taipei",
-            "Cartier",
-            "Sapphire",
-            "Swarovski",
-            "Mohs",
-            "TISO",
-            "18K",
-        ]
-
-        # 1. Exact lowercase / wrong casing product & brand capitalization (preserving punctuation)
-        txt_case, hits_case = apply_keyterms_correction(
-            'Hôm nay có nhẫn bạc s925, vòng thạch anh tóc vàng của sunny gems (tiso), độ cứng mohs 9, vàng 18k!',
-            keyterms,
-        )
-        self.assertEqual(
-            txt_case,
-            'Hôm nay có Nhẫn Bạc S925, vòng Thạch Anh Tóc Vàng của Sunny Gems (TISO), độ cứng Mohs 9, vàng 18K!',
-        )
-        self.assertGreaterEqual(hits_case, 6)
-
-        # Idempotent: running again changes 0 items
-        txt_idem, hits_idem = apply_keyterms_correction(txt_case, keyterms)
-        self.assertEqual(txt_idem, txt_case)
-        self.assertEqual(hits_idem, 0)
-
-        # 2. Vietnamese diacritic / tone errors & unaccented product names
-        txt_diac, _ = apply_keyterms_correction(
-            "Vòng thạch anh tốc vàng và ngọc cầm thạch, thach anh toc vang, cẩm thạch sân thủy.",
-            keyterms,
-        )
-        self.assertIn("Thạch Anh Tóc Vàng", txt_diac)
-        self.assertIn("Ngọc Cẩm Thạch", txt_diac)
-        self.assertIn("Cẩm Thạch Sơn Thủy", txt_diac)
-        self.assertEqual(txt_diac.count("Thạch Anh Tóc Vàng"), 2)
-
-        # 3. Similar spelling / 1-2 char STT misrecognitions & tokenization split/merge
-        txt_fuzzy, _ = apply_keyterms_correction(
-            "Đá moisanit và jadaite ở taibei, vòng tay pandola chính hãng cartie, saphire tại swaroski.",
-            keyterms,
-        )
-        for expected in ("Moissanite", "Jadeite", "Taipei", "Vòng Tay Pandora", "Cartier", "Sapphire", "Swarovski"):
-            self.assertIn(expected, txt_fuzzy, txt_fuzzy)
-
-        txt_phon, _ = apply_keyterms_correction(
-            "Độ cứng mosh 9, hàng tixo, sani gems, sanny gem, sunnygems, nhẫn bạc s 925 và thạch anh bóc vàng.",
-            keyterms,
-        )
-        self.assertIn("Mohs 9", txt_phon)
-        self.assertIn("TISO", txt_phon)
-        self.assertEqual(txt_phon.count("Sunny Gems"), 3, txt_phon)
-        self.assertIn("Nhẫn Bạc S925", txt_phon)
-        self.assertIn("Thạch Anh Tóc Vàng", txt_phon)
-
-        # Multi-token Vietnamese phonetic transcriptions of foreign brand/gemstone terms
-        txt_split, _ = apply_keyterms_correction(
-            "Hàng ti xô nhập từ tai pây, pan đô la, môi sa nai và sư ni gem.",
-            keyterms,
-        )
-        for expected in ("TISO", "Taipei", "Pandora", "Moissanite", "Sunny Gems"):
-            self.assertIn(expected, txt_split, txt_split)
-
-        # 4. Multi-word keyterm crossing a newline inside a 2-line cue & preserving [speaker_0] tag
-        txt_nl, hits_nl = apply_keyterms_correction(
-            "[speaker_0] Mẫu nhẫn đẹp của sunny\ngem nha",
-            keyterms,
-        )
-        self.assertEqual(txt_nl, "[speaker_0] Mẫu nhẫn đẹp của Sunny\nGems nha")
-        self.assertEqual(hits_nl, 1)
-
-        # 5. STRICT FALSE-POSITIVE GUARDS (must NEVER corrupt unrelated words, digits, colors, or common VI words!)
-        # Digit integrity: 14k != 18K, s999 != S925
-        guard_digits, g_hits1 = apply_keyterms_correction("Nhẫn vàng 14k và nhẫn bạc s999 đẹp quá", keyterms)
-        self.assertEqual(guard_digits, "Nhẫn vàng 14k và nhẫn bạc s999 đẹp quá")
-        self.assertEqual(g_hits1, 0)
-
-        # Different product color / category must not be overwritten
-        guard_prod, g_hits2 = apply_keyterms_correction(
-            "Thạch anh tóc đỏ và vòng cổ phong thủy nhìn cảm thấy rất đẹp",
-            keyterms,
-        )
-        self.assertEqual(guard_prod, "Thạch anh tóc đỏ và vòng cổ phong thủy nhìn cảm thấy rất đẹp")
-        self.assertEqual(g_hits2, 0)
-
-        # Short Vietnamese keyterms ("Bạc", "Ngọc", "Vàng"): exact lowercase capitalizes, near-neighbors untouched!
-        short_kts = ["Bạc", "Ngọc", "Vàng", "Vàng Anh", "Mohs", "TISO"]
-        guard_vi, _ = apply_keyterms_correction(
-            "Bạn ơi bác bán bản hẹ ngọt lắm vâng ạ, một mới món mốt tôi tới tỉ số từ số, thích vàng, anh mua ngay",
-            short_kts,
-        )
-        # Only exact "vàng" (before comma) gets capitalized to "Vàng"; "Vàng Anh" does NOT cross the comma!
-        self.assertEqual(
-            guard_vi,
-            "Bạn ơi bác bán bản hẹ ngọt lắm vâng ạ, một mới món mốt tôi tới tỉ số từ số, thích Vàng, anh mua ngay",
-        )
-        exact_short, _ = apply_keyterms_correction("mua bạc ngọc vàng", ["Bạc", "Ngọc", "Vàng"])
-        self.assertEqual(exact_short, "mua Bạc Ngọc Vàng")
-
-        # Longer 6-letter single-syllable Vietnamese keyterms ("Phượng", "Trường", "Thương"):
-        # exact lowercase capitalizes, but near-neighbor VI syllables ("phương", "tường", "thường") stay untouched!
-        vi6_out, _ = apply_keyterms_correction(
-            "phương hướng bình thường gần bức tường, còn chị phượng và anh trường",
-            ["Phượng", "Trường", "Thương"],
-        )
-        self.assertEqual(
-            vi6_out,
-            "phương hướng bình thường gần bức tường, còn chị Phượng và anh Trường",
-        )
-
-        # 6. End-to-end word-level smart_words_to_srt & post_process_srt integration (including 2-token -> 1-token merge)
-        raw_words = [
-            {"text": "Đeo", "start": 0.00, "end": 0.20, "type": "word", "speaker_id": "s0"},
-            {"text": "nhẫn", "start": 0.22, "end": 0.42, "type": "word", "speaker_id": "s0"},
-            {"text": "bạc", "start": 0.44, "end": 0.64, "type": "word", "speaker_id": "s0"},
-            {"text": "s925", "start": 0.66, "end": 0.90, "type": "word", "speaker_id": "s0"},
-            {"text": "hàng", "start": 0.92, "end": 1.12, "type": "word", "speaker_id": "s0"},
-            {"text": "ti", "start": 1.14, "end": 1.30, "type": "word", "speaker_id": "s0"},
-            {"text": "xô", "start": 1.32, "end": 1.50, "type": "word", "speaker_id": "s0"},
-            {"text": "đá", "start": 1.52, "end": 1.70, "type": "word", "speaker_id": "s0"},
-            {"text": "moisanit.", "start": 1.72, "end": 2.05, "type": "word", "speaker_id": "s0"},
-        ]
-        kt_stats: dict[str, int] = {}
-        srt_kt = smart_words_to_srt(
-            raw_words,
-            ElevenLabsSttParams(
-                language_code="vi",
-                max_lines=1,
-                keyterms=["Nhẫn Bạc S925", "TISO", "Moissanite"],
-            ),
-            post_process=PostProcessConfig(strip_trailing_punctuation=True),
-            style=SubtitleStyleConfig(size=8.0, bold=True, y_percent=-15.0, safe_width_protect=True),
-            stats_out=kt_stats,
-        )
-        self.assertEqual(kt_stats.get("keyterms_applied"), 3)
-        self.assertIn("Nhẫn Bạc S925", srt_kt)
-        self.assertIn("TISO", srt_kt)
-        self.assertIn("Moissanite", srt_kt)
-        for c in parse_srt(srt_kt):
-            self.assertEqual(len(c.text.splitlines()), 1, c.text)
-            self.assertGreater(c.end_us, c.start_us)
-
-    def test_adversarial_keyterms_phonetics_numeric_guards_and_strict_1line(self) -> None:
-        # 1. Alphanumeric & numeric spec integrity: plain numbers NEVER become codes, split codes NEVER leave orphan suffixes
-        spec_kts = ["Dây Chuyền Vàng 18K", "Vòng Tay 18K", "Nhẫn Bạc S925", "S925", "AU750", "18K"]
-        for untouched in (
-            "Dây chuyền vàng 18 triệu rất đẹp",
-            "Giá 925 nghìn nha mấy chị",
-            "Mã số 925 còn hàng",
-            "Vòng tay 18 ly đẹp lắm",
-        ):
-            out_u, h_u = apply_keyterms_correction(untouched, spec_kts)
-            self.assertEqual(out_u, untouched, f"Corrupted numeric value: {untouched!r} -> {out_u!r}")
-            self.assertEqual(h_u, 0)
-
-        out_join, _ = apply_keyterms_correction(
-            "Dây chuyền vàng 18 k, nhẫn bạc s 925, vàng au 750 và vàng 18 k",
-            spec_kts,
-        )
-        self.assertEqual(out_join, "Dây Chuyền Vàng 18K, Nhẫn Bạc S925, vàng AU750 và vàng 18K")
-
-        # 2. 4-syllable foreign phonetic joins, Sapphire (-pph-/-ire), Sunny Gems (-s), VI onset confusions & non-confusable guards
-        gem_kts = [
-            "Aquamarine", "Sapphire", "Sunny Gems", "Vòng Tay Trầm Hương",
-            "Dây Chuyền Vàng 18K", "Vòng Tay Đá Vàng", "Nhẫn Vàng Đông 18K",
-            "Vòng Tay Bạc Thật", "Nhẫn Màu Tràng",
-        ]
-        out_gem, _ = apply_keyterms_correction(
-            "Đá a qua ma rin, đá sa phia và saphia, bên sa ni gem và săn ni gem, vòng tay chầm hương, giây chuyền vàng 18k",
-            gem_kts,
-        )
-        self.assertEqual(
-            out_gem,
-            "Đá Aquamarine, đá Sapphire và Sapphire, bên Sunny Gems và Sunny Gems, Vòng Tay Trầm Hương, Dây Chuyền Vàng 18K",
-        )
-        for fp_text in (
-            "vòng tay đá băng rất sáng",
-            "nhẫn vàng hồng 18k",
-            "vòng tay bạc thái",
-            "em đeo nhẫn màu trắng",
-        ):
-            fp_out, fp_hits = apply_keyterms_correction(fp_text, gem_kts)
-            self.assertEqual(fp_out, fp_text, f"False positive on {fp_text!r} -> {fp_out!r}")
-            self.assertEqual(fp_hits, 0)
-
-        # 3. Keyterm capitalization NEVER causes premature utterance or resplit cuts, and multi-word keyterms stay intact
-        w_v18 = [
-            {"text": "Chị", "start": 0.0, "end": 0.2, "type": "word", "speaker_id": "s0"},
-            {"text": "mua", "start": 0.22, "end": 0.42, "type": "word", "speaker_id": "s0"},
-            {"text": "vàng", "start": 0.56, "end": 0.78, "type": "word", "speaker_id": "s0"},
-            {"text": "18k", "start": 0.80, "end": 1.02, "type": "word", "speaker_id": "s0"},
-            {"text": "đẹp", "start": 1.04, "end": 1.24, "type": "word", "speaker_id": "s0"},
-            {"text": "lắm", "start": 1.26, "end": 1.50, "type": "word", "speaker_id": "s0"},
-        ]
-        srt_v18 = smart_words_to_srt(
-            w_v18,
-            ElevenLabsSttParams(language_code="vi", max_lines=2, keyterms=["Vàng 18K"]),
-            style=SubtitleStyleConfig(size=8.0, bold=True, y_percent=-20.0),
-        )
-        self.assertEqual([c.text for c in parse_srt(srt_v18)], ["Chị mua Vàng 18K đẹp lắm"])
-
-        res_nl, _ = resplit_srt_cues(
-            "1\n00:00:00,000 --> 00:00:02,000\nChị mua\nvàng 18k đẹp lắm\n",
-            max_chars_per_line=31,
-            post_process=PostProcessConfig(),
-            max_lines=2,
-            keyterms=["Vàng 18K"],
-        )
-        self.assertEqual([c.text for c in parse_srt(res_nl)], ["Chị mua Vàng 18K đẹp lắm"])
-
-        # Multi-word keyterms stay intact in 1-line and 2-line DP splitting (not torn like "...Sunny" / "Gems...")
-        w_brand = [
-            {"text": w, "start": i * 0.22, "end": i * 0.22 + 0.19, "type": "word", "speaker_id": "s0"}
-            for i, w in enumerate([
-                "Hôm", "nay", "em", "lên", "mẫu", "nhẫn", "bạc", "s925",
-                "đính", "đá", "thạch", "anh", "tóc", "vàng", "của", "sunny", "gems", "rất", "đẹp",
-            ])
-        ]
-        for ml in (1, 2):
-            srt_b = smart_words_to_srt(
-                w_brand,
-                ElevenLabsSttParams(
-                    language_code="vi",
-                    max_lines=ml,
-                    keyterms=["Nhẫn Bạc S925", "Thạch Anh Tóc Vàng", "Sunny Gems"],
-                ),
-                style=SubtitleStyleConfig(size=12.0, bold=True, y_percent=-15.0, safe_width_protect=True),
-            )
-            cues_b = parse_srt(srt_b)
-            self.assertTrue(any("Sunny Gems" in c.text for c in cues_b), cues_b)
-            self.assertTrue(any("Nhẫn Bạc S925" in c.text for c in cues_b), cues_b)
-            self.assertTrue(any("Thạch Anh Tóc Vàng" in c.text for c in cues_b), cues_b)
-
-        # 4. Short 0.03s / 0.05s 1-token -> multi-word keyterm expansion keeps strictly monotonic non-overlapping timestamps
-        toks_short = [
-            {"text": "nhẫn", "start": 1.00, "end": 1.02, "type": "word", "speaker": "s0"},
-            {"text": "bạcs925", "start": 1.02, "end": 1.05, "type": "word", "speaker": "s0"},
-            {"text": "đẹp", "start": 1.06, "end": 1.30, "type": "word", "speaker": "s0"},
-        ]
-        out_short, ch_short = _apply_keyterms_to_word_tokens(toks_short, ["Nhẫn Bạc S925"])
-        self.assertEqual(ch_short, 1)
-        self.assertEqual([t["text"] for t in out_short], ["Nhẫn", "Bạc", "S925", "đẹp"])
-        for j, tok in enumerate(out_short):
-            self.assertGreater(tok["end"], tok["start"], tok)
-            if j > 0:
-                self.assertGreaterEqual(tok["start"], out_short[j - 1]["end"] - 1e-9, out_short)
-
-        # 5. Explicit Sunny Glossary wrong => right takes priority over fuzzy keyterms in smart_words_to_srt
+    def test_strict_1line_speaker_position_safety_and_legacy_profile_migration(self) -> None:
+        # 1. Explicit Sunny Glossary wrong => right still works programmatically when enabled
         w_gloss = [
             {"text": w, "start": i * 0.22, "end": i * 0.22 + 0.18, "type": "word"}
             for i, w in enumerate(["Đeo", "vòng", "pan", "đô", "la"])
         ]
         srt_gloss = smart_words_to_srt(
             w_gloss,
-            ElevenLabsSttParams(language_code="vi", max_lines=1, keyterms=["Pandora"]),
+            ElevenLabsSttParams(language_code="vi", max_lines=1),
             post_process=PostProcessConfig(apply_sunny_glossary=True),
             glossary_text="pan đô la => Pandola Studio",
             style=SubtitleStyleConfig(size=8.0, bold=True, y_percent=-15.0),
         )
         self.assertIn("Pandola Studio", srt_gloss)
-        self.assertNotIn("Pandora", srt_gloss)
 
-        # 6. Strict 1-line enforcement in words_to_srt & smart_words_to_srt with speaker prefix & ALL CAPS
+        # 2. Strict 1-line enforcement in words_to_srt & smart_words_to_srt with speaker prefix & ALL CAPS
         w_spk = [
             {"text": w, "start": i * 0.25, "end": i * 0.25 + 0.20, "type": "word", "speaker_id": "speaker_0"}
-            for i, w in enumerate(["NHẪN", "VÀNG", "18K", "sunny", "gems", "RẤT", "ĐẸP", "NHA"])
+            for i, w in enumerate(["NHẪN", "VÀNG", "18K", "Sunny", "Gems", "RẤT", "ĐẸP", "NHA"])
         ]
         st12 = SubtitleStyleConfig(size=12.0, bold=True, y_percent=-15.0)
         srt_w1 = words_to_srt(
             w_spk,
-            ElevenLabsSttParams(max_lines=1, include_speakers=True, keyterms=["Sunny Gems"]),
+            ElevenLabsSttParams(max_lines=1, include_speakers=True),
             style=st12,
         )
-        # "[speaker_0] Sunny Gems" is 22 chars (>20 safe limit at size=12), so strict 1-line splits safely while fixing casing
         self.assertIn("Sunny", srt_w1)
         self.assertIn("Gems", srt_w1)
         for c in parse_srt(srt_w1):
@@ -2767,12 +2486,18 @@ class TestElevenLabsSttUnit(unittest.TestCase):
 
         srt_w1_8 = words_to_srt(
             w_spk,
-            ElevenLabsSttParams(max_lines=1, include_speakers=True, keyterms=["Sunny Gems"]),
+            ElevenLabsSttParams(max_lines=1, include_speakers=True),
             style=SubtitleStyleConfig(size=8.0, bold=True, y_percent=-15.0),
         )
-        self.assertIn("Sunny Gems", srt_w1_8)
+        self.assertIn("Sunny", srt_w1_8)
+        self.assertIn("Gems", srt_w1_8)
         for c in parse_srt(srt_w1_8):
             self.assertEqual(len(c.text.splitlines()), 1, c.text)
+        self.assertTrue(
+            analyze_srt_tiktok_safety(
+                srt_w1_8, SubtitleStyleConfig(size=8.0, bold=True, y_percent=-15.0), max_lines=1
+            )["all_safe"]
+        )
 
         srt_long1 = smart_words_to_srt(
             [{"text": "ThạchAnhTócVàng", "start": 0.0, "end": 0.8, "type": "word", "speaker_id": "speaker_0"}],
@@ -2781,7 +2506,7 @@ class TestElevenLabsSttUnit(unittest.TestCase):
         )
         self.assertEqual([c.text for c in parse_srt(srt_long1)], ["[speaker_0] ThạchAnhTócVàng"])
 
-        # 7. Position-aware analyze_srt_tiktok_safety + slow-cue TikTok duration resplit + legacy profiles.json migration
+        # 3. Position-aware analyze_srt_tiktok_safety + slow-cue TikTok duration resplit + legacy profiles.json migration
         st_x15 = SubtitleStyleConfig(size=8.0, bold=True, x_percent=15.0, y_percent=-10.0, safe_width_protect=True)
         rep_x15 = analyze_srt_tiktok_safety("1\n00:00:00,000 --> 00:00:02,000\nNhẫn vàng 18K đẹp\n", st_x15, max_lines=1)
         self.assertEqual(rep_x15["safe_max_chars_per_line"], 18)
@@ -2812,9 +2537,13 @@ class TestElevenLabsSttUnit(unittest.TestCase):
                                 "stt": {
                                     "model_id": "scribe_v3",
                                     "language_code": "vi",
+                                    "keyterms": ["Sunny Gems", "Vàng 18K"],
                                     "max_characters_per_line": 32,
                                     "max_segment_chars": 64,
                                     "max_segment_duration_s": 4.5,
+                                },
+                                "post_process": {
+                                    "auto_include_glossary_keyterms": True,
                                 },
                             }
                         ],
@@ -2822,40 +2551,33 @@ class TestElevenLabsSttUnit(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            migrated = ElevenLabsProfileStore(Path(td)).list_profiles()["profiles"][0]["stt"]
+            migrated_prof = ElevenLabsProfileStore(Path(td)).list_profiles()["profiles"][0]
+            migrated = migrated_prof["stt"]
             self.assertEqual(migrated["max_lines"], 2)
             self.assertIsNone(migrated["max_characters_per_line"])
             self.assertIsNone(migrated["max_segment_chars"])
             self.assertIsNone(migrated["max_segment_duration_s"])
+            self.assertNotIn("keyterms", migrated)
+            self.assertNotIn("auto_include_glossary_keyterms", migrated_prof["post_process"])
 
-        # 8. Realistic 30-keyterm Vietnamese jewelry transcript stress test (1-line & 2-line, size 12)
-        keyterms_30 = [
-            "Sunny Gems", "Moissanite", "Citrine", "Sapphire", "Emerald", "Ruby",
-            "Peridot", "Amethyst", "Tourmaline", "Aquamarine", "Swarovski", "Pandora",
-            "Cartier", "Tiffany", "Bulgari", "Van Cleef", "S925", "AU750", "18K",
-            "VVS1", "CZ", "Mohs", "TISO", "Taipei", "Jadeite",
-            "Nhẫn Bạc S925", "Vòng Tay Trầm Hương", "Dây Chuyền Vàng 18K",
-            "Thạch Anh Tóc Vàng", "Đá Mắt Hổ",
-        ]
+        # 4. Realistic Vietnamese jewelry transcript stress test (1-line & 2-line, size 12)
         script_txt = (
-            "Chào mấy chị yêu nha hôm nay bên sa ni gem lên mẫu nhẫn bạc s 925 đính đá môi sa nai độ cứng mosh 9. "
-            "Giá chỉ 925 nghìn không phải 18 triệu đâu nha, sang như hàng cartie hay tít fa ni luôn. "
-            "Còn dây chuyền vàng 18 k và vòng tay chầm hương hạt 18 ly, thạch anh tốc vàng và đá mặt hổ phong thủy. "
-            "Đá màu nhập từ tai pây có đá sa phia, đá saphia, si trin, ru bi, a mê thít, tua ma lin, a qua ma rin và pe ri đốt. "
-            "Bên em có vòng tay đá băng, nhẫn vàng hồng 14k, nhẫn bạc thái và thạch anh tóc đỏ, hàng ti xô chuẩn au 750 mã số 925 nha."
+            "Chào mấy chị yêu nha hôm nay bên Sunny Gems lên mẫu nhẫn bạc S925 đính đá Moissanite độ cứng Mohs 9. "
+            "Giá chỉ 925 nghìn không phải 18 triệu đâu nha, sang như hàng Cartier hay Tiffany luôn. "
+            "Còn dây chuyền vàng 18K và vòng tay trầm hương hạt 18 ly, thạch anh tóc vàng và đá mắt hổ phong thủy."
         )
         t_cur = 0.0
-        stream_30: list[dict[str, float | str]] = []
+        stream_vi: list[dict[str, float | str]] = []
         for tok in script_txt.split():
             dur = max(0.14, min(0.32, len(tok) * 0.045))
-            stream_30.append({"text": tok, "start": round(t_cur, 3), "end": round(t_cur + dur, 3), "type": "word", "speaker_id": "s0"})
+            stream_vi.append({"text": tok, "start": round(t_cur, 3), "end": round(t_cur + dur, 3), "type": "word", "speaker_id": "s0"})
             t_cur += dur + (0.35 if tok.endswith(".") else 0.06)
 
         for ml in (1, 2):
             st_m = SubtitleStyleConfig(size=12.0, bold=True, y_percent=-18.0, safe_width_protect=True)
             srt_m = smart_words_to_srt(
-                stream_30,
-                ElevenLabsSttParams(language_code="vi", max_lines=ml, keyterms=keyterms_30),
+                stream_vi,
+                ElevenLabsSttParams(language_code="vi", max_lines=ml),
                 post_process=PostProcessConfig(smart_vi_split=True, strip_trailing_punctuation=True),
                 style=st_m,
             )
@@ -2864,19 +2586,6 @@ class TestElevenLabsSttUnit(unittest.TestCase):
             cues_m = parse_srt(srt_m)
             for c in cues_m:
                 self.assertLessEqual(len(c.text.splitlines()), ml, c.text)
-            flat_m = " ".join(" ".join(c.text.splitlines()) for c in cues_m)
-            for must_fix in (
-                "Sunny Gems", "Nhẫn Bạc S925", "Moissanite", "Mohs 9", "Cartier", "Tiffany",
-                "Dây Chuyền Vàng 18K", "Vòng Tay Trầm Hương", "Thạch Anh Tóc Vàng", "Đá Mắt Hổ",
-                "Taipei", "Sapphire", "Citrine", "Ruby", "Amethyst", "Tourmaline", "Aquamarine",
-                "Peridot", "TISO", "AU750",
-            ):
-                self.assertIn(must_fix, flat_m)
-            for must_keep in (
-                "925 nghìn", "18 triệu", "18 ly", "vòng tay đá băng",
-                "nhẫn vàng hồng 14k", "nhẫn bạc thái", "thạch anh tóc đỏ", "mã số 925",
-            ):
-                self.assertIn(must_keep, flat_m)
 
 
 class TestElevenLabsSttHttpAndUi(unittest.TestCase):
@@ -3027,7 +2736,7 @@ class TestElevenLabsSttHttpAndUi(unittest.TestCase):
                     self.assertEqual(afx["tiktok_safety"]["width_issue_cues"], 0)
                     self.assertEqual(afx["tiktok_safety"]["position_issue_cues"], 1)
 
-                    # Local /resplit with max_lines=1 + priority Keyterms (0 API calls!) enforces strictly 1 line & fixes casing
+                    # Local /resplit with max_lines=1 (0 API calls!) enforces strictly 1 line
                     st_1l, _, rs_1l = client.post_json(
                         "/api/editor/elevenlabs/resplit",
                         {
@@ -3035,7 +2744,6 @@ class TestElevenLabsSttHttpAndUi(unittest.TestCase):
                             "stt": {
                                 "language_code": "vi",
                                 "max_lines": 1,
-                                "keyterms": ["Trong Lý Tím", "Bản Đũa"],
                             },
                             "post_process": {"smart_vi_split": True, "clean_inner_punctuation": True},
                             "style": {"size": 12.0, "bold": True, "y_percent": -10.0, "safe_width_protect": True},
@@ -3046,20 +2754,17 @@ class TestElevenLabsSttHttpAndUi(unittest.TestCase):
                     self.assertEqual(rs_1l["max_lines"], 1)
                     self.assertEqual(rs_1l["tiktok_safety"]["multiline_issue_cues"], 0)
                     self.assertTrue(rs_1l["tiktok_safety"]["all_safe"], rs_1l)
-                    self.assertIn("Trong Lý Tím", rs_1l["srt_text"])
-                    self.assertIn("Bản Đũa", rs_1l["srt_text"])
                     for c in parse_srt(rs_1l["srt_text"]):
                         self.assertEqual(len(c.text.splitlines()), 1, c.text)
 
-                    # Layer 4 /auto-fit with max_lines=1 + Keyterms fixes misspelled/lowercase product names & fits 1 line!
+                    # Layer 4 /auto-fit with max_lines=1 splits into safe 1-line cues (0 credit)!
                     st_af1, _, af1 = client.post_json(
                         "/api/editor/elevenlabs/auto-fit",
                         {
-                            "srt_text": "1\n00:00:00,000 --> 00:00:03,500\nĐeo nhẫn bạc s925 đá moisanit\ncủa sani gems đẹp lắm nha\n",
+                            "srt_text": "1\n00:00:00,000 --> 00:00:03,500\nĐeo nhẫn bạc S925 đá Moissanite\ncủa Sunny Gems đẹp lắm nha\n",
                             "stt": {
                                 "language_code": "vi",
                                 "max_lines": 1,
-                                "keyterms": ["Nhẫn Bạc S925", "Moissanite", "Sunny Gems"],
                             },
                             "style": {"size": 8.0, "bold": True, "y_percent": -12.0, "tiktok_safe_mode": "tiktok_standard"},
                         },
@@ -3068,7 +2773,7 @@ class TestElevenLabsSttHttpAndUi(unittest.TestCase):
                     self.assertEqual(post_mock.call_count, 1)
                     self.assertEqual(af1["max_lines"], 1)
                     self.assertTrue(af1["tiktok_safety"]["all_safe"], af1)
-                    self.assertIn("Nhẫn Bạc S925", af1["srt_text"])
+                    self.assertIn("S925", af1["srt_text"])
                     self.assertIn("Moissanite", af1["srt_text"])
                     self.assertIn("Sunny Gems", af1["srt_text"])
                     for c in parse_srt(af1["srt_text"]):
@@ -3412,6 +3117,7 @@ with sync_playwright() as p:
         "#elsttAudioMode_custom_tracks",
         "#elsttConflictModal",
         "#elsttResplitBtn",
+        "#elsttKeytermsInput",
         "#elsttPpAutoKeyterms",
         "#elsttPpCleanInnerPunct",
         "#elsttPpSnapGaps",
@@ -3436,7 +3142,7 @@ with sync_playwright() as p:
         sel: page.locator(sel).count() for sel in removed_selectors
     }
     out["consolidated_chip_row"] = page.evaluate("""() => {
-        const row = document.getElementById('elsttPpGlossary')?.closest('.elstt-toggle-row');
+        const row = document.getElementById('elsttCommonTogglesRow');
         const chips = row ? Array.from(row.querySelectorAll('.elstt-chip')) : [];
         const inputIds = chips.map((c) => c.querySelector('input')?.id || '');
         return {
@@ -3457,18 +3163,20 @@ with sync_playwright() as p:
             draftListEmptyText: (document.getElementById('elsttDraftList')?.textContent || '').trim(),
         };
     }""")
-    # Verify unified post_process mappings when toggling each consolidated chip OFF and back ON
+    # Verify unified post_process & AI highlight mappings when toggling each consolidated chip
     pp_default = page.evaluate("() => window.SunnyElevenLabsStt?.getFormConfig?.()?.post_process || null")
-    page.uncheck("#elsttPpGlossary")
+    page.uncheck("#elsttAiHighlightEnabled")
     page.uncheck("#elsttPpStripPunct")
     page.uncheck("#elsttPpSmartViSplit")
     page.wait_for_timeout(40)
     pp_unchecked = page.evaluate("() => window.SunnyElevenLabsStt?.getFormConfig?.()?.post_process || null")
-    page.check("#elsttPpGlossary")
+    page.check("#elsttAiHighlightEnabled")
     page.check("#elsttPpStripPunct")
     page.check("#elsttPpSmartViSplit")
     page.wait_for_timeout(40)
     pp_rechecked = page.evaluate("() => window.SunnyElevenLabsStt?.getFormConfig?.()?.post_process || null")
+    page.uncheck("#elsttAiHighlightEnabled")
+    page.wait_for_timeout(30)
     out["unified_post_process_mappings"] = {
         "default": pp_default,
         "unchecked": pp_unchecked,
@@ -3486,27 +3194,30 @@ with sync_playwright() as p:
     page.select_option("#elsttModelSel", "scribe_v3")
     page.wait_for_timeout(80)
 
-    # 1. Verify single-column stacked full-width layout & merged Card 2 (ElevenLabs + Subtitle Style + Live CapCut Preview)
+    # 1. Verify single-column stacked full-width layout: 5 cards including dedicated Card 5 (#elsttAiAgentCard) below Timeline
     out["merged_card_audit"] = page.evaluate("""() => {
         const ws = document.getElementById('elevenLabsSttWorkspace');
         const draftCard = document.getElementById('elsttDraftCard');
         const card = document.getElementById('elsttMergedConfigCard');
         const runCard = document.getElementById('elsttRunCard');
         const tlCard = document.getElementById('elsttTimelineCard');
+        const aiCard = document.getElementById('elsttAiAgentCard');
         const pv = document.getElementById('elsttCapcutPreviewBox');
         const stg = document.getElementById('elsttCapcutStage');
         const wsRect = ws ? ws.getBoundingClientRect() : null;
-        const rects = [draftCard, card, runCard, tlCard].map((el) => el ? el.getBoundingClientRect() : null);
+        const rects = [draftCard, card, runCard, tlCard, aiCard].map((el) => el ? el.getBoundingClientRect() : null);
         const stackedTopToBottom = rects.every(Boolean)
             && rects[0].bottom <= rects[1].top + 1
             && rects[1].bottom <= rects[2].top + 1
-            && rects[2].bottom <= rects[3].top + 1;
+            && rects[2].bottom <= rects[3].top + 1
+            && rects[3].bottom <= rects[4].top + 1;
         const allFullWidth = !!wsRect && rects.every((r) => r && r.width >= wsRect.width - 12);
         return {
             hasMergedCard: !!card,
             hasModelInside: !!card?.querySelector('#elsttModelSel'),
             hasStyleInside: !!card?.querySelector('#elsttStyleFont') && !!card?.querySelector('#elsttStyleColor'),
             hasPreviewInside: !!card?.querySelector('#elsttCapcutPreviewBox'),
+            hasAiCardBelowTimeline: !!aiCard && !!aiCard.querySelector('#elsttAiViolationMode') && !!aiCard.querySelector('#elsttAiHighlightEnabled') && !card?.querySelector('#elsttAiViolationMode'),
             colLeftCount: document.querySelectorAll('#elevenLabsSttWorkspace .elstt-col-left').length,
             colRightCount: document.querySelectorAll('#elevenLabsSttWorkspace .elstt-col-right').length,
             stackedCardsCount: document.querySelectorAll('#elevenLabsSttWorkspace .elstt-main-stack > .elstt-card').length,
@@ -3527,18 +3238,19 @@ with sync_playwright() as p:
     # 2. Live CapCut Preview starts green/safe on default TikTok Shop starter profile and reacts to all controls
     out["initial_preview_banner_class"] = page.get_attribute("#elsttPreviewSafetyBanner", "class") or ""
     pv_before = page.text_content("#elsttStylePreviewText") or ""
-    page.uncheck("#elsttPpGlossary")
+    page.uncheck("#elsttAiHighlightEnabled")
     page.wait_for_timeout(50)
     pv_no_gloss = page.text_content("#elsttStylePreviewText") or ""
-    aura_tog_unchecked = page.evaluate("() => document.getElementById('acElsttTogGlossary')?.checked")
-    page.check("#elsttPpGlossary")
+    aura_tog_unchecked = page.evaluate("() => document.getElementById('acElsttTogAiHighlight')?.checked")
+    page.check("#elsttAiHighlightEnabled")
     page.wait_for_timeout(30)
-    aura_tog_rechecked = page.evaluate("() => document.getElementById('acElsttTogGlossary')?.checked")
+    aura_tog_rechecked = page.evaluate("() => document.getElementById('acElsttTogAiHighlight')?.checked")
     shell_hot_z_index = page.evaluate("""() => {
-        const shell = document.getElementById('acSrtCommonTogglesShell');
-        const tog = document.getElementById('acElsttTogGlossary');
+        const shell = document.getElementById('acSrtAiHighlightShell');
+        const tog = document.getElementById('acElsttTogAiHighlight');
         return shell && tog?.classList.contains('aura-hot') ? Number(getComputedStyle(shell).zIndex || 0) : 0;
     }""")
+    page.uncheck("#elsttAiHighlightEnabled")
 
     page.uncheck("#elsttPpStripPunct")
     page.wait_for_timeout(50)
@@ -3550,13 +3262,14 @@ with sync_playwright() as p:
     pv_words_num = page.text_content("#elsttStylePreviewText") or ""
     page.select_option("#elsttNumbersFormat", "digits")
 
-    # Verify unified "🎛️ Thông số chung" block (open by default, contains 4 <aura-toggle> switches + #elsttNumSpeakers + #elsttEntityDetect)
+    # Verify unified "🎛️ Thông số chung" block (3 <aura-toggle> switches + #elsttNumSpeakers) AND dedicated Card 5 AI Agent GPT
     out["common_params_audit"] = page.evaluate("""() => {
         const det = document.getElementById('elsttAdvancedParamsDetails');
         const card = document.getElementById('elsttMergedConfigCard');
+        const aiCard = document.getElementById('elsttAiAgentCard');
         const shell = document.getElementById('acSrtCommonTogglesShell');
         const slot = document.getElementById('acSrtCommonTogglesSlot');
-        const tog = document.getElementById('acElsttTogGlossary');
+        const tog = document.getElementById('acElsttTogStripPunct');
         const sr = tog?.shadowRoot;
         const cell = sr?.querySelector('.cell');
         const stage = sr?.querySelector('.stage');
@@ -3565,7 +3278,7 @@ with sync_playwright() as p:
         const sumTxt = (det?.querySelector('summary')?.textContent || '').trim();
         const auraToggles = det ? Array.from(det.querySelectorAll('#acSrtCommonTogglesSlot aura-toggle')).map((t) => t.id) : [];
         const hasNumInside = !!det?.querySelector('#elsttNumSpeakers');
-        const hasEntInside = !!det?.querySelector('#elsttEntityDetect');
+        const hasAiInCard5 = !!aiCard?.querySelector('#elsttAiViolationMode') && !!aiCard?.querySelector('#acElsttTogAiHighlight');
         const ovPair = (el) => {
             if (!el) return 'missing';
             const cs = getComputedStyle(el);
@@ -3577,7 +3290,7 @@ with sync_playwright() as p:
             summaryText: sumTxt,
             auraToggleIds: auraToggles,
             hasNumInside,
-            hasEntInside,
+            hasAiInCard5,
             overflows: {
                 card: ovPair(card),
                 details: ovPair(det),
@@ -3595,6 +3308,26 @@ with sync_playwright() as p:
     out["common_params_audit"]["shellHotZIndex"] = shell_hot_z_index
     out["common_params_audit"]["auraTogUnchecked"] = aura_tog_unchecked
     out["common_params_audit"]["auraTogRechecked"] = aura_tog_rechecked
+
+    # Test Card 5 sub-tab switching & 1-click violation mode pills + color preset dot
+    page.click("#elsttAiSubTab_violation")
+    page.wait_for_timeout(40)
+    ai_tab_viol_only = page.evaluate("""() => ({
+        tab: document.getElementById('elsttAiAgentBlock')?.dataset.aiTab || '',
+        violVis: getComputedStyle(document.getElementById('elsttAiViolationPanel')).display !== 'none',
+        hiHidden: getComputedStyle(document.getElementById('elsttAiHighlightPanel')).display === 'none',
+    })""")
+    page.click("#elsttAiSubTab_all")
+    page.wait_for_timeout(40)
+    page.click("#elsttAiVModeBtn_mask_stars")
+    page.wait_for_timeout(40)
+    vmode_after_pill = page.input_value("#elsttAiViolationMode")
+    page.click("#elsttAiVModeBtn_off")
+    page.wait_for_timeout(30)
+    out["ai_card5_interactions"] = {
+        "ai_tab_viol_only": ai_tab_viol_only,
+        "vmode_after_pill": vmode_after_pill,
+    }
     # Collapse and re-open "🎛️ Thông số chung" to test drawer animation & VFX
     page.click("#elsttAdvancedParamsDetails > summary")
     page.wait_for_timeout(80)
@@ -3605,13 +3338,16 @@ with sync_playwright() as p:
         page.locator(sel).is_visible()
         for sel in (
             "#elsttNumSpeakers",
-            "#elsttEntityDetect",
-            "#elsttEntityHint",
+            "#elsttAiViolationMode",
+            "#elsttAiViolationHint",
+            "#elsttGptModelSel",
+            "#elsttAiHighlightColorPicker",
+            "#elsttAiHighlightPrompt",
         )
     )
     out["advanced_short_notes"] = page.evaluate("""() => {
         const numNote = document.getElementById('elsttNumSpeakers')?.closest('.field-group')?.querySelector('small');
-        const entNote = document.getElementById('elsttEntityHint');
+        const entNote = document.getElementById('elsttAiViolationHint');
         const vis = (el) => !!el && !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
         return {
             numSpeakersVisible: vis(numNote),
@@ -3631,27 +3367,26 @@ with sync_playwright() as p:
             "#elsttSeed",
             "#elsttMultiChannel",
             "#elsttSilenceGap",
+            "#elsttEntityDetect",
+            "#elsttPpGlossary",
         )
     )
     out["entity_options_annotated"] = page.evaluate("""() => {
-        const sel = document.getElementById('elsttEntityDetect');
+        const sel = document.getElementById('elsttAiViolationMode');
         if (!sel || sel.tagName !== 'SELECT') return null;
         const opts = Array.from(sel.options).map((o) => ({ value: o.value, text: (o.textContent || '').trim() }));
         return { count: opts.length, opts };
     }""")
     page.fill("#elsttNumSpeakers", "2")
     page.dispatch_event("#elsttNumSpeakers", "input")
-    page.select_option("#elsttEntityDetect", "offensive_language")
+    page.select_option("#elsttAiViolationMode", "highlight_red")
     page.wait_for_timeout(60)
     out["advanced_form_config"] = page.evaluate("() => window.SunnyElevenLabsStt?.getFormConfig?.()?.stt || null")
+    out["ai_review_form_config"] = page.evaluate("() => window.SunnyElevenLabsStt?.getFormConfig?.()?.ai_review || null")
     pv_meta_removed = page.locator("#elsttCapcutPreviewMeta").count() == 0
-    page.select_option("#elsttModelSel", "scribe_v1")
-    page.wait_for_timeout(60)
-    out["entity_disabled_on_v1"] = page.locator("#elsttEntityDetect").is_disabled()
-    page.select_option("#elsttModelSel", "scribe_v3")
     page.fill("#elsttNumSpeakers", "")
     page.dispatch_event("#elsttNumSpeakers", "input")
-    page.select_option("#elsttEntityDetect", "")
+    page.select_option("#elsttAiViolationMode", "off")
     page.wait_for_timeout(60)
 
     # Change subtitle style color, font & Y position -> preview reflects immediately with 0 HTTP errors
@@ -4018,13 +3753,11 @@ with sync_playwright() as p:
         "second_balanced_wrap_when_unchecked": (autofit_requests[1].get("post_process") or {}).get("balanced_two_line_wrap") if len(autofit_requests) > 1 else None,
         "edited_text_preserved": "Nhẫn vàng 18K Sunny Gems độ cứng Mohs 9" in cue_text_joined,
     }
-    # Also test 1-line mode + priority Keyterms reconciliation via Auto-Fit (0 credit) right in Timeline!
-    page.fill("#elsttKeytermsInput", "Nhẫn Bạc S925\nMoissanite\nSunny Gems")
-    page.dispatch_event("#elsttKeytermsInput", "input")
+    # Also test 1-line mode via Auto-Fit (0 credit) right in Timeline!
     page.click("#elsttMaxLines_1")
     page.wait_for_timeout(80)
     first_ta = page.locator('#elsttCueList textarea[data-cue-text="0"]')
-    first_ta.fill("Đeo nhẫn bạc s925 đá moisanit\ncủa sani gems đẹp lắm nha")
+    first_ta.fill("Đeo nhẫn bạc S925 đá Moissanite\ncủa Sunny Gems đẹp lắm nha")
     page.wait_for_timeout(80)
     gate_1line_before = page.evaluate("""() => ({
         badgeClass: document.getElementById('elsttSafetyGateBadge')?.className || '',
@@ -4032,7 +3765,7 @@ with sync_playwright() as p:
     })""")
     page.click("#elsttAutoFitSafeBtn")
     page.wait_for_function(
-        "() => (document.getElementById('elsttSrtEditor')?.value || '').includes('Nhẫn Bạc S925') && (document.getElementById('elsttSafetyGateBadge')?.className || '').includes('is-safe')",
+        "() => (document.getElementById('elsttSrtEditor')?.value || '').includes('Moissanite') && (document.getElementById('elsttSafetyGateBadge')?.className || '').includes('is-safe')",
         timeout=15000,
     )
     gate_1line_after = page.evaluate("""() => ({
@@ -4041,8 +3774,6 @@ with sync_playwright() as p:
         maxCueLines: Math.max(...Array.from(document.querySelectorAll('#elsttCueList textarea[data-cue-text]')).map((el) => (el.value || '').split('\\n').filter(Boolean).length)),
     })""")
     page.click("#elsttMaxLines_2")
-    page.fill("#elsttKeytermsInput", "")
-    page.dispatch_event("#elsttKeytermsInput", "input")
     page.wait_for_timeout(80)
 
     # Verify font-size=16 safe char limit parity between Card 2 hint and Card 4 safety gate
@@ -4181,7 +3912,7 @@ with sync_playwright() as p:
                 "effective_max_chars_per_line": 31,
                 "cue_count": 2,
                 "srt_text": recovered_srt,
-                "stats": {"keyterms_applied_cues": 0},
+                "stats": {},
                 "message": "Đã chia lại 2 câu từ words[] cache (0 credit).",
             }),
         )
@@ -4591,14 +4322,15 @@ with sync_playwright() as p:
     out["atelier_preview_visible"] = page.locator("#elsttCapcutPreviewBox").is_visible()
     out["atelier_stacked_order"] = page.evaluate("""() => {
         const ws = document.getElementById('elevenLabsSttWorkspace');
-        const ids = ['elsttDraftCard', 'elsttMergedConfigCard', 'elsttRunCard', 'elsttTimelineCard'];
+        const ids = ['elsttDraftCard', 'elsttMergedConfigCard', 'elsttRunCard', 'elsttTimelineCard', 'elsttAiAgentCard'];
         const rects = ids.map((id) => document.getElementById(id)?.getBoundingClientRect());
         const wsRect = ws?.getBoundingClientRect();
         return !!wsRect
             && rects.every((r) => r && r.width >= wsRect.width - 12)
             && rects[0].bottom <= rects[1].top + 1
             && rects[1].bottom <= rects[2].top + 1
-            && rects[2].bottom <= rects[3].top + 1;
+            && rects[2].bottom <= rects[3].top + 1
+            && rects[3].bottom <= rects[4].top + 1;
     }""")
     out["atelier_3_tabs_visible"] = (
         page.locator("#modeTab_create").is_visible()
@@ -4606,10 +4338,10 @@ with sync_playwright() as p:
         and page.locator("#modeTab_srt").is_visible()
     )
 
-    # Save a custom Profile with 1 dòng + Keyterms, switch away & back, and reload page to verify persistence!
+    # Save a custom Profile with 1 dòng + secondary langs, switch away & back, and reload page to verify persistence!
     page.click("#elsttMaxLines_1")
-    page.fill("#elsttKeytermsInput", "Sunny Gems\nNhẫn Bạc S925")
-    page.dispatch_event("#elsttKeytermsInput", "input")
+    page.fill("#elsttSecondaryLangs", "en, zh")
+    page.dispatch_event("#elsttSecondaryLangs", "input")
     page.evaluate("() => { window.prompt = () => 'Kênh 1 Dòng E2E'; }")
     page.click('#elevenLabsSttWorkspace button[title="Tạo Profile mới"]')
     page.wait_for_function(
@@ -4624,7 +4356,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(180)
     ml_after_switch_back = page.get_attribute("#elsttMaxLines_1", "aria-checked")
 
-    # Full page reload & re-open Tab 3 -> active custom 1-line profile & Keyterms persist!
+    # Full page reload & re-open Tab 3 -> active custom 1-line profile & secondary langs persist!
     page.reload(wait_until="load", timeout=30000)
     page.wait_for_selector("#modeTab_srt", timeout=15000)
     page.click("#modeTab_srt")
@@ -4634,7 +4366,7 @@ with sync_playwright() as p:
         activePid: document.getElementById('elsttProfileSel')?.value || '',
         btn1Checked: document.getElementById('elsttMaxLines_1')?.getAttribute('aria-checked') || '',
         balancedDisabled: !!document.getElementById('elsttPpBalancedWrap')?.disabled,
-        keytermsValue: document.getElementById('elsttKeytermsInput')?.value || '',
+        secLangsValue: document.getElementById('elsttSecondaryLangs')?.value || '',
     })""")
     out["profile_1line_persistence"]["saved_pid"] = saved_pid
     out["profile_1line_persistence"]["ml_on_other_prof"] = ml_on_other_prof
@@ -4719,11 +4451,10 @@ print(json.dumps(out, ensure_ascii=False))
                 for sel, cnt in data["removed_consolidated_selectors"].items():
                     self.assertEqual(cnt, 0, f"Removed/merged selector still present: {sel}")
                 chip_row = data["consolidated_chip_row"]
-                self.assertEqual(chip_row["count"], 4, f"Expected 4 consolidated chips, got: {chip_row}")
+                self.assertEqual(chip_row["count"], 3, f"Expected 3 consolidated chips in Card 2, got: {chip_row}")
                 self.assertEqual(
                     chip_row["inputIds"],
                     [
-                        "elsttPpGlossary",
                         "elsttPpStripPunct",
                         "elsttPpSmartViSplit",
                         "elsttPpBalancedWrap",
@@ -4742,7 +4473,6 @@ print(json.dumps(out, ensure_ascii=False))
                 for state_name in ("default", "unchecked", "rechecked"):
                     pp = data["unified_post_process_mappings"][state_name]
                     self.assertIsNotNone(pp, state_name)
-                    self.assertEqual(pp["auto_include_glossary_keyterms"], pp["apply_sunny_glossary"], state_name)
                     self.assertEqual(pp["clean_inner_punctuation"], pp["strip_trailing_punctuation"], state_name)
                     self.assertEqual(pp["snap_short_gaps"], pp["smart_vi_split"], state_name)
                     self.assertEqual(pp["collapse_colloquial_repeats"], pp["smart_vi_split"], state_name)
@@ -4760,7 +4490,6 @@ print(json.dumps(out, ensure_ascii=False))
                 self.assertEqual(
                     cpa["auraToggleIds"],
                     [
-                        "acElsttTogGlossary",
                         "acElsttTogStripPunct",
                         "acElsttTogSmartSplit",
                         "acElsttTogBalancedWrap",
@@ -4768,7 +4497,12 @@ print(json.dumps(out, ensure_ascii=False))
                     cpa,
                 )
                 self.assertTrue(cpa["hasNumInside"], cpa)
-                self.assertTrue(cpa["hasEntInside"], cpa)
+                self.assertTrue(cpa["hasAiInCard5"], cpa)
+                ai5 = data["ai_card5_interactions"]
+                self.assertEqual(ai5["ai_tab_viol_only"]["tab"], "violation", ai5)
+                self.assertTrue(ai5["ai_tab_viol_only"]["violVis"], ai5)
+                self.assertTrue(ai5["ai_tab_viol_only"]["hiHidden"], ai5)
+                self.assertEqual(ai5["vmode_after_pill"], "mask_stars", ai5)
                 self.assertFalse(cpa["auraTogUnchecked"], cpa)
                 self.assertTrue(cpa["auraTogRechecked"], cpa)
                 self.assertTrue(cpa["closedOnFirstClick"], cpa)
@@ -4785,31 +4519,31 @@ print(json.dumps(out, ensure_ascii=False))
                 self.assertTrue(asn["numSpeakersVisible"], asn)
                 self.assertIn("1–32", asn["numSpeakersText"])
                 self.assertTrue(asn["entityVisible"], asn)
-                self.assertIn("Scribe v2 / v3", asn["entityText"])
+                self.assertIn("AI Agent GPT", asn["entityText"])
                 self.assertTrue(data["removed_advanced_controls_absent"])
                 ent_meta = data["entity_options_annotated"]
                 self.assertIsNotNone(ent_meta)
-                self.assertGreaterEqual(ent_meta["count"], 5)
-                self.assertTrue(all("—" in opt["text"] for opt in ent_meta["opts"]), ent_meta)
+                self.assertEqual(ent_meta["count"], 3)
                 adv_cfg = data["advanced_form_config"]
                 self.assertIsNotNone(adv_cfg)
                 self.assertEqual(adv_cfg["timestamps_granularity"], "character")
                 self.assertTrue(adv_cfg["diarize"])
                 self.assertEqual(adv_cfg["num_speakers"], 2)
-                self.assertEqual(adv_cfg["entity_detection"], "offensive_language")
+                self.assertEqual(adv_cfg["entity_detection"], "")
                 self.assertFalse(adv_cfg["include_speakers"])
                 self.assertFalse(adv_cfg["tag_audio_events"])
                 self.assertFalse(adv_cfg["use_multi_channel"])
-                self.assertTrue(data["entity_disabled_on_v1"])
+                self.assertEqual(data["ai_review_form_config"]["violation_mode"], "highlight_red")
 
                 mc = data["merged_card_audit"]
                 self.assertTrue(mc["hasMergedCard"])
                 self.assertTrue(mc["hasModelInside"])
                 self.assertTrue(mc["hasStyleInside"])
                 self.assertTrue(mc["hasPreviewInside"])
+                self.assertTrue(mc["hasAiCardBelowTimeline"], mc)
                 self.assertEqual(mc["colLeftCount"], 0, f"Expected no 2-col left column, got: {mc}")
                 self.assertEqual(mc["colRightCount"], 0, f"Expected no 2-col right column, got: {mc}")
-                self.assertEqual(mc["stackedCardsCount"], 4, f"Expected 4 full-width stacked cards, got: {mc}")
+                self.assertEqual(mc["stackedCardsCount"], 5, f"Expected 5 full-width stacked cards, got: {mc}")
                 self.assertTrue(mc["stackedTopToBottom"], f"Cards must stack vertically top-to-bottom: {mc}")
                 self.assertTrue(mc["allFullWidth"], f"All stacked cards must span full width: {mc}")
                 self.assertTrue(mc["runNotSticky"])
@@ -4828,7 +4562,7 @@ print(json.dumps(out, ensure_ascii=False))
                 self.assertIn("is-safe", data["initial_preview_banner_class"])
                 pv = data["preview_reactivity"]
                 self.assertIn("Mohs", pv["pv_before"])
-                self.assertIn("mốt", pv["pv_no_gloss"])
+                self.assertIn("Mohs", pv["pv_no_gloss"])
                 self.assertTrue(pv["pv_with_punct"].rstrip().endswith("."), pv)
                 self.assertIn("mười tám ca", pv["pv_words_num"])
                 self.assertTrue(pv["pv_meta_removed"])
@@ -4940,7 +4674,7 @@ print(json.dumps(out, ensure_ascii=False))
                 self.assertIn(">1 dòng", l4["gate_1line_before"]["badgeText"])
                 self.assertIn("is-safe", l4["gate_1line_after"]["badgeClass"])
                 self.assertEqual(l4["gate_1line_after"]["maxCueLines"], 1)
-                self.assertIn("Nhẫn Bạc S925", l4["gate_1line_after"]["srtValue"])
+                self.assertIn("S925", l4["gate_1line_after"]["srtValue"])
                 self.assertIn("Moissanite", l4["gate_1line_after"]["srtValue"])
                 self.assertIn("Sunny Gems", l4["gate_1line_after"]["srtValue"])
                 self.assertIn("16kt", l4["size16_parity"]["hintText"])
@@ -4953,8 +4687,8 @@ print(json.dumps(out, ensure_ascii=False))
                 self.assertEqual(p1["ml_after_switch_back"], "true")
                 self.assertEqual(p1["btn1Checked"], "true")
                 self.assertTrue(p1["balancedDisabled"])
-                self.assertIn("Sunny Gems", p1["keytermsValue"])
-                self.assertIn("Nhẫn Bạc S925", p1["keytermsValue"])
+                self.assertIn("en", p1["secLangsValue"])
+                self.assertIn("zh", p1["secLangsValue"])
 
                 self.assertTrue(data["timeline_default_visible"])
                 self.assertTrue(data["raw_hidden_by_default"])

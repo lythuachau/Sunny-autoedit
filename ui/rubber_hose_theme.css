@@ -853,7 +853,6 @@ html[data-rh-ready="1"] body[data-theme="rubber-hose"] #elsttProfileName,
 html[data-rh-ready="1"] body[data-theme="rubber-hose"] #elsttApiKeyInput,
 html[data-rh-ready="1"] body[data-theme="rubber-hose"] #elsttLangInput,
 html[data-rh-ready="1"] body[data-theme="rubber-hose"] #elsttSecondaryLangs,
-html[data-rh-ready="1"] body[data-theme="rubber-hose"] #elsttKeytermsInput,
 html[data-rh-ready="1"] body[data-theme="rubber-hose"] #elsttNumSpeakers,
 html[data-rh-ready="1"] body[data-theme="rubber-hose"] #elsttStyleSize,
 html[data-rh-ready="1"] body[data-theme="rubber-hose"] #elsttStyleBorderWidth,
@@ -972,6 +971,18 @@ html[data-rh-ready="1"] body[data-theme="rubber-hose"] #toastBox {
 }
 .rh-radio-slot hose-radio {
   width: min(280px, 100%);
+}
+.rh-radio-slot--horizontal {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.rh-radio-slot--horizontal hose-radio {
+  display: block;
+  width: 100% !important;
+  max-width: 100% !important;
 }
 
 /* Character Grid Cards for <hose-toggle> and <hose-checkbox> */
@@ -1304,60 +1315,6 @@ html[data-rh-ready="1"] body[data-theme="rubber-hose"] #elevenLabsSttWorkspace .
   html[data-rh-ready="1"] body[data-theme="rubber-hose"] #elevenLabsSttWorkspace .elstt-style-compact-bar {
     grid-template-columns: minmax(0, 1fr) !important;
   }
-}
-
-/* Priority Keyterms Fountain-Pen Deck + Live Tag Chips */
-.rh-keyterms-deck {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px;
-  min-width: 0;
-  max-width: 100%;
-}
-.rh-keyterms-chips {
-  flex: 1 1 200px;
-  min-width: 0;
-  min-height: 40px;
-  margin-bottom: 4px;
-  padding: 6px 10px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  background: var(--rh-ivory);
-  border: 2px dashed rgba(37, 29, 22, 0.45);
-  border-radius: 13px;
-}
-.rh-keyterm-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 100%;
-  padding: 2px 9px 3px;
-  border-radius: 999px;
-  border: 1.5px solid var(--rh-ink);
-  background: var(--rh-cream);
-  color: var(--rh-ink);
-  font-family: var(--rh-hand);
-  font-size: 14.5px;
-  font-weight: 700;
-  box-shadow: 0 2px 0 rgba(37, 29, 22, 0.16);
-}
-.rh-keyterm-chip button {
-  border: 0;
-  background: transparent;
-  color: var(--rh-red);
-  font-weight: 900;
-  font-size: 14px;
-  line-height: 1;
-  padding: 0 2px;
-  cursor: pointer;
-}
-.rh-keyterms-empty {
-  font-family: var(--rh-hand);
-  font-size: 14.5px;
-  color: var(--rh-mute);
 }
 
 /* Shadow 4-Parameter Rows with Slider + Compact Fountain-Pen <hose-input> */

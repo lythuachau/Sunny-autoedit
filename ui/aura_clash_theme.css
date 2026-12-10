@@ -623,6 +623,7 @@ body[data-theme="aura-clash"] #srcSmartSuggestBadge {
 #acModeRadioSlot,
 #acStep3TogglesSlot,
 #acSrtCommonTogglesSlot,
+#acSrtAiHighlightSlot,
 #acSrtStyleTogglesSlot,
 #acTimelineZoomSliderSlot,
 #acSrtAudioModeSlot,
@@ -781,20 +782,30 @@ body[data-theme="aura-clash"] .codex-quick-grid {
 .ac-srt-toggles-shell:hover {
   z-index: 45;
 }
-#acSrtCommonTogglesSlot,
+#acSrtCommonTogglesSlot {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
 #acSrtStyleTogglesSlot {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
+#acSrtAiHighlightSlot {
+  display: grid;
+  grid-template-columns: minmax(195px, 1fr);
+  gap: 0;
+}
 #acSrtCommonTogglesSlot aura-toggle.is-dimmed,
+#acSrtAiHighlightSlot aura-toggle.is-dimmed,
 #acSrtStyleTogglesSlot aura-toggle.is-dimmed {
   opacity: 0.44;
   filter: saturate(0.35);
   pointer-events: none;
   transition: opacity 0.18s ease, filter 0.18s ease;
 }
-html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell :is(#elsttCommonTogglesRow, #elsttStyleTogglesRow) {
+html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell :is(#elsttCommonTogglesRow, #elsttStyleTogglesRow, #elsttAiHighlightToggleRow) {
   position: absolute !important;
   inset: 0 !important;
   z-index: 6 !important;
@@ -804,20 +815,27 @@ html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell :is(
   margin: 0 !important;
   opacity: 0 !important;
 }
-html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell :is(#elsttCommonTogglesRow, #elsttStyleTogglesRow) .elstt-chip {
+html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell #elsttCommonTogglesRow {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell #elsttAiHighlightToggleRow {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell :is(#elsttCommonTogglesRow, #elsttStyleTogglesRow, #elsttAiHighlightToggleRow) .elstt-chip {
   width: 100% !important;
   height: 100% !important;
   min-height: 0 !important;
   margin: 0 !important;
   cursor: pointer !important;
 }
-html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell :is(#elsttCommonTogglesRow, #elsttStyleTogglesRow) .elstt-chip.is-dimmed {
+html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell :is(#elsttCommonTogglesRow, #elsttStyleTogglesRow, #elsttAiHighlightToggleRow) .elstt-chip.is-dimmed {
   cursor: not-allowed !important;
 }
 @media (max-width: 640px) {
   #acSrtCommonTogglesSlot,
   #acSrtStyleTogglesSlot,
-  html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell :is(#elsttCommonTogglesRow, #elsttStyleTogglesRow) {
+  #acSrtAiHighlightSlot,
+  html[data-ac-ready="1"] body[data-theme="aura-clash"] .ac-srt-toggles-shell :is(#elsttCommonTogglesRow, #elsttStyleTogglesRow, #elsttAiHighlightToggleRow) {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }

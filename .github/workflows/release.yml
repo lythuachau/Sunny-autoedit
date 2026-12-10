@@ -34,7 +34,7 @@ jobs:
           python -m pip check
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B -m sunny_workstation.agent --self-check
-          python -B -c "import numpy; from core.jewelry.web_studio import StudioWebServer; from core.jewelry.context_cards import fold_vietnamese; from core.jewelry.folder_intake import FolderIntakeService; from core.jewelry.capcut_workbench import CapCutWorkbenchService; from core.jewelry.elevenlabs_stt import ElevenLabsSttService; print('core imports ok', numpy.__version__)"
+          python -B -c "import numpy; from core.jewelry.web_studio import StudioWebServer; from core.jewelry.context_cards import fold_vietnamese; from core.jewelry.folder_intake import FolderIntakeService; from core.jewelry.capcut_workbench import CapCutWorkbenchService; from core.jewelry.elevenlabs_stt import ElevenLabsSttService; from core.jewelry.srt_ai_agent import list_available_gpt_srt_models; print('core imports ok', numpy.__version__)"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -m compileall -q core draft_ai_agent sunny_workstation sunny_portal scripts
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

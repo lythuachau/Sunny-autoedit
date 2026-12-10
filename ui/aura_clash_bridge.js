@@ -1418,11 +1418,10 @@ function wireSrtTabVfx() {
     }
   }
 
-  // 1b) Mount 4 native <aura-toggle compact> Flash-Step Sonic-Boom switches inside unified "🎛️ Thông số chung"
+  // 1b) Mount 3 native <aura-toggle compact> Flash-Step Sonic-Boom switches inside unified "🎛️ Thông số chung"
   const commonTogglesRow = document.getElementById('elsttCommonTogglesRow');
   if (commonTogglesRow && !document.getElementById('acSrtCommonTogglesShell')) {
     const srtTogglePairs = [
-      { id: 'acElsttTogGlossary', chkId: 'elsttPpGlossary', label: '📚 Từ điển Sunny' },
       { id: 'acElsttTogStripPunct', chkId: 'elsttPpStripPunct', label: '✂️ Dọn dấu câu' },
       { id: 'acElsttTogSmartSplit', chkId: 'elsttPpSmartViSplit', label: '🧠 Chia câu thông minh' },
       { id: 'acElsttTogBalancedWrap', chkId: 'elsttPpBalancedWrap', label: '⚖️ 2 dòng cân đối' },
@@ -1502,6 +1501,59 @@ function wireSrtTabVfx() {
 
     window.addEventListener('sunny:elstt-form-sync', syncAllSrtTogglesQuiet);
     syncAllSrtTogglesQuiet();
+  }
+
+  // 1b-ai) Mount <aura-toggle compact> for ✨ AI Tô màu câu từ inside dedicated Card 5 (#elsttAiAgentCard)
+  const aiHiToggleRow = document.getElementById('elsttAiHighlightToggleRow');
+  if (aiHiToggleRow && !document.getElementById('acSrtAiHighlightShell')) {
+    const chk = document.getElementById('elsttAiHighlightEnabled');
+    const aShell = document.createElement('div');
+    aShell.id = 'acSrtAiHighlightShell';
+    aShell.className = 'ac-srt-toggles-shell';
+    aiHiToggleRow.insertAdjacentElement('beforebegin', aShell);
+
+    const aSlot = document.createElement('div');
+    aSlot.id = 'acSrtAiHighlightSlot';
+    aSlot.className = 'ac-slot ac-srt-common-toggles-slot';
+    aSlot.innerHTML = `<aura-toggle id="acElsttTogAiHighlight" compact label="✨ AI Tô màu câu từ" ${chk?.checked ? 'checked' : ''}></aura-toggle>`;
+    aShell.append(aSlot, aiHiToggleRow);
+
+    const tog = document.getElementById('acElsttTogAiHighlight');
+    if (tog && chk) {
+      injectShadowResponsiveStyle(tog);
+      let lock = false;
+      const syncQuiet = () => {
+        if (!!tog.checked !== !!chk.checked && typeof tog.set === 'function') {
+          tog.set(!!chk.checked, { quiet: true });
+        }
+      };
+      chk.addEventListener('change', () => {
+        if (lock) return;
+        if (!!tog.checked !== !!chk.checked) {
+          lock = true;
+          try {
+            tog.checked = !!chk.checked;
+          } finally {
+            lock = false;
+          }
+        }
+      });
+      tog.addEventListener('change', () => {
+        if (lock) return;
+        const want = !!tog.checked;
+        if (chk.checked !== want) {
+          lock = true;
+          try {
+            chk.checked = want;
+            chk.dispatchEvent(new Event('change', { bubbles: true }));
+          } finally {
+            lock = false;
+          }
+        }
+      });
+      window.addEventListener('sunny:elstt-form-sync', syncQuiet);
+      syncQuiet();
+    }
   }
 
   // 1c) Mount 2 native <aura-toggle compact> switches inside "🎨 Kiểu phụ đề CapCut" (Lưới an toàn + Đổ bóng phụ đề)
@@ -3045,6 +3097,9 @@ const SunnyAura = {
     if (!VALID_ELEMENTS.includes(el)) return;
     state.element = el;
     safeWrite(STORAGE.element, el);
+    if (window.SunnyWorkspacePrefs?.isHydrated?.()) {
+      window.SunnyWorkspacePrefs.save({ aura_element: el });
+    }
     applyRuntimeState({ wave: true });
   },
   setVfxMode() {

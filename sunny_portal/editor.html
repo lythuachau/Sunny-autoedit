@@ -2102,21 +2102,10 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
               </div>
             </div>
 
-            <div class="field-group">
-              <div class="elstt-subhead" style="margin-bottom:4px;">
-                <label class="field-label" for="elsttKeytermsInput" style="margin:0;">Từ khóa ưu tiên</label>
-              </div>
-              <textarea id="elsttKeytermsInput" class="input-3d mono" rows="2" placeholder="Mỗi dòng 1 tên SP / từ khóa (VD: Sunny Gems)" disabled aria-disabled="true"></textarea>
-            </div>
-
             <details class="elstt-advanced-details elstt-common-params" id="elsttAdvancedParamsDetails" open>
               <summary><span class="elstt-common-sum-txt">🎛️ Thông số chung</span></summary>
               <div class="elstt-adv-body">
                 <div class="elstt-toggle-row" id="elsttCommonTogglesRow">
-                  <label class="toggle-pill-3d elstt-chip" id="elsttPpGlossaryChip" title="Từ điển Sunny">
-                    <input type="checkbox" id="elsttPpGlossary" checked disabled aria-disabled="true">
-                    <span>📚 Từ điển Sunny</span>
-                  </label>
                   <label class="toggle-pill-3d elstt-chip" title="Chỉ giữ chữ &amp; số, xóa mọi dấu câu &amp; kí hiệu">
                     <input type="checkbox" id="elsttPpStripPunct" checked disabled aria-disabled="true">
                     <span>✂️ Dọn dấu câu</span>
@@ -2131,23 +2120,11 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
                   </label>
                 </div>
 
-                <div class="elstt-grid-2 elstt-common-fields-grid">
+                <div class="elstt-common-fields-grid elstt-common-fields-single">
                   <div class="field-group elstt-aura-field" style="margin-bottom:0;">
                     <label class="field-label" for="elsttNumSpeakers">Số người nói</label>
                     <input type="number" id="elsttNumSpeakers" class="input-3d mono" min="1" max="32" placeholder="Trống = tự động (1–32)" disabled aria-disabled="true">
                     <small class="elstt-adv-hint">1–32 · Trống = tự động</small>
-                  </div>
-                  <div class="field-group elstt-aura-field" style="margin-bottom:0;">
-                    <label class="field-label" for="elsttEntityDetect">Thực thể (v2 / v3)</label>
-                    <select id="elsttEntityDetect" class="select-3d" disabled aria-disabled="true">
-                      <option value="">Tắt — Không quét</option>
-                      <option value="offensive_language">offensive_language — Từ nhạy cảm TikTok</option>
-                      <option value="pii">pii — Thông tin cá nhân</option>
-                      <option value="pii,offensive_language">pii,offensive_language — Cá nhân + nhạy cảm</option>
-                      <option value="pii,phi,pci">pii,phi,pci — Cá nhân + Y tế + Thẻ</option>
-                      <option value="all">all — Tất cả</option>
-                    </select>
-                    <small class="elstt-adv-hint" id="elsttEntityHint">Chỉ dùng trên <b>Scribe v2 / v3</b> · Trống = tắt</small>
                   </div>
                 </div>
               </div>
@@ -2413,7 +2390,11 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
           
           <div class="elstt-safety-gate-bar" id="elsttSafetyGateBar">
             <span class="elstt-safety-gate-badge is-idle" id="elsttSafetyGateBadge">🛡️ Chưa có câu SRT</span>
-            <button type="button" class="btn-3d btn-secondary-3d elstt-compact-btn elstt-autofit-btn" id="elsttAutoFitSafeBtn" disabled title="Chia lại câu (từ words[] nếu chưa sửa tay) &amp; căn gọn 1–2 dòng vào vùng an toàn TikTok (0 credit)">✨ Chia lại &amp; căn an toàn</button>
+            <span class="elstt-ai-summary-badge" id="elsttAiSummaryBadge" hidden></span>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <button type="button" class="btn-3d btn-secondary-3d elstt-compact-btn elstt-ai-rerun-btn" id="elsttRunAiReviewBtn" disabled title="Chạy lại AI Agent GPT rà vi phạm &amp; tô màu câu từ rồi cập nhật thẳng vào Draft (0 điểm ElevenLabs)">🤖 Chạy lại AI GPT</button>
+              <button type="button" class="btn-3d btn-secondary-3d elstt-compact-btn elstt-autofit-btn" id="elsttAutoFitSafeBtn" disabled title="Chia lại câu (từ words[] nếu chưa sửa tay) &amp; căn gọn 1–2 dòng vào vùng an toàn TikTok (0 credit)">✨ Chia lại &amp; căn an toàn</button>
+            </div>
           </div>
 
           <div class="elstt-editor-footer">
@@ -2429,6 +2410,145 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
             </div>
           </div>
         </div>
+
+    
+    <div class="card-3d elstt-card elstt-ai-card" id="elsttAiAgentCard">
+      <div class="elstt-card-head elstt-ai-card-head">
+        <div class="elstt-ai-agent-title-wrap">
+          <h3>5. 🤖 AI Agent GPT</h3>
+          <span class="elstt-ai-key-badge is-missing" id="elsttOpenAiKeyBadge">⚪ Chưa có khóa OpenAI</span>
+          <span class="elstt-ai-live-pill" id="elsttAiCardModePill">⚪ Đang tắt</span>
+        </div>
+        <div class="elstt-ai-card-head-right">
+          <div class="elstt-ai-model-wrap">
+            <label class="elstt-ai-inline-lbl" for="elsttGptModelSel">Model</label>
+            <select id="elsttGptModelSel" class="select-3d elstt-ctrl-sm" disabled aria-disabled="true">
+              <option value="gpt-6-luna" selected>gpt-6-luna · GPT-6 Nhanh &amp; tiết kiệm (Khuyên dùng)</option>
+              <option value="gpt-6.2-sol">gpt-6.2-sol · GPT-6.2 Mới nhất &amp; cân bằng</option>
+              <option value="gpt-6.1-terra">gpt-6.1-terra · GPT-6.1 Chuẩn xác cao</option>
+              <option value="gpt-6.2-astra">gpt-6.2-astra · GPT-6.2 Cao cấp nhất</option>
+              <option value="gpt-6.1-sol">gpt-6.1-sol · GPT-6.1 Nhanh &amp; thông minh</option>
+              <option value="gpt-6-sol">gpt-6-sol · GPT-6 Ổn định</option>
+              <option value="gpt-6-astra">gpt-6-astra · GPT-6 Phân tích sâu</option>
+              <option value="gpt-5.6-luna">gpt-5.6-luna · GPT-5.6 Tiết kiệm</option>
+              <option value="gpt-4.1-mini">gpt-4.1-mini · Thế hệ cũ (Dự phòng)</option>
+            </select>
+            <button type="button" id="elsttRefreshGptModelsBtn" class="btn-3d elstt-compact-btn elstt-ai-refresh-btn" title="Tải danh sách model GPT mới nhất từ OpenAI API &amp; kiểm tra khóa" disabled aria-disabled="true">🔄</button>
+          </div>
+          <div class="elstt-ai-tab-strip" id="elsttAiSubTabs" role="tablist" aria-label="Chế độ thiết lập AI Agent GPT">
+            <button type="button" id="elsttAiSubTab_all" class="elstt-ai-tab-btn is-active" role="tab" aria-selected="true" disabled aria-disabled="true">🎛️ Tất cả</button>
+            <button type="button" id="elsttAiSubTab_violation" class="elstt-ai-tab-btn" role="tab" aria-selected="false" disabled aria-disabled="true">🛡️ Vi phạm</button>
+            <button type="button" id="elsttAiSubTab_highlight" class="elstt-ai-tab-btn" role="tab" aria-selected="false" disabled aria-disabled="true">✨ Tô màu</button>
+            <button type="button" id="elsttAiSubTab_key" class="elstt-ai-tab-btn" role="tab" aria-selected="false" disabled aria-disabled="true">🔑 Khóa API</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="elstt-ai-agent-box" id="elsttAiAgentBlock" data-ai-tab="all">
+        <div class="elstt-ai-split-grid" id="elsttAiSplitGrid">
+          
+          <section class="elstt-ai-subpanel elstt-ai-pane-violation" id="elsttAiViolationPanel" aria-label="Rà vi phạm TikTok AI GPT">
+            <div class="elstt-ai-subpanel-top">
+              <div class="elstt-ai-pane-heading">
+                <span class="elstt-ai-sub-title">🛡️ Rà vi phạm TikTok</span>
+                <span class="elstt-ai-pane-dot" id="elsttAiViolationDot"></span>
+              </div>
+              <div class="elstt-ai-color-inline" id="elsttAiViolationColorWrap">
+                <label class="elstt-ai-inline-lbl" for="elsttAiViolationColorHex">Màu đỏ</label>
+                <input type="color" id="elsttAiViolationColorPicker" class="input-3d elstt-color-inp elstt-shadow-swatch" value="#FF3B30" aria-label="Chọn màu tô từ vi phạm" disabled aria-disabled="true">
+                <input type="text" id="elsttAiViolationColorHex" class="input-3d mono elstt-shadow-hex-inp" value="#FF3B30" maxlength="7" placeholder="#FF3B30" disabled aria-disabled="true">
+              </div>
+            </div>
+
+            <div class="elstt-ai-vmode-pills" id="elsttAiViolationModePills" role="group" aria-label="Chọn nhanh chế độ xử lý từ vi phạm">
+              <button type="button" id="elsttAiVModeBtn_off" class="elstt-ai-vmode-btn is-active" disabled aria-disabled="true">⚪ Tắt</button>
+              <button type="button" id="elsttAiVModeBtn_highlight_red" class="elstt-ai-vmode-btn" disabled aria-disabled="true">🔴 Tô đỏ</button>
+              <button type="button" id="elsttAiVModeBtn_mask_stars" class="elstt-ai-vmode-btn" disabled aria-disabled="true">✳️ Che ***</button>
+            </div>
+
+            <div class="elstt-ai-select-row">
+              <select id="elsttAiViolationMode" class="select-3d elstt-ctrl-sm" aria-label="Chế độ rà vi phạm TikTok" disabled aria-disabled="true">
+                <option value="off">Tắt — Không rà vi phạm</option>
+                <option value="highlight_red">🔴 Tô đỏ từ vi phạm (CapCut + Preview)</option>
+                <option value="mask_stars">✳️ Che *** từ vi phạm (VD: cam kết → ***)</option>
+              </select>
+            </div>
+
+            <div class="elstt-ai-field-stack">
+              <label class="elstt-ai-field-lbl" for="elsttAiViolationRules">Quy tắc cấm bổ sung (tùy chọn)</label>
+              <input type="text" id="elsttAiViolationRules" class="input-3d elstt-ctrl-sm" placeholder="VD: Bắt buộc che/tô đỏ từ Zalo, Facebook, cam kết 100%, trị bệnh, tốt nhất..." disabled aria-disabled="true">
+              <div class="elstt-ai-preset-chips">
+                <button type="button" class="elstt-ai-chip-btn" disabled aria-disabled="true">+ Zalo / FB</button>
+                <button type="button" class="elstt-ai-chip-btn" disabled aria-disabled="true">+ Cam kết 100%</button>
+                <button type="button" class="elstt-ai-chip-btn" disabled aria-disabled="true">+ Trị bệnh</button>
+                <button type="button" class="elstt-ai-chip-btn" disabled aria-disabled="true">+ Số 1 / Tốt nhất</button>
+              </div>
+              <small class="elstt-adv-hint" id="elsttAiViolationHint">AI Agent GPT quét chuẩn TikTok VN · 0 điểm ElevenLabs</small>
+            </div>
+          </section>
+
+          
+          <section class="elstt-ai-subpanel elstt-ai-pane-highlight" id="elsttAiHighlightPanel" aria-label="AI Tô màu câu từ">
+            <div class="elstt-ai-subpanel-top">
+              <div class="elstt-toggle-row elstt-ai-highlight-toggle-row" id="elsttAiHighlightToggleRow">
+                <label class="toggle-pill-3d elstt-chip elstt-ai-highlight-pill" id="elsttAiHighlightChip" title="Bật AI Agent GPT tự động tô màu các cụm từ nổi bật theo logic anh nhập (hỗ trợ màu tùy chọn trên CapCut)">
+                  <input type="checkbox" id="elsttAiHighlightEnabled" disabled aria-disabled="true">
+                  <span>✨ AI Tô màu câu từ</span>
+                </label>
+              </div>
+              <div class="elstt-ai-color-inline">
+                <label class="elstt-ai-inline-lbl" for="elsttAiHighlightColorHex">Màu tô</label>
+                <input type="color" id="elsttAiHighlightColorPicker" class="input-3d elstt-color-inp elstt-shadow-swatch" value="#FFD84D" aria-label="Chọn màu tô nhấn mạnh" disabled aria-disabled="true">
+                <input type="text" id="elsttAiHighlightColorHex" class="input-3d mono elstt-shadow-hex-inp" value="#FFD84D" maxlength="7" placeholder="#FFD84D" disabled aria-disabled="true">
+              </div>
+            </div>
+
+            <div class="elstt-ai-swatches-row" aria-label="Chọn nhanh màu tô nhấn mạnh">
+              <span class="elstt-ai-swatch-lbl">Màu nhanh:</span>
+              <button type="button" class="elstt-ai-swatch-dot" data-swatch="#FFD84D" style="--sw:#FFD84D;" title="Vàng nổi TikTok (#FFD84D)" disabled aria-disabled="true"></button>
+              <button type="button" class="elstt-ai-swatch-dot" data-swatch="#00E5FF" style="--sw:#00E5FF;" title="Xanh Cyan (#00E5FF)" disabled aria-disabled="true"></button>
+              <button type="button" class="elstt-ai-swatch-dot" data-swatch="#4ADE80" style="--sw:#4ADE80;" title="Xanh lá sáng (#4ADE80)" disabled aria-disabled="true"></button>
+              <button type="button" class="elstt-ai-swatch-dot" data-swatch="#FF6B9D" style="--sw:#FF6B9D;" title="Hồng nổi (#FF6B9D)" disabled aria-disabled="true"></button>
+              <button type="button" class="elstt-ai-swatch-dot" data-swatch="#FFA94D" style="--sw:#FFA94D;" title="Cam ấm (#FFA94D)" disabled aria-disabled="true"></button>
+              <button type="button" class="elstt-ai-swatch-dot" data-swatch="#C084FC" style="--sw:#C084FC;" title="Tím pastel (#C084FC)" disabled aria-disabled="true"></button>
+            </div>
+
+            <div class="elstt-ai-field-stack">
+              <label class="elstt-ai-field-lbl" for="elsttAiHighlightPrompt">Logic chọn câu từ cần tô màu (AI GPT phụ trách)</label>
+              <textarea id="elsttAiHighlightPrompt" class="input-3d elstt-ai-textarea" rows="3" placeholder="Nhập logic để AI GPT chọn câu từ cần tô màu (VD: Tô màu tên sản phẩm, con số, giá tiền, điểm nhấn cảm xúc mạnh)..." disabled aria-disabled="true">Tô màu các từ khóa đắt giá, con số, giá tiền, tên sản phẩm, chất liệu nổi bật hoặc điểm nhấn cảm xúc quan trọng nhất trong từng câu.</textarea>
+              <div class="elstt-ai-preset-chips">
+                <button type="button" class="elstt-ai-chip-btn" disabled aria-disabled="true">💰 Giá &amp; Con số</button>
+                <button type="button" class="elstt-ai-chip-btn" disabled aria-disabled="true">💎 SP &amp; Chất liệu</button>
+                <button type="button" class="elstt-ai-chip-btn" disabled aria-disabled="true">🔥 Mặc định TikTok</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        
+        <div class="elstt-ai-subpanel elstt-ai-key-panel" id="elsttOpenAiKeyPanel">
+          <div class="elstt-ai-subpanel-top">
+            <span class="elstt-ai-sub-title">🔑 Khóa OpenAI API (dùng chung toàn hệ thống)</span>
+            <small class="elstt-adv-hint">Mọi cấu hình AI GPT tự động lưu cho lần mở máy tiếp theo</small>
+          </div>
+          <div class="elstt-ai-key-row" id="elsttOpenAiKeyRow">
+            <input type="password" id="elsttOpenAiKeyInput" class="input-3d mono elstt-ctrl-sm" placeholder="Dán OpenAI API Key (sk-...) — dùng chung toàn hệ thống" autocomplete="off" disabled aria-disabled="true">
+            <button type="button" id="elsttSaveOpenAiKeyBtn" class="btn-3d btn-secondary-3d elstt-compact-btn" disabled aria-disabled="true">💾 Lưu GPT Key</button>
+            <button type="button" id="elsttDeleteOpenAiKeyBtn" class="btn-3d elstt-compact-btn" title="Xóa khóa OpenAI API" disabled aria-disabled="true">🗑️</button>
+          </div>
+        </div>
+
+        
+        <div class="elstt-ai-card-footer">
+          <div class="elstt-ai-footer-status">
+            <span class="elstt-ai-card-report" id="elsttAiCardReportBadge">⚡ Chỉnh xong bấm chạy ngay — tốn 0 điểm ElevenLabs</span>
+          </div>
+          <button type="button" class="btn-3d btn-primary-3d elstt-ai-card-run-btn" id="elsttAiCardRunBtn" disabled>
+            🤖 Chạy AI GPT &amp; áp màu lên Draft
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
   </div>

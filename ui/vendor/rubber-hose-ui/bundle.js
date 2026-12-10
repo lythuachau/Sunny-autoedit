@@ -654,17 +654,31 @@ const X = 76, D = 62, Y0 = 60, GAP = 90;
 class HoseRadio extends fx.Base {
   static delegates = true; static formAssociated = true; static fromChildren = true;
   static css = `.rows label{position:absolute;left:0;right:0;height:${GAP}px;cursor:pointer}.rows input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-    .rows label:has(input:focus-visible){outline:3px dashed var(--hose-focus,#251d16);outline-offset:-8px;border-radius:22px}`;
+    .rows label:has(input:focus-visible){outline:3px dashed var(--hose-focus,#251d16);outline-offset:-8px;border-radius:22px}
+    .rows.is-horiz label{right:auto}.rows.is-horiz label:has(input:focus-visible){outline-offset:-4px;border-radius:18px}`;
   get value() { return this.ready ? this.opts[this.sel]?.value ?? '' : ''; }
   set value(v) { if (!this.ready) return; const i = this.opts.findIndex((o) => o.value === String(v)); if (i >= 0) this.set(i, true); }
   formResetCallback() { if (this.ready) this.set(this.first, true); }
-  // one row for each choice, so the drawing is as tall as the list
+  // one row for each choice vertically, or full-width side-by-side cards when layout="horizontal"
   size() {
     this.opts = [...this.querySelectorAll('option')].map((o, i) => ({ label: o.textContent.trim() || `Option ${i + 1}`, value: o.getAttribute('value') ?? o.textContent.trim(), selected: o.hasAttribute('selected') }));
     if (!this.opts.length) this.opts = [{ label: 'Option A', value: 'a' }, { label: 'Option B', value: 'b' }];
+    this.horiz = this.getAttribute('layout') === 'horizontal';
+    if (this.horiz) {
+      this._hPadX = 2; this._hPadY = 8; this._hGap = 14; this._hCardH = 78;
+      this._hCardW = Math.max(240, Math.round((800 - this._hPadX * 2 - this._hGap * (this.opts.length - 1)) / this.opts.length));
+      const totalW = this._hPadX * 2 + this._hCardW * this.opts.length + this._hGap * (this.opts.length - 1);
+      return [totalW, 96];
+    }
     return [300, Y0 * 2 + GAP * (this.opts.length - 1)];
   }
   render() {
+    if (this.horiz) {
+      return `<div class="rows is-horiz" role="radiogroup" part="group" aria-label="${esc(this.getAttribute('label') || 'Options')}">` + this.opts.map((o, i) => {
+        const lx = this._hPadX + i * (this._hCardW + this._hGap);
+        return `<label style="left:${lx}px;top:${this._hPadY}px;width:${this._hCardW}px;height:${this._hCardH}px"><input type="radio" name="r" value="${esc(o.value)}"${this.hasAttribute('disabled') ? ' disabled' : ''}><span class="sr">${esc(o.label)}</span></label>`;
+      }).join('') + '</div>';
+    }
     return `<div class="rows" role="radiogroup" part="group" aria-label="${esc(this.getAttribute('label') || 'Options')}">` + this.opts.map((o, i) =>
       `<label style="top:${Y0 - GAP / 2 + i * GAP}px"><input type="radio" name="r" value="${esc(o.value)}"${this.hasAttribute('disabled') ? ' disabled' : ''}><span class="sr">${esc(o.label)}</span></label>`).join('') + '</div>';
   }
@@ -673,6 +687,20 @@ class HoseRadio extends fx.Base {
     const inputs = this.$$('input'), opts = this.opts, g = this.g, say = (s) => this.say(s);
     const A = { on: art('radio-0'), off: art('radio-1'), sfx: art('sfx-pop') };
     const rows = opts.map((_, i) => Y0 + i * GAP); let size = 28, face = -1;
+    let titleSize = 26, subSize = 16.5;
+    const splitParts = opts.map((o) => {
+      const idx = o.label.indexOf('·');
+      if (idx > 0) return { title: o.label.slice(0, idx).trim(), sub: o.label.slice(idx + 1).trim() };
+      return { title: o.label, sub: '' };
+    });
+    const roundBox = (x, y, w, h, r) => {
+      g.beginPath();
+      if (typeof g.roundRect === 'function') { g.roundRect(x, y, w, h, r); }
+      else {
+        g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+        g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+      }
+    };
     let sel = this.sel = this.first = Math.max(0, opts.findIndex((o) => o.selected)), at = -9;
     inputs[sel].checked = true; this.internals?.setFormValue(opts[sel].value);
     // quiet goes straight to the end, without the pop
@@ -685,6 +713,77 @@ class HoseRadio extends fx.Base {
 
     this.frame = (t) => {
       const k = (t - at) * FPS, calm = fx.calm;
+      if (this.horiz) {
+        const cw = this._hCardW, ch = this._hCardH, cy0 = this._hPadY, pillW = 90, pillH = 28, txOff = 100;
+        const maxTxtW = Math.max(96, cw - txOff - pillW - 24);
+        if (face !== fx.face) {
+          face = fx.face;
+          titleSize = fitSize(splitParts.map((p) => p.title), maxTxtW, 25, 13);
+          const subs = splitParts.map((p) => p.sub).filter(Boolean);
+          subSize = subs.length ? fitSize(subs, maxTxtW, 16.5, 11) : 15;
+        }
+        g.begin();
+        opts.forEach((o, i) => {
+          const on = i === sel, bob = calm ? 0 : beat(t, i * 0.5), pop = on && !calm ? ring(k, 12) : 0;
+          const cx0 = this._hPadX + i * (cw + this._hGap);
+          // 1) Vintage offset drop shadow
+          g.save();
+          roundBox(cx0, cy0 + 4, cw, ch, 17);
+          g.fillStyle = on ? 'rgba(37,29,22,0.26)' : 'rgba(37,29,22,0.16)';
+          g.fill();
+          // 2) Card surface matching Rubber Hose .rh-char-card palette
+          roundBox(cx0, cy0, cw, ch, 17);
+          g.fillStyle = on ? '#fff3cf' : '#fbf6e9';
+          g.fill();
+          g.lineWidth = on ? 2.4 : 1.9;
+          g.strokeStyle = on ? '#251d16' : 'rgba(37,29,22,0.78)';
+          g.stroke();
+          g.restore();
+
+          // 3) Cartoon face inside left half of card
+          const fxPos = cx0 + 52, fyPos = cy0 + ch / 2 + 1, fd = 54;
+          const s = on ? 1 + 0.28 * pop + 0.03 * bob : 0.94 - (calm ? 0 : 0.02 * Math.sin(t * 2.2 + i));
+          place(g, on ? A.on : A.off, fxPos, fyPos + fd / 2 - (on ? bob * 3.5 : 0), fd, { ay: 1, sx: s * (on ? 1 - 0.02 * bob : 1), sy: s });
+          if (on && !calm && k >= 0 && k < 9) ticks(g, fxPos, fyPos, 9, 31 + k, 38 + k * 1.8, 0.75, Math.PI * 2 - 0.75, 2.2, Math.floor(k / 2));
+          if (!on) for (let j = 0; j < 3; j++) {
+            const q = calm ? j / 3 : ((t * 0.5 + j / 3) % 1);
+            write(g, 'z', fxPos + 19 + q * 16 + Math.sin(q * 6) * 2.5, fyPos - 15 - q * 16, 10 + q * 6.5, { rot: 0.2, col: `rgba(37,29,22,${clamp(1.4 - q * 1.4)})` });
+          }
+
+          // 4) Two-tier hand-lettered label
+          const part = splitParts[i];
+          const tx = cx0 + txOff;
+          if (part.sub) {
+            write(g, part.title, tx, fyPos - 12, titleSize, { align: 'left', col: '#251d16' });
+            write(g, part.sub, tx, fyPos + 14, subSize, { align: 'left', col: on ? '#1f6e6c' : '#6c5c4c' });
+          } else {
+            write(g, part.title, tx, fyPos + 1, titleSize, { align: 'left', col: '#251d16' });
+          }
+
+          // 5) Right-edge vintage status pill
+          const px = cx0 + cw - pillW - 14, py = fyPos - pillH / 2;
+          g.save();
+          if (on) {
+            roundBox(px, py + 2, pillW, pillH, 14);
+            g.fillStyle = 'rgba(37,29,22,0.22)';
+            g.fill();
+          }
+          roundBox(px, py, pillW, pillH, 14);
+          g.fillStyle = on ? '#1f6e6c' : '#f3e7ce';
+          g.fill();
+          g.lineWidth = on ? 1.8 : 1.4;
+          g.strokeStyle = on ? '#251d16' : 'rgba(37,29,22,0.45)';
+          g.stroke();
+          g.restore();
+          write(g, on ? '✓ Đang bật' : 'Chọn', px + pillW / 2, py + pillH / 2 + 0.5, 13.5, { align: 'center', col: on ? '#fff8eb' : '#5f5143' });
+        });
+        if (!calm) {
+          const selX = this._hPadX + sel * (cw + this._hGap) + 84;
+          sfx(g, A.sfx, selX, cy0 + 18, 52, Math.floor(k / 2), 0.5, false, 0.07);
+        }
+        return;
+      }
+
       if (face !== fx.face) { face = fx.face; size = fitSize(opts.map((o) => o.label), 300 - X - 58, 28); }   // the labels are measured again once the lettering face has loaded
       g.begin();
       rows.forEach((y, i) => {

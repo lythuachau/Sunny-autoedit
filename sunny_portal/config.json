@@ -1,8 +1,8 @@
 {
-  "version": "1.4.1",
+  "version": "1.5.0",
   "content_url": "/content",
   "editor_release": {
-    "version": "1.4.1",
+    "version": "1.5.0",
     "available": true
   }
 }

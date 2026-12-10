@@ -24,9 +24,12 @@ SERVICE_CHECKS = {
 }
 
 VISION_MODEL_FAMILIES = {
-    "gpt-6-astra",
+    "gpt-6.2-astra",
+    "gpt-6.2-sol",
     "gpt-6.1-sol",
     "gpt-6.1-terra",
+    "gpt-6-astra",
+    "gpt-6-sol",
     "gpt-6-luna",
     "gpt-5.6-sol",
     "gpt-5.6-terra",
@@ -50,24 +53,33 @@ VISION_MODEL_FAMILIES = {
     "o3",
     "o4-mini",
 }
+_NON_CHAT_MODEL_RE = re.compile(
+    r"(audio|realtime|transcribe|tts|whisper|dall-e|image|sora|embedding|moderation|search|codex-mini-latest|babbage|davinci)",
+    re.IGNORECASE,
+)
+_FUTURE_GPT_FAMILY_RE = re.compile(r"^gpt-(?:[6-9]|[1-9]\d)(?:\.\d+)?(?:-[a-z0-9]+)?$", re.IGNORECASE)
 VISION_CATALOG_URL = "https://developers.openai.com/api/docs/guides/images-vision"
 
 
 def available_vision_models(models: list[dict]) -> list[str]:
     today = datetime.now(UTC).date().isoformat()
-    return sorted(
-        {
-            model["id"]
-            for model in models
-            if re.sub(r"-\d{4}-\d{2}-\d{2}$", "", model["id"]) in VISION_MODEL_FAMILIES
-            and (
-                model.get("shutdown_date") is None
-                or isinstance(model["shutdown_date"], str)
-                and re.fullmatch(r"\d{4}-\d{2}-\d{2}", model["shutdown_date"])
-                and model["shutdown_date"] > today
-            )
-        }
-    )
+    out: set[str] = set()
+    for model in models:
+        mid = str(model.get("id") or "").strip()
+        if not mid or _NON_CHAT_MODEL_RE.search(mid):
+            continue
+        base = re.sub(r"-\d{4}-\d{2}-\d{2}$", "", mid)
+        if base not in VISION_MODEL_FAMILIES and not _FUTURE_GPT_FAMILY_RE.fullmatch(base):
+            continue
+        sd = model.get("shutdown_date")
+        if sd is not None and not (
+            isinstance(sd, str)
+            and re.fullmatch(r"\d{4}-\d{2}-\d{2}", sd)
+            and sd > today
+        ):
+            continue
+        out.add(mid)
+    return sorted(out)
 
 
 @dataclass(frozen=True)

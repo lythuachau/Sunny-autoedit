@@ -2173,21 +2173,10 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
               </div>
             </div>
 
-            <div class="field-group">
-              <div class="elstt-subhead" style="margin-bottom:4px;">
-                <label class="field-label" for="elsttKeytermsInput" style="margin:0;">Từ khóa ưu tiên</label>
-              </div>
-              <textarea id="elsttKeytermsInput" class="input-3d mono" rows="2" placeholder="Mỗi dòng 1 tên SP / từ khóa (VD: Sunny Gems)" oninput="window.SunnyElevenLabsStt?.onConfigOrStyleChange()"></textarea>
-            </div>
-
             <details class="elstt-advanced-details elstt-common-params" id="elsttAdvancedParamsDetails" open>
               <summary><span class="elstt-common-sum-txt">🎛️ Thông số chung</span></summary>
               <div class="elstt-adv-body">
                 <div class="elstt-toggle-row" id="elsttCommonTogglesRow">
-                  <label class="toggle-pill-3d elstt-chip" id="elsttPpGlossaryChip" title="Từ điển Sunny">
-                    <input type="checkbox" id="elsttPpGlossary" checked onchange="window.SunnyElevenLabsStt?.onConfigOrStyleChange()">
-                    <span>📚 Từ điển Sunny</span>
-                  </label>
                   <label class="toggle-pill-3d elstt-chip" title="Chỉ giữ chữ &amp; số, xóa mọi dấu câu &amp; kí hiệu">
                     <input type="checkbox" id="elsttPpStripPunct" checked onchange="window.SunnyElevenLabsStt?.onConfigOrStyleChange()">
                     <span>✂️ Dọn dấu câu</span>
@@ -2202,23 +2191,11 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
                   </label>
                 </div>
 
-                <div class="elstt-grid-2 elstt-common-fields-grid">
+                <div class="elstt-common-fields-grid elstt-common-fields-single">
                   <div class="field-group elstt-aura-field" style="margin-bottom:0;">
                     <label class="field-label" for="elsttNumSpeakers">Số người nói</label>
                     <input type="number" id="elsttNumSpeakers" class="input-3d mono" min="1" max="32" placeholder="Trống = tự động (1–32)" oninput="window.SunnyElevenLabsStt?.onConstraintChange()">
                     <small class="elstt-adv-hint">1–32 · Trống = tự động</small>
-                  </div>
-                  <div class="field-group elstt-aura-field" style="margin-bottom:0;">
-                    <label class="field-label" for="elsttEntityDetect">Thực thể (v2 / v3)</label>
-                    <select id="elsttEntityDetect" class="select-3d" onchange="window.SunnyElevenLabsStt?.onConfigOrStyleChange()">
-                      <option value="">Tắt — Không quét</option>
-                      <option value="offensive_language">offensive_language — Từ nhạy cảm TikTok</option>
-                      <option value="pii">pii — Thông tin cá nhân</option>
-                      <option value="pii,offensive_language">pii,offensive_language — Cá nhân + nhạy cảm</option>
-                      <option value="pii,phi,pci">pii,phi,pci — Cá nhân + Y tế + Thẻ</option>
-                      <option value="all">all — Tất cả</option>
-                    </select>
-                    <small class="elstt-adv-hint" id="elsttEntityHint">Chỉ dùng trên <b>Scribe v2 / v3</b> · Trống = tắt</small>
                   </div>
                 </div>
               </div>
@@ -2372,7 +2349,7 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
           </button>
         </div>
         <label class="toggle-pill-3d elstt-chip" title="Gọi lại API ElevenLabs mới, bỏ qua cache">
-          <input type="checkbox" id="elsttBypassCacheChk">
+          <input type="checkbox" id="elsttBypassCacheChk" onchange="window.SunnyElevenLabsStt?.onAuxiliarySettingChange()">
           <span>🔄 Bỏ qua cache</span>
         </label>
       </div>
@@ -2481,10 +2458,14 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
             <textarea id="elsttSrtEditor" class="elstt-srt-textarea" placeholder="Nội dung SRT..." oninput="window.SunnyElevenLabsStt?.onSrtTextInput()"></textarea>
           </div>
 
-          <!-- Lớp 4: Hàng rào kiểm tra an toàn TikTok trước khi chèn Draft + nút gộp Chia lại & căn an toàn -->
+          <!-- Lớp 4: Hàng rào kiểm tra an toàn TikTok trước khi chèn Draft + nút gộp Chia lại & căn an toàn + AI GPT -->
           <div class="elstt-safety-gate-bar" id="elsttSafetyGateBar">
             <span class="elstt-safety-gate-badge is-idle" id="elsttSafetyGateBadge">🛡️ Chưa có câu SRT</span>
-            <button type="button" class="btn-3d btn-secondary-3d elstt-compact-btn elstt-autofit-btn" id="elsttAutoFitSafeBtn" onclick="window.SunnyElevenLabsStt?.autoFitSafeZone()" disabled title="Chia lại câu (từ words[] nếu chưa sửa tay) &amp; căn gọn 1–2 dòng vào vùng an toàn TikTok (0 credit)">✨ Chia lại &amp; căn an toàn</button>
+            <span class="elstt-ai-summary-badge" id="elsttAiSummaryBadge" hidden></span>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <button type="button" class="btn-3d btn-secondary-3d elstt-compact-btn elstt-ai-rerun-btn" id="elsttRunAiReviewBtn" onclick="window.SunnyElevenLabsStt?.runAiReviewOnly()" disabled title="Chạy lại AI Agent GPT rà vi phạm &amp; tô màu câu từ rồi cập nhật thẳng vào Draft (0 điểm ElevenLabs)">🤖 Chạy lại AI GPT</button>
+              <button type="button" class="btn-3d btn-secondary-3d elstt-compact-btn elstt-autofit-btn" id="elsttAutoFitSafeBtn" onclick="window.SunnyElevenLabsStt?.autoFitSafeZone()" disabled title="Chia lại câu (từ words[] nếu chưa sửa tay) &amp; căn gọn 1–2 dòng vào vùng an toàn TikTok (0 credit)">✨ Chia lại &amp; căn an toàn</button>
+            </div>
           </div>
 
           <div class="elstt-editor-footer">
@@ -2500,6 +2481,145 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
             </div>
           </div>
         </div>
+
+    <!-- 5. Tab riêng biệt: AI Agent GPT (Rà vi phạm TikTok + Tô màu câu từ) ngay dưới phụ đề SRT -->
+    <div class="card-3d elstt-card elstt-ai-card" id="elsttAiAgentCard">
+      <div class="elstt-card-head elstt-ai-card-head">
+        <div class="elstt-ai-agent-title-wrap">
+          <h3>5. 🤖 AI Agent GPT</h3>
+          <span class="elstt-ai-key-badge is-missing" id="elsttOpenAiKeyBadge">⚪ Chưa có khóa OpenAI</span>
+          <span class="elstt-ai-live-pill" id="elsttAiCardModePill">⚪ Đang tắt</span>
+        </div>
+        <div class="elstt-ai-card-head-right">
+          <div class="elstt-ai-model-wrap">
+            <label class="elstt-ai-inline-lbl" for="elsttGptModelSel">Model</label>
+            <select id="elsttGptModelSel" class="select-3d elstt-ctrl-sm" onchange="window.SunnyElevenLabsStt?.onAiConfigChange()">
+              <option value="gpt-6-luna" selected>gpt-6-luna · GPT-6 Nhanh &amp; tiết kiệm (Khuyên dùng)</option>
+              <option value="gpt-6.2-sol">gpt-6.2-sol · GPT-6.2 Mới nhất &amp; cân bằng</option>
+              <option value="gpt-6.1-terra">gpt-6.1-terra · GPT-6.1 Chuẩn xác cao</option>
+              <option value="gpt-6.2-astra">gpt-6.2-astra · GPT-6.2 Cao cấp nhất</option>
+              <option value="gpt-6.1-sol">gpt-6.1-sol · GPT-6.1 Nhanh &amp; thông minh</option>
+              <option value="gpt-6-sol">gpt-6-sol · GPT-6 Ổn định</option>
+              <option value="gpt-6-astra">gpt-6-astra · GPT-6 Phân tích sâu</option>
+              <option value="gpt-5.6-luna">gpt-5.6-luna · GPT-5.6 Tiết kiệm</option>
+              <option value="gpt-4.1-mini">gpt-4.1-mini · Thế hệ cũ (Dự phòng)</option>
+            </select>
+            <button type="button" id="elsttRefreshGptModelsBtn" class="btn-3d elstt-compact-btn elstt-ai-refresh-btn" onclick="window.SunnyElevenLabsStt?.refreshGptModels()" title="Tải danh sách model GPT mới nhất từ OpenAI API &amp; kiểm tra khóa">🔄</button>
+          </div>
+          <div class="elstt-ai-tab-strip" id="elsttAiSubTabs" role="tablist" aria-label="Chế độ thiết lập AI Agent GPT">
+            <button type="button" id="elsttAiSubTab_all" class="elstt-ai-tab-btn is-active" role="tab" aria-selected="true" onclick="window.SunnyElevenLabsStt?.setAiSubTab('all')">🎛️ Tất cả</button>
+            <button type="button" id="elsttAiSubTab_violation" class="elstt-ai-tab-btn" role="tab" aria-selected="false" onclick="window.SunnyElevenLabsStt?.setAiSubTab('violation')">🛡️ Vi phạm</button>
+            <button type="button" id="elsttAiSubTab_highlight" class="elstt-ai-tab-btn" role="tab" aria-selected="false" onclick="window.SunnyElevenLabsStt?.setAiSubTab('highlight')">✨ Tô màu</button>
+            <button type="button" id="elsttAiSubTab_key" class="elstt-ai-tab-btn" role="tab" aria-selected="false" onclick="window.SunnyElevenLabsStt?.setAiSubTab('key')">🔑 Khóa API</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="elstt-ai-agent-box" id="elsttAiAgentBlock" data-ai-tab="all">
+        <div class="elstt-ai-split-grid" id="elsttAiSplitGrid">
+          <!-- Cột trái: Rà vi phạm TikTok (Tắt / Tô đỏ / Che ***) -->
+          <section class="elstt-ai-subpanel elstt-ai-pane-violation" id="elsttAiViolationPanel" aria-label="Rà vi phạm TikTok AI GPT">
+            <div class="elstt-ai-subpanel-top">
+              <div class="elstt-ai-pane-heading">
+                <span class="elstt-ai-sub-title">🛡️ Rà vi phạm TikTok</span>
+                <span class="elstt-ai-pane-dot" id="elsttAiViolationDot"></span>
+              </div>
+              <div class="elstt-ai-color-inline" id="elsttAiViolationColorWrap">
+                <label class="elstt-ai-inline-lbl" for="elsttAiViolationColorHex">Màu đỏ</label>
+                <input type="color" id="elsttAiViolationColorPicker" class="input-3d elstt-color-inp elstt-shadow-swatch" value="#FF3B30" aria-label="Chọn màu tô từ vi phạm" oninput="window.SunnyElevenLabsStt?.onAiColorChange('violation', true)">
+                <input type="text" id="elsttAiViolationColorHex" class="input-3d mono elstt-shadow-hex-inp" value="#FF3B30" maxlength="7" placeholder="#FF3B30" oninput="window.SunnyElevenLabsStt?.onAiColorChange('violation', false)" onchange="window.SunnyElevenLabsStt?.onAiColorCommit('violation')">
+              </div>
+            </div>
+
+            <div class="elstt-ai-vmode-pills" id="elsttAiViolationModePills" role="group" aria-label="Chọn nhanh chế độ xử lý từ vi phạm">
+              <button type="button" id="elsttAiVModeBtn_off" class="elstt-ai-vmode-btn is-active" onclick="window.SunnyElevenLabsStt?.setAiViolationMode('off')">⚪ Tắt</button>
+              <button type="button" id="elsttAiVModeBtn_highlight_red" class="elstt-ai-vmode-btn" onclick="window.SunnyElevenLabsStt?.setAiViolationMode('highlight_red')">🔴 Tô đỏ</button>
+              <button type="button" id="elsttAiVModeBtn_mask_stars" class="elstt-ai-vmode-btn" onclick="window.SunnyElevenLabsStt?.setAiViolationMode('mask_stars')">✳️ Che ***</button>
+            </div>
+
+            <div class="elstt-ai-select-row">
+              <select id="elsttAiViolationMode" class="select-3d elstt-ctrl-sm" aria-label="Chế độ rà vi phạm TikTok" onchange="window.SunnyElevenLabsStt?.onAiConfigChange()">
+                <option value="off">Tắt — Không rà vi phạm</option>
+                <option value="highlight_red">🔴 Tô đỏ từ vi phạm (CapCut + Preview)</option>
+                <option value="mask_stars">✳️ Che *** từ vi phạm (VD: cam kết → ***)</option>
+              </select>
+            </div>
+
+            <div class="elstt-ai-field-stack">
+              <label class="elstt-ai-field-lbl" for="elsttAiViolationRules">Quy tắc cấm bổ sung (tùy chọn)</label>
+              <input type="text" id="elsttAiViolationRules" class="input-3d elstt-ctrl-sm" placeholder="VD: Bắt buộc che/tô đỏ từ Zalo, Facebook, cam kết 100%, trị bệnh, tốt nhất..." oninput="window.SunnyElevenLabsStt?.onAiConfigChange()">
+              <div class="elstt-ai-preset-chips">
+                <button type="button" class="elstt-ai-chip-btn" onclick="window.SunnyElevenLabsStt?.appendAiViolationRule('Zalo, Facebook, nhắn tin ngoài')">+ Zalo / FB</button>
+                <button type="button" class="elstt-ai-chip-btn" onclick="window.SunnyElevenLabsStt?.appendAiViolationRule('cam kết 100%, chắc chắn, tuyệt đối')">+ Cam kết 100%</button>
+                <button type="button" class="elstt-ai-chip-btn" onclick="window.SunnyElevenLabsStt?.appendAiViolationRule('trị bệnh, chữa khỏi, dứt điểm')">+ Trị bệnh</button>
+                <button type="button" class="elstt-ai-chip-btn" onclick="window.SunnyElevenLabsStt?.appendAiViolationRule('số 1, tốt nhất, duy nhất')">+ Số 1 / Tốt nhất</button>
+              </div>
+              <small class="elstt-adv-hint" id="elsttAiViolationHint">AI Agent GPT quét chuẩn TikTok VN · 0 điểm ElevenLabs</small>
+            </div>
+          </section>
+
+          <!-- Cột phải: AI Tô màu câu từ theo logic người dùng + màu tùy chọn -->
+          <section class="elstt-ai-subpanel elstt-ai-pane-highlight" id="elsttAiHighlightPanel" aria-label="AI Tô màu câu từ">
+            <div class="elstt-ai-subpanel-top">
+              <div class="elstt-toggle-row elstt-ai-highlight-toggle-row" id="elsttAiHighlightToggleRow">
+                <label class="toggle-pill-3d elstt-chip elstt-ai-highlight-pill" id="elsttAiHighlightChip" title="Bật AI Agent GPT tự động tô màu các cụm từ nổi bật theo logic anh nhập (hỗ trợ màu tùy chọn trên CapCut)">
+                  <input type="checkbox" id="elsttAiHighlightEnabled" onchange="window.SunnyElevenLabsStt?.onAiConfigChange()">
+                  <span>✨ AI Tô màu câu từ</span>
+                </label>
+              </div>
+              <div class="elstt-ai-color-inline">
+                <label class="elstt-ai-inline-lbl" for="elsttAiHighlightColorHex">Màu tô</label>
+                <input type="color" id="elsttAiHighlightColorPicker" class="input-3d elstt-color-inp elstt-shadow-swatch" value="#FFD84D" aria-label="Chọn màu tô nhấn mạnh" oninput="window.SunnyElevenLabsStt?.onAiColorChange('highlight', true)">
+                <input type="text" id="elsttAiHighlightColorHex" class="input-3d mono elstt-shadow-hex-inp" value="#FFD84D" maxlength="7" placeholder="#FFD84D" oninput="window.SunnyElevenLabsStt?.onAiColorChange('highlight', false)" onchange="window.SunnyElevenLabsStt?.onAiColorCommit('highlight')">
+              </div>
+            </div>
+
+            <div class="elstt-ai-swatches-row" aria-label="Chọn nhanh màu tô nhấn mạnh">
+              <span class="elstt-ai-swatch-lbl">Màu nhanh:</span>
+              <button type="button" class="elstt-ai-swatch-dot" data-swatch="#FFD84D" style="--sw:#FFD84D;" title="Vàng nổi TikTok (#FFD84D)" onclick="window.SunnyElevenLabsStt?.setAiColorPreset('highlight', '#FFD84D')"></button>
+              <button type="button" class="elstt-ai-swatch-dot" data-swatch="#00E5FF" style="--sw:#00E5FF;" title="Xanh Cyan (#00E5FF)" onclick="window.SunnyElevenLabsStt?.setAiColorPreset('highlight', '#00E5FF')"></button>
+              <button type="button" class="elstt-ai-swatch-dot" data-swatch="#4ADE80" style="--sw:#4ADE80;" title="Xanh lá sáng (#4ADE80)" onclick="window.SunnyElevenLabsStt?.setAiColorPreset('highlight', '#4ADE80')"></button>
+              <button type="button" class="elstt-ai-swatch-dot" data-swatch="#FF6B9D" style="--sw:#FF6B9D;" title="Hồng nổi (#FF6B9D)" onclick="window.SunnyElevenLabsStt?.setAiColorPreset('highlight', '#FF6B9D')"></button>
+              <button type="button" class="elstt-ai-swatch-dot" data-swatch="#FFA94D" style="--sw:#FFA94D;" title="Cam ấm (#FFA94D)" onclick="window.SunnyElevenLabsStt?.setAiColorPreset('highlight', '#FFA94D')"></button>
+              <button type="button" class="elstt-ai-swatch-dot" data-swatch="#C084FC" style="--sw:#C084FC;" title="Tím pastel (#C084FC)" onclick="window.SunnyElevenLabsStt?.setAiColorPreset('highlight', '#C084FC')"></button>
+            </div>
+
+            <div class="elstt-ai-field-stack">
+              <label class="elstt-ai-field-lbl" for="elsttAiHighlightPrompt">Logic chọn câu từ cần tô màu (AI GPT phụ trách)</label>
+              <textarea id="elsttAiHighlightPrompt" class="input-3d elstt-ai-textarea" rows="3" placeholder="Nhập logic để AI GPT chọn câu từ cần tô màu (VD: Tô màu tên sản phẩm, con số, giá tiền, điểm nhấn cảm xúc mạnh)..." oninput="window.SunnyElevenLabsStt?.onAiConfigChange()">Tô màu các từ khóa đắt giá, con số, giá tiền, tên sản phẩm, chất liệu nổi bật hoặc điểm nhấn cảm xúc quan trọng nhất trong từng câu.</textarea>
+              <div class="elstt-ai-preset-chips">
+                <button type="button" class="elstt-ai-chip-btn" onclick="window.SunnyElevenLabsStt?.setAiHighlightPreset('Tô màu giá tiền, con số, phần trăm giảm giá, số lượng giới hạn và ưu đãi quan trọng.')">💰 Giá &amp; Con số</button>
+                <button type="button" class="elstt-ai-chip-btn" onclick="window.SunnyElevenLabsStt?.setAiHighlightPreset('Tô màu tên sản phẩm, chất liệu quý (vàng, bạc, đá quý, kim cương) và thương hiệu.')">💎 SP &amp; Chất liệu</button>
+                <button type="button" class="elstt-ai-chip-btn" onclick="window.SunnyElevenLabsStt?.setAiHighlightPreset('Tô màu các từ khóa đắt giá, con số, giá tiền, tên sản phẩm, chất liệu nổi bật hoặc điểm nhấn cảm xúc quan trọng nhất trong từng câu.')">🔥 Mặc định TikTok</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Khóa OpenAI API dùng chung toàn hệ thống -->
+        <div class="elstt-ai-subpanel elstt-ai-key-panel" id="elsttOpenAiKeyPanel">
+          <div class="elstt-ai-subpanel-top">
+            <span class="elstt-ai-sub-title">🔑 Khóa OpenAI API (dùng chung toàn hệ thống)</span>
+            <small class="elstt-adv-hint">Mọi cấu hình AI GPT tự động lưu cho lần mở máy tiếp theo</small>
+          </div>
+          <div class="elstt-ai-key-row" id="elsttOpenAiKeyRow">
+            <input type="password" id="elsttOpenAiKeyInput" class="input-3d mono elstt-ctrl-sm" placeholder="Dán OpenAI API Key (sk-...) — dùng chung toàn hệ thống" autocomplete="off">
+            <button type="button" id="elsttSaveOpenAiKeyBtn" class="btn-3d btn-secondary-3d elstt-compact-btn" onclick="window.SunnyElevenLabsStt?.saveOpenAiKey()">💾 Lưu GPT Key</button>
+            <button type="button" id="elsttDeleteOpenAiKeyBtn" class="btn-3d elstt-compact-btn" onclick="window.SunnyElevenLabsStt?.deleteOpenAiKey()" title="Xóa khóa OpenAI API">🗑️</button>
+          </div>
+        </div>
+
+        <!-- Thanh chạy trực tiếp ngay trong Tab 5 — không cần cuộn lên xuống -->
+        <div class="elstt-ai-card-footer">
+          <div class="elstt-ai-footer-status">
+            <span class="elstt-ai-card-report" id="elsttAiCardReportBadge">⚡ Chỉnh xong bấm chạy ngay — tốn 0 điểm ElevenLabs</span>
+          </div>
+          <button type="button" class="btn-3d btn-primary-3d elstt-ai-card-run-btn" id="elsttAiCardRunBtn" onclick="window.SunnyElevenLabsStt?.runAiReviewOnly()" disabled>
+            🤖 Chạy AI GPT &amp; áp màu lên Draft
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
   </div>
@@ -2758,7 +2878,37 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
     editorDateTimer = setInterval(syncEditorWorkingDate, 30000);
   }
 
-  function setTheme3D(themeKey) {
+  window.SunnyWorkspacePrefs = (() => {
+    let timer = null;
+    let pending = {};
+    let hydrated = false;
+    function flush() {
+      timer = null;
+      const payload = pending;
+      pending = {};
+      if (!Object.keys(payload).length) return;
+      if (window.SunnyUiInspector?.getState?.().previewMode) return;
+      fetch('/api/editor/elevenlabs/prefs/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => {});
+    }
+    return {
+      isHydrated() { return hydrated; },
+      markHydrated() { hydrated = true; },
+      save(patch, { immediate = false } = {}) {
+        if (!patch || typeof patch !== 'object') return;
+        if (window.SunnyUiInspector?.getState?.().previewMode) return;
+        Object.assign(pending, patch);
+        if (timer) clearTimeout(timer);
+        if (immediate) flush();
+        else timer = setTimeout(flush, 400);
+      },
+    };
+  })();
+
+  function setTheme3D(themeKey, opts = {}) {
     document.body.setAttribute('data-theme', themeKey);
     THEME_ORDER.forEach(k => {
       const btn = document.getElementById('btn-' + k);
@@ -2767,6 +2917,9 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
     const pill = document.getElementById('themeNamePill');
     if (pill) pill.textContent = THEME_LABELS[themeKey] || themeKey;
     try { localStorage.setItem('capcut_jewelry_3d_theme_editor', themeKey); } catch (e) {}
+    if (!opts.silent && window.SunnyWorkspacePrefs?.isHydrated?.()) {
+      window.SunnyWorkspacePrefs.save({ ui_theme: themeKey });
+    }
   }
 
   function cycleTheme3D() {
@@ -6067,10 +6220,31 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
       const rawTheme = localStorage.getItem('capcut_jewelry_3d_theme_editor');
       if (rawTheme && THEME_LABELS[rawTheme]) savedTheme = rawTheme;
     } catch {}
-    setTheme3D(savedTheme);
+    setTheme3D(savedTheme, { silent: true });
     let savedDay = '';
     try { savedDay = sessionStorage.getItem('sunny.editor.day') || ''; } catch {}
     switchEditorTab(4);
+    fetch('/api/editor/elevenlabs/prefs')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const prefs = data && data.workspace_prefs;
+        if (prefs && typeof prefs === 'object') {
+          if (prefs.ui_theme && THEME_LABELS[prefs.ui_theme]) {
+            setTheme3D(prefs.ui_theme, { silent: true });
+          }
+          if (prefs.aura_element && typeof prefs.aura_element === 'string') {
+            document.documentElement.dataset.auraElement = prefs.aura_element;
+            try { localStorage.setItem('sunny.aura.element', prefs.aura_element); } catch {}
+          }
+          if (prefs.active_mode && ['create', 'timeline', 'srt'].includes(prefs.active_mode)) {
+            window.SunnyModes?.switchMode?.(prefs.active_mode, '', { silent: true });
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        window.SunnyWorkspacePrefs?.markHydrated?.();
+      });
     updateAtelierSelectionSummary();
     document.getElementById('settingsModalOverlay')?.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); closeSettingsModal(); return; }

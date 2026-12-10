@@ -15,6 +15,7 @@ from .elevenlabs_stt import (
     extract_existing_srt_from_draft,
     inspect_draft_tracks,
 )
+from .srt_ai_agent import SrtAiAgentError
 from .source_previews import stream_preview_file
 from .timeline_http import authorize, respond
 
@@ -83,6 +84,13 @@ def handle_elevenlabs_stt(studio, handler, *, post: bool = False) -> bool:
             if action == "profiles":
                 respond(handler, 200, {"ok": True, **svc.profiles.list_profiles()})
                 return True
+            if action == "prefs":
+                respond(
+                    handler,
+                    200,
+                    {"ok": True, "workspace_prefs": svc.load_workspace_prefs()},
+                )
+                return True
             if action == "job":
                 job_id = query.get("job_id", [""])[0].strip()
                 if not job_id:
@@ -117,6 +125,34 @@ def handle_elevenlabs_stt(studio, handler, *, post: bool = False) -> bool:
 
         if action == "key/delete":
             respond(handler, 200, svc.delete_key())
+            return True
+
+        if action == "openai-key/save":
+            raw_key = str(data.get("value") or data.get("api_key") or "").strip()
+            if not raw_key:
+                raise ElevenLabsSttError(
+                    "EMPTY_OPENAI_KEY", "Hãy nhập khóa OpenAI API (sk-...) trước khi lưu.", 400
+                )
+            respond(handler, 200, svc.save_openai_key(raw_key))
+            return True
+
+        if action == "openai-key/delete":
+            respond(handler, 200, svc.delete_openai_key())
+            return True
+
+        if action == "openai-models/refresh":
+            raw_key = str(data.get("value") or data.get("api_key") or "").strip()
+            respond(handler, 200, svc.refresh_openai_models(raw_key=raw_key))
+            return True
+
+        if action == "prefs/save":
+            saved = svc.save_workspace_prefs(data)
+            respond(handler, 200, {"ok": True, "workspace_prefs": saved})
+            return True
+
+        if action == "ai-review":
+            res = svc.run_ai_review_on_srt(data)
+            respond(handler, 200, res)
             return True
 
         if action == "key/check":
@@ -226,8 +262,6 @@ def handle_elevenlabs_stt(studio, handler, *, post: bool = False) -> bool:
                 else "từ nội dung SRT hiện tại (0 credit)"
             )
             ml = int(res.get("max_lines") or 2)
-            kt_cnt = int((res.get("stats") or {}).get("keyterms_applied_cues") or 0)
-            kt_note = f" · chuẩn hóa {kt_cnt} mục theo Keyterms" if kt_cnt > 0 else ""
             respond(
                 handler,
                 200,
@@ -235,7 +269,7 @@ def handle_elevenlabs_stt(studio, handler, *, post: bool = False) -> bool:
                     **res,
                     "message": (
                         f"Đã chia lại {res['cue_count']} câu {src_label} "
-                        f"(tối đa {ml} dòng · ≤ {res['effective_max_chars_per_line']} kt/dòng{kt_note})."
+                        f"(tối đa {ml} dòng · ≤ {res['effective_max_chars_per_line']} kt/dòng)."
                     ),
                 },
             )
@@ -249,8 +283,6 @@ def handle_elevenlabs_stt(studio, handler, *, post: bool = False) -> bool:
             has_y_pos = any(c.get("y_position_danger") for c in cue_reps)
             axes = "/".join([ax for ax, flag in (("Y", has_y_pos), ("X", has_x_pos)) if flag]) or "Y/X"
             ml = int(res.get("max_lines") or 2)
-            kt_cnt = int((res.get("stats") or {}).get("keyterms_applied_cues") or 0)
-            kt_note = f" · chuẩn hóa {kt_cnt} mục theo Keyterms" if kt_cnt > 0 else ""
             pos_note = (
                 f" · Lưu ý: vị trí {axes} hiện tại đang chạm vùng đỏ, hãy canh lại ở mục 2."
                 if safe_rep.get("position_issue_cues", 0) > 0
@@ -263,7 +295,7 @@ def handle_elevenlabs_stt(studio, handler, *, post: bool = False) -> bool:
                     **res,
                     "message": (
                         f"Đã căn gọn {res['cue_count']} câu vào chiều rộng an toàn TikTok "
-                        f"(tối đa {ml} dòng · ≤ {res['target_max_chars_per_line']} kt/dòng{kt_note}){pos_note}"
+                        f"(tối đa {ml} dòng · ≤ {res['target_max_chars_per_line']} kt/dòng){pos_note}"
                     ),
                 },
             )
@@ -287,7 +319,7 @@ def handle_elevenlabs_stt(studio, handler, *, post: bool = False) -> bool:
         raise ElevenLabsSttError(
             "NOT_FOUND", f"Thao tác ElevenLabs STT chưa được hỗ trợ: {action}", 404
         )
-    except ElevenLabsSttError as exc:
+    except (ElevenLabsSttError, SrtAiAgentError) as exc:
         respond(
             handler,
             exc.status,

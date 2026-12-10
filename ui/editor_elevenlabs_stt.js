@@ -30,11 +30,41 @@
     angle: { min: -180, max: 180, def: -45, numId: 'elsttShadowAngle', rangeId: 'elsttShadowAngleRange' }
   });
 
+  const DEFAULT_GPT_MODEL = 'gpt-6-luna';
+  const DEFAULT_GPT_MODELS = Object.freeze([
+    { id: 'gpt-6-luna', label: 'gpt-6-luna · GPT-6 Nhanh & tiết kiệm (Khuyên dùng)' },
+    { id: 'gpt-6.2-sol', label: 'gpt-6.2-sol · GPT-6.2 Mới nhất & cân bằng' },
+    { id: 'gpt-6.1-terra', label: 'gpt-6.1-terra · GPT-6.1 Chuẩn xác cao' },
+    { id: 'gpt-6.2-astra', label: 'gpt-6.2-astra · GPT-6.2 Cao cấp nhất' },
+    { id: 'gpt-6.1-sol', label: 'gpt-6.1-sol · GPT-6.1 Nhanh & thông minh' },
+    { id: 'gpt-6-sol', label: 'gpt-6-sol · GPT-6 Ổn định' },
+    { id: 'gpt-6-astra', label: 'gpt-6-astra · GPT-6 Phân tích sâu' },
+    { id: 'gpt-5.6-luna', label: 'gpt-5.6-luna · GPT-5.6 Tiết kiệm' },
+    { id: 'gpt-4.1-mini', label: 'gpt-4.1-mini · Thế hệ cũ (Dự phòng)' }
+  ]);
+  const DEFAULT_AI_HIGHLIGHT_PROMPT = (
+    'Tô màu các từ khóa đắt giá, con số, giá tiền, tên sản phẩm, '
+    + 'chất liệu nổi bật hoặc điểm nhấn cảm xúc quan trọng nhất trong từng câu.'
+  );
+  const DEFAULT_AI_REVIEW = Object.freeze({
+    gpt_model: DEFAULT_GPT_MODEL,
+    violation_mode: 'off',
+    violation_color: '#FF3B30',
+    violation_rules: '',
+    highlight_enabled: false,
+    highlight_color: '#FFD84D',
+    highlight_prompt: DEFAULT_AI_HIGHLIGHT_PROMPT
+  });
+
   const STATE = {
     open: false,
     bootstrapped: false,
     bootstrapPromise: null,
     key: { configured_anywhere: false, configured_in_windows: false, prefix_hint: 'sk_...' },
+    openaiKey: { configured_anywhere: false, configured_in_windows: false, prefix_hint: 'sk-...' },
+    gptModels: [],
+    workspacePrefs: {},
+    suppressAutoSave: false,
     quota: null,
     quotaExpanded: false,
     quotaLoading: false,
@@ -43,7 +73,6 @@
     fonts: [],
     loadedFonts: new Set(),
     defaultDraftsDir: '',
-    glossaryLineCount: 0,
     drafts: [],
     selectedDraftDirs: new Set(),
     inspectedDraftDir: '',
@@ -51,6 +80,8 @@
     maxLines: 2,
     styleYPercent: -26,
     lastValidShadowColor: '#000000',
+    lastValidAiHighlightColor: '#FFD84D',
+    lastValidAiViolationColor: '#FF3B30',
     audioMode: 'audio_tracks',
     trackIdsByDraft: {},
     runningJobId: '',
@@ -59,6 +90,8 @@
     resultsByDraft: {},
     draftSrtDrafts: {},
     srtEditedByDraft: {},
+    cueSpansByDraft: {},
+    aiReportByDraft: {},
     cachedWordsMetaByDraft: {},
     editorDraftDir: '',
     loadedEditorKey: '',
@@ -703,13 +736,230 @@
     ).join('');
   }
 
-  function updateGlossaryTooltip() {
-    const chip = $('elsttPpGlossaryChip') || $('elsttPpGlossary')?.closest('.elstt-chip');
-    if (chip) {
-      chip.title = STATE.glossaryLineCount
-        ? `Từ điển Sunny (${STATE.glossaryLineCount} mục)`
-        : 'Từ điển Sunny';
+  function renderOpenAiKeyUi() {
+    const badge = $('elsttOpenAiKeyBadge');
+    const delBtn = $('elsttDeleteOpenAiKeyBtn');
+    const keyInfo = STATE.openaiKey || {};
+    const expired = !!keyInfo.expired;
+    const verified = !!keyInfo.live_verified;
+    const ok = !!keyInfo.configured_anywhere;
+    if (badge) {
+      if (expired) {
+        badge.className = 'elstt-ai-key-badge is-expired';
+        badge.textContent = '🔴 Khóa OpenAI đã hết hạn';
+        badge.title = keyInfo.live_error || 'Khóa OpenAI API đã hết hạn — hãy tạo khóa mới và dán vào mục Khóa API.';
+      } else if (ok && verified) {
+        badge.className = 'elstt-ai-key-badge is-ready';
+        badge.textContent = '🟢 OpenAI đã xác thực';
+        badge.title = 'Khóa OpenAI API hợp lệ và đã đồng bộ danh sách model mới nhất.';
+      } else if (ok) {
+        badge.className = 'elstt-ai-key-badge is-ready';
+        badge.textContent = '🟢 OpenAI sẵn sàng';
+        badge.title = 'Đã có khóa OpenAI API — bấm 🔄 cạnh Model để đồng bộ danh sách model mới nhất & kiểm tra khóa.';
+      } else {
+        badge.className = 'elstt-ai-key-badge is-missing';
+        badge.textContent = '⚪ Chưa có khóa OpenAI';
+        badge.title = 'Dán OpenAI API Key (sk-...) vào mục 🔑 Khóa API.';
+      }
     }
+    if (delBtn) {
+      delBtn.disabled = !keyInfo.configured_in_windows;
+    }
+  }
+
+  function renderGptModelSelect(selectedModel = '') {
+    const sel = $('elsttGptModelSel');
+    if (!sel) return;
+    const models = Array.isArray(STATE.gptModels) && STATE.gptModels.length
+      ? STATE.gptModels
+      : Array.from(DEFAULT_GPT_MODELS);
+    const want = String(selectedModel || sel.value || DEFAULT_GPT_MODEL).trim() || DEFAULT_GPT_MODEL;
+    const hasWant = models.some((m) => m.id === want);
+    const list = hasWant ? models : [...models, { id: want, label: `${want} · Tùy chỉnh` }];
+    sel.innerHTML = list.map((m) => (
+      `<option value="${esc(m.id)}" ${m.id === want ? 'selected' : ''}>${esc(m.label || m.id)}</option>`
+    )).join('');
+    sel.value = want;
+  }
+
+  function syncAiPanelsUi() {
+    const vMode = $('elsttAiViolationMode')?.value || 'off';
+    const hiOn = !!$('elsttAiHighlightEnabled')?.checked;
+    const hiPanel = $('elsttAiHighlightPanel');
+    const violPanel = $('elsttAiViolationPanel');
+    const violColorWrap = $('elsttAiViolationColorWrap');
+    const block = $('elsttAiAgentBlock');
+    const hiCol = normalizeHexColor($('elsttAiHighlightColorHex')?.value, STATE.lastValidAiHighlightColor || '#FFD84D');
+    const vCol = normalizeHexColor($('elsttAiViolationColorHex')?.value, STATE.lastValidAiViolationColor || '#FF3B30');
+
+    if (hiPanel) {
+      hiPanel.classList.toggle('is-muted-panel', !hiOn);
+      hiPanel.classList.toggle('is-active-panel', hiOn);
+    }
+    if (violPanel) {
+      violPanel.classList.toggle('is-muted-panel', vMode === 'off');
+      violPanel.classList.toggle('is-active-panel', vMode !== 'off');
+    }
+    if (violColorWrap) violColorWrap.style.opacity = vMode === 'highlight_red' ? '1' : '0.42';
+    if (block) block.classList.toggle('is-active-ai', hiOn || vMode !== 'off');
+
+    // Sync 3 quick 1-click violation mode pills
+    ['off', 'highlight_red', 'mask_stars'].forEach((m) => {
+      const btn = $(`elsttAiVModeBtn_${m}`);
+      if (btn) {
+        btn.classList.toggle('is-active', vMode === m);
+        btn.setAttribute('aria-pressed', vMode === m ? 'true' : 'false');
+      }
+    });
+
+    // Sync active dot on violation pane
+    const vDot = $('elsttAiViolationDot');
+    if (vDot) {
+      vDot.className = `elstt-ai-pane-dot ${vMode === 'highlight_red' ? 'is-red' : (vMode === 'mask_stars' ? 'is-mask' : 'is-off')}`;
+    }
+
+    // Sync highlight preset color swatch ring
+    document.querySelectorAll('#elsttAiHighlightPanel .elstt-ai-swatch-dot').forEach((btn) => {
+      const sw = String(btn.dataset.swatch || '').toUpperCase();
+      btn.classList.toggle('is-selected', sw === hiCol);
+    });
+
+    // Sync live summary pill in Card 5 header
+    const pill = $('elsttAiCardModePill');
+    if (pill) {
+      const parts = [];
+      if (vMode === 'highlight_red') parts.push(`🔴 Tô đỏ (${vCol})`);
+      else if (vMode === 'mask_stars') parts.push('✳️ Che ***');
+      if (hiOn) parts.push(`✨ Tô màu (${hiCol})`);
+      pill.textContent = parts.length ? parts.join(' · ') : '⚪ Đang tắt';
+      pill.classList.toggle('is-on', parts.length > 0);
+    }
+  }
+
+  function renderColoredCaptionHtml(text, spans) {
+    const raw = String(text ?? '');
+    if (!raw || !Array.isArray(spans) || !spans.length) return esc(raw);
+    const n = raw.length;
+    const clean = spans
+      .map((sp) => ({
+        start: Math.max(0, Math.min(n, Number(sp?.start) || 0)),
+        end: Math.max(0, Math.min(n, Number(sp?.end) || 0)),
+        color: normalizeHexColor(sp?.color, sp?.kind === 'violation' ? '#FF3B30' : '#FFD84D'),
+        kind: String(sp?.kind || 'highlight'),
+        reason: String(sp?.reason || sp?.phrase || '')
+      }))
+      .filter((sp) => sp.end > sp.start)
+      .sort((a, b) => a.start - b.start);
+    if (!clean.length) return esc(raw);
+    const out = [];
+    let cursor = 0;
+    for (const sp of clean) {
+      if (sp.start < cursor) continue;
+      if (sp.start > cursor) out.push(esc(raw.slice(cursor, sp.start)));
+      const seg = raw.slice(sp.start, sp.end);
+      const cls = sp.kind === 'violation' ? 'is-violation' : 'is-highlight';
+      out.push(
+        `<span class="elstt-span-token ${cls}" style="color:${esc(sp.color)}" title="${esc(sp.reason)}">${esc(seg)}</span>`
+      );
+      cursor = sp.end;
+    }
+    if (cursor < n) out.push(esc(raw.slice(cursor)));
+    return out.join('');
+  }
+
+  function buildPreviewAiDisplay(rawText, aiReview) {
+    let text = String(rawText ?? '');
+    const spans = [];
+    if (!aiReview || !text) return { text, spans };
+
+    const violMatch = text.match(/cam kết|tốt nhất|100%|Zalo/i);
+    if (violMatch && typeof violMatch.index === 'number') {
+      const s = violMatch.index;
+      const e = s + violMatch[0].length;
+      if (aiReview.violation_mode === 'mask_stars') {
+        text = `${text.slice(0, s)}***${text.slice(e)}`;
+      } else if (aiReview.violation_mode === 'highlight_red') {
+        spans.push({
+          start: s,
+          end: e,
+          color: aiReview.violation_color || '#FF3B30',
+          kind: 'violation',
+          reason: 'Ví dụ từ vi phạm TikTok'
+        });
+      }
+    }
+
+    if (aiReview.highlight_enabled) {
+      const hiMatch = text.match(/18K|Sunny Gems|12 chiếc|9\s*Mohs|vàng 18K|eighteen karat|12 pieces/i);
+      if (hiMatch && typeof hiMatch.index === 'number') {
+        const s = hiMatch.index;
+        const e = s + hiMatch[0].length;
+        const clashes = spans.some((sp) => s < sp.end && sp.start < e);
+        if (!clashes) {
+          spans.push({
+            start: s,
+            end: e,
+            color: aiReview.highlight_color || '#FFD84D',
+            kind: 'highlight',
+            reason: 'Ví dụ AI tô màu câu từ'
+          });
+        }
+      }
+    }
+    return { text, spans };
+  }
+
+  function scheduleAutoSavePrefs(extraPatch = {}, { immediate = false } = {}) {
+    if (STATE.suppressAutoSave) return;
+    if (window.SunnyUiInspector?.getState?.().previewMode) return;
+    const cfg = readFormConfig();
+    const patch = {
+      active_profile_id: STATE.activeProfileId || '',
+      working_config: cfg,
+      bypass_cache: !!$('elsttBypassCacheChk')?.checked,
+      always_new_track: !!$('elsttAlwaysNewTrackChk')?.checked,
+      editor_view: STATE.editorView || 'timeline',
+      playback_rate: Number.parseFloat($('elsttSpeedSel')?.value || '1') || 1,
+      adv_open: $('elsttAdvancedParamsDetails') ? !!$('elsttAdvancedParamsDetails').open : true,
+      auto_follow: $('elsttAutoFollowChk') ? !!$('elsttAutoFollowChk').checked : true,
+      ...extraPatch
+    };
+    if ($('elsttFolderPathInput')?.value) {
+      patch.folder_path = $('elsttFolderPathInput').value.trim();
+    }
+    try {
+      localStorage.setItem('sunny.elstt.working_prefs.v1', JSON.stringify(patch));
+    } catch (_err) {
+      // ignore quota error
+    }
+    if (window.SunnyWorkspacePrefs?.save) {
+      window.SunnyWorkspacePrefs.save(patch, { immediate });
+    } else {
+      fetch('/api/editor/elevenlabs/prefs/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch)
+      }).catch(() => {});
+    }
+  }
+
+  function recolorActiveDraftSpansLive() {
+    const dDir = STATE.editorDraftDir;
+    if (!dDir) return;
+    const map = STATE.cueSpansByDraft[dDir];
+    if (!map || typeof map !== 'object') return;
+    const hiColor = normalizeHexColor($('elsttAiHighlightColorHex')?.value, STATE.lastValidAiHighlightColor || '#FFD84D');
+    const vColor = normalizeHexColor($('elsttAiViolationColorHex')?.value, STATE.lastValidAiViolationColor || '#FF3B30');
+    Object.values(map).forEach((arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((sp) => {
+        if (!sp) return;
+        sp.color = sp.kind === 'violation' ? vColor : hiColor;
+      });
+    });
+    STATE.lastMonitorSig = '';
+    renderCueList();
+    updateMonitorDisplay({ forceStyle: true });
   }
 
   function renderMaxLinesBar() {
@@ -735,87 +985,100 @@
     window.dispatchEvent(new CustomEvent('sunny:elstt-form-sync'));
   }
 
-  function applyProfileToForm(profile) {
-    if (!profile) return;
-    const stt = profile.stt || {};
-    const pp = profile.post_process || {};
-    const st = profile.style || {};
-    const ae = profile.audio_export || {};
+  function applyProfileToForm(profile, workingOverride = null) {
+    if (!profile && !workingOverride) return;
+    const base = profile || {};
+    const ov = workingOverride && typeof workingOverride === 'object' ? workingOverride : {};
+    const stt = { ...(base.stt || {}), ...(ov.stt || {}) };
+    const pp = { ...(base.post_process || {}), ...(ov.post_process || {}) };
+    const st = { ...(base.style || {}), ...(ov.style || {}) };
+    const ae = { ...(base.audio_export || {}), ...(ov.audio_export || {}) };
+    const ai = { ...DEFAULT_AI_REVIEW, ...(base.ai_review || {}), ...(ov.ai_review || {}) };
 
-    if ($('elsttProfileName')) $('elsttProfileName').value = profile.name || '';
-    if ($('elsttModelSel')) $('elsttModelSel').value = stt.model_id || 'scribe_v3';
-    if ($('elsttNumbersFormat')) $('elsttNumbersFormat').value = stt.numbers_format || '';
-    if ($('elsttLangInput')) $('elsttLangInput').value = stt.language_code ?? 'vi';
-    if ($('elsttSecondaryLangs')) {
-      $('elsttSecondaryLangs').value = Array.isArray(stt.secondary_language_codes)
-        ? stt.secondary_language_codes.join(', ')
-        : (stt.secondary_language_codes || '');
-    }
-    if ($('elsttKeytermsInput')) $('elsttKeytermsInput').value = (stt.keyterms || []).join('\n');
-
-    STATE.maxLines = Number(stt.max_lines) === 1 ? 1 : 2;
-    renderMaxLinesBar();
-
-    if ($('elsttNumSpeakers')) $('elsttNumSpeakers').value = stt.num_speakers ?? '';
-    const entEl = $('elsttEntityDetect');
-    if (entEl) {
-      const entVal = String(stt.entity_detection || '').trim();
-      if (entVal && entEl.tagName === 'SELECT' && !Array.from(entEl.options).some((o) => o.value === entVal)) {
-        const opt = document.createElement('option');
-        opt.value = entVal;
-        opt.textContent = `${entVal} — Tùy chỉnh`;
-        entEl.appendChild(opt);
+    const prevSuppress = STATE.suppressAutoSave;
+    STATE.suppressAutoSave = true;
+    try {
+      if ($('elsttProfileName') && base.name !== undefined) $('elsttProfileName').value = base.name || '';
+      if ($('elsttModelSel')) $('elsttModelSel').value = stt.model_id || 'scribe_v3';
+      if ($('elsttNumbersFormat')) $('elsttNumbersFormat').value = stt.numbers_format || '';
+      if ($('elsttLangInput')) $('elsttLangInput').value = stt.language_code ?? 'vi';
+      if ($('elsttSecondaryLangs')) {
+        $('elsttSecondaryLangs').value = Array.isArray(stt.secondary_language_codes)
+          ? stt.secondary_language_codes.join(', ')
+          : (stt.secondary_language_codes || '');
       }
-      entEl.value = entVal;
+
+      STATE.maxLines = Number(stt.max_lines) === 1 ? 1 : 2;
+      renderMaxLinesBar();
+
+      if ($('elsttNumSpeakers')) $('elsttNumSpeakers').value = stt.num_speakers ?? '';
+
+      // AI Agent GPT fields (replaces ElevenLabs entity_detection & Sunny Dictionary)
+      renderGptModelSelect(ai.gpt_model || DEFAULT_GPT_MODEL);
+      if ($('elsttAiViolationMode')) $('elsttAiViolationMode').value = ai.violation_mode || 'off';
+      const vCol = normalizeHexColor(ai.violation_color, '#FF3B30');
+      STATE.lastValidAiViolationColor = vCol;
+      if ($('elsttAiViolationColorPicker')) $('elsttAiViolationColorPicker').value = vCol;
+      if ($('elsttAiViolationColorHex')) $('elsttAiViolationColorHex').value = vCol;
+      if ($('elsttAiViolationRules')) $('elsttAiViolationRules').value = ai.violation_rules || '';
+
+      if ($('elsttAiHighlightEnabled')) $('elsttAiHighlightEnabled').checked = !!ai.highlight_enabled;
+      const hiCol = normalizeHexColor(ai.highlight_color, '#FFD84D');
+      STATE.lastValidAiHighlightColor = hiCol;
+      if ($('elsttAiHighlightColorPicker')) $('elsttAiHighlightColorPicker').value = hiCol;
+      if ($('elsttAiHighlightColorHex')) $('elsttAiHighlightColorHex').value = hiCol;
+      if ($('elsttAiHighlightPrompt')) {
+        $('elsttAiHighlightPrompt').value = ai.highlight_prompt || DEFAULT_AI_HIGHLIGHT_PROMPT;
+      }
+      syncAiPanelsUi();
+
+      if ($('elsttPpStripPunct')) $('elsttPpStripPunct').checked = pp.strip_trailing_punctuation !== false;
+      if ($('elsttPpSmartViSplit')) $('elsttPpSmartViSplit').checked = pp.smart_vi_split !== false;
+      if ($('elsttPpBalancedWrap')) $('elsttPpBalancedWrap').checked = pp.balanced_two_line_wrap !== false;
+
+      renderFontSelect(st.font_resource_id || '');
+      if ($('elsttStyleSize')) $('elsttStyleSize').value = st.size ?? 8;
+      if ($('elsttStyleColor')) $('elsttStyleColor').value = st.color || '#FFFFFF';
+      if ($('elsttStyleBorderColor')) $('elsttStyleBorderColor').value = st.border_color || '#000000';
+      if ($('elsttStyleBorderWidth')) $('elsttStyleBorderWidth').value = st.border_width ?? 12;
+      STATE.styleYPercent = clampNum(st.y_percent, -50, 50, -26);
+
+      if ($('elsttShadowEnabled')) $('elsttShadowEnabled').checked = st.shadow !== false;
+      const ss = st.shadow_settings || DEFAULT_SHADOW_SETTINGS;
+      const shColor = normalizeHexColor(ss.color, DEFAULT_SHADOW_SETTINGS.color);
+      STATE.lastValidShadowColor = shColor;
+      if ($('elsttShadowColorPicker')) $('elsttShadowColorPicker').value = shColor;
+      if ($('elsttShadowColorHex')) $('elsttShadowColorHex').value = shColor;
+      Object.entries(SHADOW_PARAM_LIMITS).forEach(([k, spec]) => {
+        const v = Math.round(clampNum(ss[k], spec.min, spec.max, spec.def));
+        if ($(spec.numId)) $(spec.numId).value = String(v);
+        if ($(spec.rangeId)) $(spec.rangeId).value = String(v);
+      });
+      syncShadowDisabledUi();
+
+      if ($('elsttTikTokSafeZone')) $('elsttTikTokSafeZone').checked = st.tiktok_safe_zone !== false;
+      if ($('elsttTikTokSafeMode')) $('elsttTikTokSafeMode').value = st.tiktok_safe_mode || 'tiktok_standard';
+
+      STATE.audioMode = ae.mode === 'video_tracks' ? 'video_tracks' : 'audio_tracks';
+      renderAudioModeBar();
+      syncConstraintStates();
+      updateCapcutPreview();
+      updateTimelineMonitorStyle();
+      refreshTimelineSafetyMarkersInPlace();
+      updateMonitorDisplay({ forceStyle: true });
+      window.dispatchEvent(new CustomEvent('sunny:elstt-form-sync'));
+    } finally {
+      STATE.suppressAutoSave = prevSuppress;
     }
-
-    if ($('elsttPpGlossary')) $('elsttPpGlossary').checked = pp.apply_sunny_glossary !== false;
-    if ($('elsttPpStripPunct')) $('elsttPpStripPunct').checked = pp.strip_trailing_punctuation !== false;
-    if ($('elsttPpSmartViSplit')) $('elsttPpSmartViSplit').checked = pp.smart_vi_split !== false;
-    if ($('elsttPpBalancedWrap')) $('elsttPpBalancedWrap').checked = pp.balanced_two_line_wrap !== false;
-
-    renderFontSelect(st.font_resource_id || '');
-    if ($('elsttStyleSize')) $('elsttStyleSize').value = st.size ?? 8;
-    if ($('elsttStyleColor')) $('elsttStyleColor').value = st.color || '#FFFFFF';
-    if ($('elsttStyleBorderColor')) $('elsttStyleBorderColor').value = st.border_color || '#000000';
-    if ($('elsttStyleBorderWidth')) $('elsttStyleBorderWidth').value = st.border_width ?? 12;
-    STATE.styleYPercent = clampNum(st.y_percent, -50, 50, -26);
-
-    if ($('elsttShadowEnabled')) $('elsttShadowEnabled').checked = st.shadow !== false;
-    const ss = st.shadow_settings || DEFAULT_SHADOW_SETTINGS;
-    const shColor = normalizeHexColor(ss.color, DEFAULT_SHADOW_SETTINGS.color);
-    STATE.lastValidShadowColor = shColor;
-    if ($('elsttShadowColorPicker')) $('elsttShadowColorPicker').value = shColor;
-    if ($('elsttShadowColorHex')) $('elsttShadowColorHex').value = shColor;
-    Object.entries(SHADOW_PARAM_LIMITS).forEach(([k, spec]) => {
-      const v = Math.round(clampNum(ss[k], spec.min, spec.max, spec.def));
-      if ($(spec.numId)) $(spec.numId).value = String(v);
-      if ($(spec.rangeId)) $(spec.rangeId).value = String(v);
-    });
-    syncShadowDisabledUi();
-
-    if ($('elsttTikTokSafeZone')) $('elsttTikTokSafeZone').checked = st.tiktok_safe_zone !== false;
-    if ($('elsttTikTokSafeMode')) $('elsttTikTokSafeMode').value = st.tiktok_safe_mode || 'tiktok_standard';
-
-    STATE.audioMode = ae.mode === 'video_tracks' ? 'video_tracks' : 'audio_tracks';
-    renderAudioModeBar();
-    syncConstraintStates();
-    updateCapcutPreview();
-    updateTimelineMonitorStyle();
-    refreshTimelineSafetyMarkersInPlace();
-    updateMonitorDisplay({ forceStyle: true });
-    window.dispatchEvent(new CustomEvent('sunny:elstt-form-sync'));
   }
 
   function readFormConfig() {
-    const keytermsRaw = ($('elsttKeytermsInput')?.value || '').split(/[\r\n,;，；]+/).map((s) => s.trim()).filter(Boolean);
     const secLangsRaw = ($('elsttSecondaryLangs')?.value || '').split(/[\r\n,;\s]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
     const stt = {
       model_id: $('elsttModelSel')?.value || 'scribe_v3',
       language_code: ($('elsttLangInput')?.value || '').trim(),
       secondary_language_codes: secLangsRaw,
       numbers_format: $('elsttNumbersFormat')?.value || '',
-      keyterms: keytermsRaw,
       max_lines: STATE.maxLines === 1 ? 1 : 2,
       max_characters_per_line: null,
       max_segment_chars: null,
@@ -830,15 +1093,13 @@
       temperature: null,
       seed: null,
       use_multi_channel: false,
-      entity_detection: ($('elsttEntityDetect')?.value || '').trim()
+      entity_detection: ''
     };
-    const useGlossary = !!$('elsttPpGlossary')?.checked;
     const cleanPunct = !!$('elsttPpStripPunct')?.checked;
     const smartOn = $('elsttPpSmartViSplit') ? !!$('elsttPpSmartViSplit').checked : true;
     const post_process = {
-      apply_sunny_glossary: useGlossary,
+      apply_sunny_glossary: false,
       strip_trailing_punctuation: cleanPunct,
-      auto_include_glossary_keyterms: useGlossary,
       smart_vi_split: smartOn,
       balanced_two_line_wrap: $('elsttPpBalancedWrap') ? !!$('elsttPpBalancedWrap').checked : true,
       snap_short_gaps: smartOn,
@@ -869,6 +1130,15 @@
       tiktok_safe_mode: $('elsttTikTokSafeMode')?.value || 'tiktok_standard',
       safe_width_protect: true
     };
+    const ai_review = {
+      gpt_model: ($('elsttGptModelSel')?.value || DEFAULT_GPT_MODEL).trim() || DEFAULT_GPT_MODEL,
+      violation_mode: ($('elsttAiViolationMode')?.value || 'off').trim() || 'off',
+      violation_color: normalizeHexColor($('elsttAiViolationColorHex')?.value, STATE.lastValidAiViolationColor || '#FF3B30'),
+      violation_rules: ($('elsttAiViolationRules')?.value || '').trim(),
+      highlight_enabled: !!$('elsttAiHighlightEnabled')?.checked,
+      highlight_color: normalizeHexColor($('elsttAiHighlightColorHex')?.value, STATE.lastValidAiHighlightColor || '#FFD84D'),
+      highlight_prompt: ($('elsttAiHighlightPrompt')?.value || '').trim() || DEFAULT_AI_HIGHLIGHT_PROMPT
+    };
     const byDraft = {};
     for (const d of (STATE.drafts || [])) {
       if (!d?.draft_dir || d.error) continue;
@@ -887,13 +1157,12 @@
       selected_track_ids: activeTrackIds,
       selected_track_ids_by_draft: byDraft
     };
-    return { stt, post_process, style, audio_export };
+    return { stt, post_process, style, audio_export, ai_review };
   }
 
   function syncConstraintStates() {
     const model = $('elsttModelSel')?.value || 'scribe_v3';
     const isV3 = model === 'scribe_v3';
-    const supportsV2Plus = isV3 || model === 'scribe_v2' || model === 'scribe_v2_medical';
 
     const numFmtEl = $('elsttNumbersFormat');
     if (numFmtEl) numFmtEl.disabled = !isV3;
@@ -902,15 +1171,7 @@
 
     const numSpkEl = $('elsttNumSpeakers');
     if (numSpkEl) numSpkEl.disabled = false;
-
-    const entEl = $('elsttEntityDetect');
-    if (entEl) entEl.disabled = !supportsV2Plus;
-    const entHint = $('elsttEntityHint');
-    if (entHint) {
-      entHint.innerHTML = supportsV2Plus
-        ? 'Chỉ dùng trên <b>Scribe v2 / v3</b> · Trống = tắt'
-        : '<b>Scribe v1</b> không hỗ trợ — chọn <b>Scribe v2 / v3</b>';
-    }
+    syncAiPanelsUi();
   }
 
   /* ------------------------------------------------------------------
@@ -927,12 +1188,12 @@
     const isKo = lang.startsWith('ko');
     const secLangs = isV3 ? (stt.secondary_language_codes || []).filter((c) => c && c !== lang) : [];
     const numFmt = isV3 ? (stt.numbers_format || '') : '';
-    const brandTerm = (stt.keyterms && stt.keyterms[0]) ? stt.keyterms[0] : 'Sunny Gems';
+    const brandTerm = 'Sunny Gems';
 
     const num18k = numFmt === 'words' ? (isEn ? 'eighteen karat' : 'mười tám ca') : '18K';
     const num9 = numFmt === 'words' ? (isEn ? 'nine' : 'chín') : '9';
     const num12 = numFmt === 'words' ? (isEn ? 'twelve' : 'mười hai') : '12';
-    const mohsWord = pp.apply_sunny_glossary ? 'Mohs' : (isEn ? 'mose' : 'mốt');
+    const mohsWord = 'Mohs';
     const bilingualBit = secLangs.length
       ? (isEn ? ' (Tinh hoa)' : (secLangs.includes('en') ? ' Ruby' : ` (${secLangs[0].toUpperCase()})`))
       : '';
@@ -960,7 +1221,7 @@
       ];
     } else {
       rawSentences = [
-        `Nhẫn vàng ${num18k} ${brandTerm}${bilingualBit}, độ cứng ${mohsWord} ${num9}.`,
+        `Nhẫn vàng ${num18k} ${brandTerm}${bilingualBit} cam kết sáng ${mohsWord} ${num9}.`,
         `Chỉ có ${num12} chiếc chế tác riêng hôm nay.`
       ];
     }
@@ -1121,7 +1382,12 @@
       STATE.previewCueIndex = 0;
     }
     const activeCue = simCues[STATE.previewCueIndex] || simCues[0];
-    pv.textContent = activeCue.text;
+    const pvAi = buildPreviewAiDisplay(activeCue.text, cfg.ai_review);
+    if (pvAi.spans.length) {
+      pv.innerHTML = renderColoredCaptionHtml(pvAi.text, pvAi.spans);
+    } else {
+      pv.textContent = pvAi.text;
+    }
     applySubtitleCssToElement(pv, style, { scaleFactor: 1.32, minPx: 6, maxPx: 28, applyPosition: true, stageEl: stage });
 
     // Layer 1 & Layer 2: update 1:1 CapCut TikTok Safe Zone overlay, L-shaped safe polygon, width guide, and safe hints
@@ -1802,7 +2068,9 @@
       return;
     }
     const cfg = readFormConfig();
+    const spansMap = STATE.cueSpansByDraft[STATE.editorDraftDir] || {};
     box.innerHTML = STATE.timelineCues.map((c, idx) => {
+      const cueSpans = Array.isArray(spansMap[String(idx + 1)]) ? spansMap[String(idx + 1)] : [];
       const durS = Math.max(0.1, (c.endMs - c.startMs) / 1000);
       const safety = evaluateCueSafetyClient(c.text, cfg.style, cfg.stt.max_lines);
       const statCls = !safety.widthSafe
@@ -1811,13 +2079,26 @@
       const statLabel = !safety.safe && cfg.style.tiktok_safe_zone
         ? `${durS.toFixed(1)}s · ⚠ ${safety.reasons[0] || `${safety.longestChars}kt`}`
         : `${durS.toFixed(1)}s · ${safety.longestChars}kt`;
+      const hasViol = cueSpans.some((sp) => sp.kind === 'violation');
+      const hasHi = cueSpans.some((sp) => sp.kind === 'highlight');
       const cls = [
         'elstt-cue-row',
         idx === STATE.selectedCueIdx ? 'is-selected' : '',
         idx === STATE.playingCueIdx ? 'is-playing' : '',
+        hasViol ? 'has-ai-violation' : '',
+        hasHi ? 'has-ai-highlight' : '',
         (cfg.style.tiktok_safe_zone && !safety.widthSafe) ? 'is-danger' : '',
         (cfg.style.tiktok_safe_zone && safety.widthSafe && !safety.positionSafe) ? 'is-warn' : ''
       ].filter(Boolean).join(' ');
+      const aiTagsHtml = cueSpans.length
+        ? `<div class="elstt-cue-ai-tags">${cueSpans.map((sp) => {
+            const isV = sp.kind === 'violation';
+            const dotColor = esc(sp.color || (isV ? '#FF3B30' : '#FFD84D'));
+            const lbl = isV ? `🔴 ${esc(sp.phrase || '')}` : `✨ ${esc(sp.phrase || '')}`;
+            const tip = sp.reason ? esc(sp.reason) : (isV ? 'Vi phạm TikTok' : 'AI tô màu nhấn mạnh');
+            return `<span class="elstt-cue-ai-pill ${isV ? 'is-viol' : 'is-hi'}" style="--tag-col:${dotColor}" title="${tip}">${lbl}</span>`;
+          }).join('')}</div>`
+        : '';
       return `
         <div class="${cls}" data-cue-idx="${idx}">
           <div class="elstt-cue-row-top">
@@ -1829,6 +2110,7 @@
             <span class="mono elstt-cue-stat ${statCls}" data-cue-stat="${idx}" title="${esc(safety.reasons.join(' · ') || 'An toàn TikTok')}">${esc(statLabel)}</span>
           </div>
           <textarea class="elstt-cue-text-inp" rows="1" data-cue-text="${idx}" aria-label="Nội dung phụ đề câu ${idx + 1}">${esc(c.text)}</textarea>
+          ${aiTagsHtml}
           <div class="elstt-cue-row-actions">
             <button type="button" class="elstt-cue-act-btn" data-cue-insert="${idx}" title="Chèn câu sau câu này">+</button>
             <button type="button" class="elstt-cue-act-btn" data-cue-del="${idx}" title="Xóa câu này">×</button>
@@ -1900,6 +2182,10 @@
   function updateSafetyGateUi() {
     const badge = $('elsttSafetyGateBadge');
     const autoFitBtn = $('elsttAutoFitSafeBtn');
+    const aiRerunBtn = $('elsttRunAiReviewBtn');
+    const aiCardRunBtn = $('elsttAiCardRunBtn');
+    const aiBadge = $('elsttAiSummaryBadge');
+    const aiCardRep = $('elsttAiCardReportBadge');
     const total = STATE.timelineCues.length;
     const cfg = readFormConfig();
     const maxLines = Number(cfg.stt.max_lines) === 1 ? 1 : 2;
@@ -1909,6 +2195,34 @@
 
     if (autoFitBtn) {
       autoFitBtn.disabled = STATE.busy || (!total && !hasWords);
+    }
+    const aiActive = cfg.ai_review.violation_mode !== 'off' || !!cfg.ai_review.highlight_enabled;
+    const aiRunDisabled = STATE.busy || !total || !aiActive;
+    if (aiRerunBtn) {
+      aiRerunBtn.disabled = aiRunDisabled;
+    }
+    if (aiCardRunBtn) {
+      aiCardRunBtn.disabled = aiRunDisabled;
+    }
+    const rep = STATE.aiReportByDraft[STATE.editorDraftDir] || STATE.resultsByDraft[STATE.editorDraftDir]?.ai_review_report;
+    if (aiBadge) {
+      if (rep && rep.ran) {
+        aiBadge.hidden = false;
+        aiBadge.textContent = `🤖 ${rep.model || 'GPT'}: ${rep.violation_count || 0} vi phạm · ${rep.highlight_count || 0} tô màu`;
+      } else {
+        aiBadge.hidden = true;
+      }
+    }
+    if (aiCardRep) {
+      if (rep && rep.ran) {
+        aiCardRep.textContent = `✓ Đã quét (${rep.model || 'GPT'}): ${rep.violation_count || 0} vi phạm · ${rep.highlight_count || 0} cụm tô màu`;
+      } else if (!total) {
+        aiCardRep.textContent = '⚡ Tạo hoặc mở SRT ở mục 4 rồi bấm chạy AI GPT ngay tại đây (0 điểm ElevenLabs)';
+      } else if (!aiActive) {
+        aiCardRep.textContent = '💡 Chọn chế độ Rà vi phạm hoặc bật ✨ AI Tô màu câu từ để chạy AI GPT';
+      } else {
+        aiCardRep.textContent = `⚡ Sẵn sàng quét ${total} câu SRT hiện tại · 0 điểm ElevenLabs`;
+      }
     }
     if (!badge) return;
 
@@ -2021,12 +2335,19 @@
     }
 
     if (txtEl) {
-      const nextSig = cue ? `cue:${activeIdx}:${cue.text}` : `empty:${STATE.timelineCues.length}`;
+      const spansMap = STATE.cueSpansByDraft[STATE.editorDraftDir] || {};
+      const cueSpans = cue ? (spansMap[String(activeIdx + 1)] || []) : [];
+      const spansSig = cueSpans.map((sp) => `${sp.start}-${sp.end}:${sp.color}`).join(',');
+      const nextSig = cue ? `cue:${activeIdx}:${cue.text}:${spansSig}` : `empty:${STATE.timelineCues.length}`;
       if (forceStyle || STATE.lastMonitorSig !== nextSig) {
         STATE.lastMonitorSig = nextSig;
         if (cue) {
           txtEl.classList.remove('is-empty');
-          txtEl.textContent = cue.text;
+          if (cueSpans.length) {
+            txtEl.innerHTML = renderColoredCaptionHtml(cue.text, cueSpans);
+          } else {
+            txtEl.textContent = cue.text;
+          }
           updateTimelineMonitorStyle();
         } else {
           txtEl.classList.add('is-empty');
@@ -2712,6 +3033,10 @@
           STATE.resultsByDraft[it.draft_dir] = it.result;
           STATE.draftSrtDrafts[it.draft_dir] = it.result.srt_text || '';
           STATE.srtEditedByDraft[it.draft_dir] = false;
+          STATE.cueSpansByDraft[it.draft_dir] = (it.result.cue_spans && typeof it.result.cue_spans === 'object') ? it.result.cue_spans : {};
+          if (it.result.ai_review_report) {
+            STATE.aiReportByDraft[it.draft_dir] = it.result.ai_review_report;
+          }
           if (it.result.has_cached_words || it.result.cache_key) {
             STATE.cachedWordsMetaByDraft[it.draft_dir] = {
               hasWords: !!it.result.has_cached_words,
@@ -2783,25 +3108,95 @@
           if (window.SunnyUiInspector?.getState?.().previewMode) return;
           STATE.bootstrapped = true;
           STATE.key = res.key || STATE.key;
+          STATE.openaiKey = res.openai_key || STATE.openaiKey;
+          STATE.gptModels = Array.isArray(res.gpt_models) ? res.gpt_models : [];
           STATE.profiles = Array.isArray(res.profiles) ? res.profiles : [];
-          STATE.activeProfileId = res.active_profile_id || STATE.profiles[0]?.profile_id || '';
+          STATE.workspacePrefs = (res.workspace_prefs && typeof res.workspace_prefs === 'object') ? res.workspace_prefs : {};
+          const savedPid = STATE.workspacePrefs.active_profile_id;
+          STATE.activeProfileId = (savedPid && STATE.profiles.some((p) => p.profile_id === savedPid))
+            ? savedPid
+            : (res.active_profile_id || STATE.profiles[0]?.profile_id || '');
           STATE.fonts = Array.isArray(res.fonts) ? res.fonts : [];
           STATE.defaultDraftsDir = res.default_capcut_drafts_dir || '';
-          STATE.glossaryLineCount = Number(res.sunny_glossary_line_count || 0);
-          updateGlossaryTooltip();
           const pathInp = $('elsttFolderPathInput');
-          if (pathInp && !pathInp.value && STATE.defaultDraftsDir) {
-            pathInp.placeholder = `VD: ${STATE.defaultDraftsDir}`;
+          if (pathInp) {
+            if (STATE.workspacePrefs.folder_path && !pathInp.value) {
+              pathInp.value = STATE.workspacePrefs.folder_path;
+            }
+            if (!pathInp.value && STATE.defaultDraftsDir) {
+              pathInp.placeholder = `VD: ${STATE.defaultDraftsDir}`;
+            }
           }
 
           renderKeyAndQuota();
+          renderOpenAiKeyUi();
+          renderGptModelSelect();
           renderProfileDropdown();
+
+          // Hydrate active profile + auto-persisted working_config from backend disk (fallback localStorage)
+          let localBackup = null;
+          try {
+            const rawLoc = localStorage.getItem('sunny.elstt.working_prefs.v1');
+            if (rawLoc) localBackup = JSON.parse(rawLoc);
+          } catch (_e) {}
+          const mergedPrefs = {
+            ...(localBackup && typeof localBackup === 'object' ? localBackup : {}),
+            ...(STATE.workspacePrefs || {})
+          };
           const activeProf = STATE.profiles.find((p) => p.profile_id === STATE.activeProfileId);
-          if (activeProf) applyProfileToForm(activeProf);
+          STATE.suppressAutoSave = true;
+          try {
+            if (activeProf || mergedPrefs.working_config) {
+              applyProfileToForm(activeProf, mergedPrefs.working_config || null);
+            }
+            if ($('elsttBypassCacheChk') && typeof mergedPrefs.bypass_cache === 'boolean') {
+              $('elsttBypassCacheChk').checked = mergedPrefs.bypass_cache;
+            }
+            if ($('elsttAlwaysNewTrackChk') && typeof mergedPrefs.always_new_track === 'boolean') {
+              $('elsttAlwaysNewTrackChk').checked = mergedPrefs.always_new_track;
+            }
+            if ($('elsttAutoFollowChk') && typeof mergedPrefs.auto_follow === 'boolean') {
+              $('elsttAutoFollowChk').checked = mergedPrefs.auto_follow;
+            }
+            if ($('elsttAdvancedParamsDetails') && typeof mergedPrefs.adv_open === 'boolean') {
+              $('elsttAdvancedParamsDetails').open = mergedPrefs.adv_open;
+            }
+            if ($('elsttSpeedSel') && mergedPrefs.playback_rate) {
+              const rateStr = String(mergedPrefs.playback_rate);
+              if (Array.from($('elsttSpeedSel').options).some((o) => o.value === rateStr)) {
+                $('elsttSpeedSel').value = rateStr;
+              }
+            }
+            if (mergedPrefs.editor_view === 'raw' || mergedPrefs.editor_view === 'timeline') {
+              this.setEditorView(mergedPrefs.editor_view);
+            }
+          } finally {
+            STATE.suppressAutoSave = false;
+          }
+
+          const advEl = $('elsttAdvancedParamsDetails');
+          if (advEl && !advEl.dataset.persistBound) {
+            advEl.dataset.persistBound = '1';
+            advEl.addEventListener('toggle', () => scheduleAutoSavePrefs());
+          }
+          const followEl = $('elsttAutoFollowChk');
+          if (followEl && !followEl.dataset.persistBound) {
+            followEl.dataset.persistBound = '1';
+            followEl.addEventListener('change', () => scheduleAutoSavePrefs());
+          }
+
           renderDraftList();
           renderSrtEditor();
           if (STATE.key?.configured_anywhere && !window.SunnyUiInspector?.getState?.().previewMode) {
             window.SunnyElevenLabsStt.refreshQuotaSilent({ force: false });
+          }
+          if (
+            STATE.openaiKey?.configured_anywhere
+            && !STATE.openaiKey.live_verified
+            && !STATE.openaiKey.expired
+            && !window.SunnyUiInspector?.getState?.().previewMode
+          ) {
+            window.SunnyElevenLabsStt.refreshGptModelsSilent();
           }
         } catch (err) {
           toast(`⚠ Không tải được ElevenLabs STT: ${err.message}`);
@@ -2817,9 +3212,13 @@
         const res = await apiJson('/api/editor/elevenlabs/bootstrap');
         if (window.SunnyUiInspector?.getState?.().previewMode) return;
         STATE.key = res.key || STATE.key;
-        STATE.glossaryLineCount = Number(res.sunny_glossary_line_count || 0);
-        updateGlossaryTooltip();
+        STATE.openaiKey = res.openai_key || STATE.openaiKey;
+        if (Array.isArray(res.gpt_models) && res.gpt_models.length) {
+          STATE.gptModels = res.gpt_models;
+          renderGptModelSelect();
+        }
         renderKeyAndQuota();
+        renderOpenAiKeyUi();
       } catch (_err) {
         // silent sync
       }
@@ -2873,6 +3272,113 @@
         toast(res.message || 'Đã xóa khóa ElevenLabs.');
       } catch (err) {
         toast(`⚠ ${err.message}`);
+      }
+    },
+    async saveOpenAiKey() {
+      if (window.SunnyUiInspector?.getState?.().previewMode) {
+        toast('Chế độ Xem trước UI ẩn: thao tác ghi thật đã được chặn an toàn.');
+        return;
+      }
+      const inp = $('elsttOpenAiKeyInput');
+      const val = (inp?.value || '').trim();
+      if (!val) {
+        toast('Hãy dán khóa OpenAI API (sk-...) trước khi bấm Lưu GPT Key.');
+        return;
+      }
+      try {
+        const res = await apiJson('/api/editor/elevenlabs/openai-key/save', {
+          method: 'POST',
+          body: JSON.stringify({ value: val })
+        });
+        if (inp) inp.value = '';
+        STATE.openaiKey = res.openai_key || STATE.openaiKey;
+        if (Array.isArray(res.gpt_models) && res.gpt_models.length) {
+          STATE.gptModels = res.gpt_models;
+          renderGptModelSelect();
+        }
+        renderOpenAiKeyUi();
+        if (typeof window.reloadSettingsFromServer === 'function') {
+          window.reloadSettingsFromServer(true);
+        }
+        toast(res.message || 'Đã lưu khóa OpenAI API!');
+      } catch (err) {
+        toast(`⚠ ${err.message}`);
+      }
+    },
+    async deleteOpenAiKey() {
+      if (window.SunnyUiInspector?.getState?.().previewMode) {
+        toast('Chế độ Xem trước UI ẩn: thao tác ghi thật đã được chặn an toàn.');
+        return;
+      }
+      if (!window.confirm('Xóa khóa OPENAI_API_KEY (dùng chung toàn hệ thống) khỏi Windows Credential Manager?')) return;
+      try {
+        const res = await apiJson('/api/editor/elevenlabs/openai-key/delete', {
+          method: 'POST',
+          body: JSON.stringify({})
+        });
+        STATE.openaiKey = res.openai_key || STATE.openaiKey;
+        if (Array.isArray(res.gpt_models) && res.gpt_models.length) {
+          STATE.gptModels = res.gpt_models;
+          renderGptModelSelect();
+        }
+        renderOpenAiKeyUi();
+        if (typeof window.reloadSettingsFromServer === 'function') {
+          window.reloadSettingsFromServer(true);
+        }
+        toast(res.message || 'Đã xóa khóa OpenAI API.');
+      } catch (err) {
+        toast(`⚠ ${err.message}`);
+      }
+    },
+    async refreshGptModels() {
+      const btn = $('elsttRefreshGptModelsBtn');
+      const prevHtml = btn ? btn.innerHTML : '🔄';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '⏳';
+      }
+      try {
+        const unsavedKey = ($('elsttOpenAiKeyInput')?.value || '').trim();
+        const res = await apiJson('/api/editor/elevenlabs/openai-models/refresh', {
+          method: 'POST',
+          body: JSON.stringify(unsavedKey ? { value: unsavedKey } : {})
+        });
+        STATE.openaiKey = res.openai_key || STATE.openaiKey;
+        if (Array.isArray(res.gpt_models) && res.gpt_models.length) {
+          STATE.gptModels = res.gpt_models;
+          renderGptModelSelect();
+        }
+        renderOpenAiKeyUi();
+        if (res.key_expired) {
+          if (typeof this.setAiSubTab === 'function') this.setAiSubTab('key');
+          $('elsttOpenAiKeyInput')?.focus();
+        }
+        toast(res.message || 'Đã cập nhật danh sách model GPT!');
+      } catch (err) {
+        toast(`⚠ ${err.message}`);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = prevHtml;
+        }
+      }
+    },
+    async refreshGptModelsSilent() {
+      if (window.SunnyUiInspector?.getState?.().previewMode) return;
+      try {
+        const res = await apiJson('/api/editor/elevenlabs/openai-models/refresh', {
+          method: 'POST',
+          body: JSON.stringify({})
+        });
+        if (window.SunnyUiInspector?.getState?.().previewMode) return;
+        STATE.openaiKey = res.openai_key || STATE.openaiKey;
+        if (Array.isArray(res.gpt_models) && res.gpt_models.length) {
+          STATE.gptModels = res.gpt_models;
+          renderGptModelSelect();
+        }
+        renderOpenAiKeyUi();
+      } catch (_err) {
+        // silent sync
       }
     },
     setQuotaExpanded(expanded) {
@@ -2973,6 +3479,7 @@
         renderProfileDropdown();
         const cur = STATE.profiles.find((p) => p.profile_id === STATE.activeProfileId);
         if (cur) applyProfileToForm(cur);
+        scheduleAutoSavePrefs({ active_profile_id: STATE.activeProfileId }, { immediate: true });
         toast(`✓ Đã chuyển sang Profile "${cur?.name || profileId}"`);
       } catch (err) {
         toast(`⚠ ${err.message}`);
@@ -3012,6 +3519,7 @@
         renderProfileDropdown();
         const cur = STATE.profiles.find((p) => p.profile_id === STATE.activeProfileId);
         if (cur) applyProfileToForm(cur);
+        scheduleAutoSavePrefs({ active_profile_id: STATE.activeProfileId }, { immediate: true });
         toast(res.message || 'Đã lưu Profile!');
       } catch (err) {
         toast(`⚠ ${err.message}`);
@@ -3278,6 +3786,7 @@
       STATE.audioMode = mode === 'video_tracks' ? 'video_tracks' : 'audio_tracks';
       renderAudioModeBar();
       updateCapcutPreview();
+      scheduleAutoSavePrefs();
       if (STATE.editorDraftDir) {
         const setRef = getActiveDraftTrackSet(STATE.editorDraftDir, STATE.audioMode);
         if (setRef.size > 0) {
@@ -3298,6 +3807,7 @@
       updateCapcutPreview();
       refreshTimelineSafetyMarkersInPlace();
       updateMonitorDisplay({ forceStyle: true });
+      scheduleAutoSavePrefs();
     },
     getFormConfig() {
       return readFormConfig();
@@ -3307,6 +3817,120 @@
       updateTimelineMonitorStyle();
       refreshTimelineSafetyMarkersInPlace();
       updateMonitorDisplay({ forceStyle: true });
+      scheduleAutoSavePrefs();
+    },
+    onAuxiliarySettingChange() {
+      scheduleAutoSavePrefs();
+    },
+    onAiConfigChange() {
+      syncAiPanelsUi();
+      updateCapcutPreview();
+      updateSafetyGateUi();
+      updateMonitorDisplay({ forceStyle: true });
+      scheduleAutoSavePrefs();
+    },
+    setAiSubTab(tabName = 'all') {
+      const valid = new Set(['all', 'violation', 'highlight', 'key']);
+      const next = valid.has(String(tabName)) ? String(tabName) : 'all';
+      const block = $('elsttAiAgentBlock');
+      if (block) block.dataset.aiTab = next;
+      ['all', 'violation', 'highlight', 'key'].forEach((t) => {
+        const btn = $(`elsttAiSubTab_${t}`);
+        if (btn) {
+          btn.classList.toggle('is-active', t === next);
+          btn.setAttribute('aria-selected', t === next ? 'true' : 'false');
+        }
+      });
+    },
+    setAiViolationMode(mode = 'off') {
+      const sel = $('elsttAiViolationMode');
+      if (!sel) return;
+      const next = ['off', 'highlight_red', 'mask_stars'].includes(String(mode)) ? String(mode) : 'off';
+      sel.value = next;
+      this.onAiConfigChange();
+    },
+    setAiColorPreset(kind = 'highlight', hex = '#FFD84D') {
+      const isViol = kind === 'violation';
+      const picker = $(isViol ? 'elsttAiViolationColorPicker' : 'elsttAiHighlightColorPicker');
+      const hexInp = $(isViol ? 'elsttAiViolationColorHex' : 'elsttAiHighlightColorHex');
+      const clean = normalizeHexColor(hex, isViol ? '#FF3B30' : '#FFD84D');
+      if (isViol) STATE.lastValidAiViolationColor = clean;
+      else STATE.lastValidAiHighlightColor = clean;
+      if (picker) picker.value = clean;
+      if (hexInp) hexInp.value = clean;
+      if (!isViol && $('elsttAiHighlightEnabled') && !$('elsttAiHighlightEnabled').checked) {
+        $('elsttAiHighlightEnabled').checked = true;
+        $('elsttAiHighlightEnabled').dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      recolorActiveDraftSpansLive();
+      syncAiPanelsUi();
+      updateCapcutPreview();
+      scheduleAutoSavePrefs();
+    },
+    appendAiViolationRule(ruleText) {
+      const inp = $('elsttAiViolationRules');
+      if (!inp || !ruleText) return;
+      const cur = inp.value.trim();
+      const piece = String(ruleText).trim();
+      if (!cur.toLowerCase().includes(piece.toLowerCase())) {
+        inp.value = cur ? `${cur}; ${piece}` : piece;
+      }
+      if ($('elsttAiViolationMode')?.value === 'off') {
+        this.setAiViolationMode('highlight_red');
+      } else {
+        this.onAiConfigChange();
+      }
+    },
+    setAiHighlightPreset(promptText) {
+      const ta = $('elsttAiHighlightPrompt');
+      if (!ta || !promptText) return;
+      ta.value = String(promptText).trim();
+      if ($('elsttAiHighlightEnabled') && !$('elsttAiHighlightEnabled').checked) {
+        $('elsttAiHighlightEnabled').checked = true;
+        $('elsttAiHighlightEnabled').dispatchEvent(new Event('change', { bubbles: true }));
+      } else {
+        this.onAiConfigChange();
+      }
+    },
+    onAiColorChange(kind = 'highlight', fromPicker = false) {
+      const isViol = kind === 'violation';
+      const picker = $(isViol ? 'elsttAiViolationColorPicker' : 'elsttAiHighlightColorPicker');
+      const hexInp = $(isViol ? 'elsttAiViolationColorHex' : 'elsttAiHighlightColorHex');
+      const fallback = isViol ? (STATE.lastValidAiViolationColor || '#FF3B30') : (STATE.lastValidAiHighlightColor || '#FFD84D');
+      if (fromPicker && picker) {
+        const clean = normalizeHexColor(picker.value, fallback);
+        if (isViol) STATE.lastValidAiViolationColor = clean;
+        else STATE.lastValidAiHighlightColor = clean;
+        if (hexInp) hexInp.value = clean;
+      } else if (hexInp) {
+        const raw = hexInp.value.trim();
+        const cand = raw.startsWith('#') ? raw : `#${raw}`;
+        if (/^#[0-9A-Fa-f]{6}$/.test(cand)) {
+          const clean = cand.toUpperCase();
+          if (isViol) STATE.lastValidAiViolationColor = clean;
+          else STATE.lastValidAiHighlightColor = clean;
+          if (picker) picker.value = clean;
+        }
+      }
+      recolorActiveDraftSpansLive();
+      syncAiPanelsUi();
+      updateCapcutPreview();
+      scheduleAutoSavePrefs();
+    },
+    onAiColorCommit(kind = 'highlight') {
+      const isViol = kind === 'violation';
+      const picker = $(isViol ? 'elsttAiViolationColorPicker' : 'elsttAiHighlightColorPicker');
+      const hexInp = $(isViol ? 'elsttAiViolationColorHex' : 'elsttAiHighlightColorHex');
+      const fallback = isViol ? (STATE.lastValidAiViolationColor || '#FF3B30') : (STATE.lastValidAiHighlightColor || '#FFD84D');
+      const clean = normalizeHexColor(hexInp?.value, fallback);
+      if (isViol) STATE.lastValidAiViolationColor = clean;
+      else STATE.lastValidAiHighlightColor = clean;
+      if (hexInp) hexInp.value = clean;
+      if (picker) picker.value = clean;
+      recolorActiveDraftSpansLive();
+      syncAiPanelsUi();
+      updateCapcutPreview();
+      scheduleAutoSavePrefs();
     },
     onStyleChange() {
       syncShadowDisabledUi();
@@ -3314,6 +3938,7 @@
       updateTimelineMonitorStyle();
       refreshTimelineSafetyMarkersInPlace();
       updateMonitorDisplay({ forceStyle: true });
+      scheduleAutoSavePrefs();
     },
     setStyleY(yVal) {
       STATE.styleYPercent = clampNum(yVal, -50, 50, STATE.styleYPercent);
@@ -3405,6 +4030,7 @@
           renderTimelineCueBlocks();
         });
       }
+      scheduleAutoSavePrefs({ editor_view: STATE.editorView });
     },
     async playAudio() {
       const audio = $('elsttAudioEl');
@@ -3482,6 +4108,7 @@
         audio.defaultPlaybackRate = r;
         audio.playbackRate = r;
       }
+      scheduleAutoSavePrefs({ playback_rate: r });
     },
     adjustZoom(delta) {
       STATE.zoomIdx = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, STATE.zoomIdx + delta));
@@ -3634,6 +4261,8 @@
       if (STATE.editorDraftDir) {
         STATE.draftSrtDrafts[STATE.editorDraftDir] = raw;
         STATE.srtEditedByDraft[STATE.editorDraftDir] = false;
+        STATE.cueSpansByDraft[STATE.editorDraftDir] = {};
+        STATE.aiReportByDraft[STATE.editorDraftDir] = null;
       }
       STATE.timelineCues = parseSrtToCues(raw);
       STATE.selectedCueIdx = STATE.timelineCues.length ? 0 : -1;
@@ -3722,6 +4351,79 @@
     async autoFitSafeZone() {
       return this.resplitOrAutoFit();
     },
+    async runAiReviewOnly() {
+      if (window.SunnyUiInspector?.getState?.().previewMode) {
+        toast('Chế độ Xem trước UI ẩn: thao tác ghi thật đã được chặn an toàn.');
+        return;
+      }
+      const draftDir = STATE.editorDraftDir;
+      const srtText = (STATE.editorView === 'timeline'
+        ? serializeCuesToSrt(STATE.timelineCues)
+        : ($('elsttSrtEditor')?.value || '')
+      ).trim();
+      if (!srtText) {
+        toast('Chưa có nội dung SRT để AI GPT rà soát / tô màu.');
+        return;
+      }
+      const cfg = readFormConfig();
+      if (cfg.ai_review.violation_mode === 'off' && !cfg.ai_review.highlight_enabled) {
+        toast('Hãy bật "🤖 Rà vi phạm TikTok" hoặc "✨ AI Tô màu câu từ" trước khi chạy AI GPT.');
+        return;
+      }
+      const prevRes = STATE.resultsByDraft[draftDir] || {};
+      const alwaysNew = !!$('elsttAlwaysNewTrackChk')?.checked;
+      STATE.busy = true;
+      updateSafetyGateUi();
+      const btn = $('elsttRunAiReviewBtn');
+      const cardBtn = $('elsttAiCardRunBtn');
+      const prevLabel = btn ? btn.textContent : '';
+      const prevCardLabel = cardBtn ? cardBtn.textContent : '';
+      if (btn) btn.textContent = '⏳ AI GPT đang quét…';
+      if (cardBtn) cardBtn.textContent = '⏳ AI GPT đang quét…';
+      try {
+        const res = await apiJson('/api/editor/elevenlabs/ai-review', {
+          method: 'POST',
+          body: JSON.stringify({
+            draft_path: draftDir,
+            srt_text: srtText,
+            ai_review: cfg.ai_review,
+            style: cfg.style,
+            max_lines: cfg.stt.max_lines,
+            apply_to_draft: !!draftDir,
+            replace_track_id: alwaysNew ? '' : (prevRes.inserted_track_id || ''),
+            always_new_track: alwaysNew
+          })
+        });
+        const nextSrt = res.srt_text || srtText;
+        if (draftDir) {
+          STATE.draftSrtDrafts[draftDir] = nextSrt;
+          STATE.cueSpansByDraft[draftDir] = (res.cue_spans && typeof res.cue_spans === 'object') ? res.cue_spans : {};
+          STATE.aiReportByDraft[draftDir] = res.ai_review_report || null;
+          if (res.applied_to_draft) {
+            STATE.resultsByDraft[draftDir] = { ...prevRes, ...res, cache_hit: prevRes.cache_hit ?? true };
+          }
+        }
+        const ta = $('elsttSrtEditor');
+        if (ta) ta.value = nextSrt;
+        STATE.timelineCues = parseSrtToCues(nextSrt);
+        STATE.selectedCueIdx = STATE.timelineCues.length ? Math.min(Math.max(0, STATE.selectedCueIdx), STATE.timelineCues.length - 1) : -1;
+        STATE.lastMonitorSig = '';
+        renderCueList();
+        renderTimelineCueBlocks();
+        updateCueCounter();
+        updateMonitorDisplay({ forceStyle: true });
+        toast(res.message || '🤖 AI GPT đã hoàn tất rà soát & tô màu SRT!');
+      } catch (err) {
+        toast(`⚠ ${err.message}`);
+      } finally {
+        STATE.busy = false;
+        if (btn && prevLabel) btn.textContent = prevLabel;
+        if (cardBtn && prevCardLabel) cardBtn.textContent = prevCardLabel;
+        updateCueCounter();
+        updateSafetyGateUi();
+        renderSrtEditor();
+      }
+    },
     async applyEditedSrtToDraft() {
       if (window.SunnyUiInspector?.getState?.().previewMode) {
         toast('Chế độ Xem trước UI ẩn: thao tác ghi thật đã được chặn an toàn.');
@@ -3753,6 +4455,7 @@
             srt_text: srtText,
             style: cfg.style,
             max_lines: cfg.stt.max_lines,
+            cue_spans: STATE.cueSpansByDraft[draftDir] || {},
             replace_track_id: alwaysNew ? '' : (prevRes.inserted_track_id || ''),
             always_new_track: alwaysNew
           })
