@@ -2487,8 +2487,13 @@ html[data-editor-layout="simple"] .atelier-records { max-height:20rem; overflow:
       <div class="elstt-card-head elstt-ai-card-head">
         <div class="elstt-ai-agent-title-wrap">
           <h3>5. 🤖 AI Agent GPT</h3>
+          <label class="elstt-ai-master-switch" id="elsttAiMasterSwitch" title="Bật/tắt toàn bộ AI Agent GPT (khi TẮT, bấm Tạo &amp; chèn SRT sẽ không tự chạy AI GPT)">
+            <input type="checkbox" id="elsttAiMasterEnabled" onchange="window.SunnyElevenLabsStt?.onAiConfigChange()">
+            <span class="elstt-ai-master-track" aria-hidden="true"><span class="elstt-ai-master-thumb"></span></span>
+            <span class="elstt-ai-master-text" id="elsttAiMasterText">Đang TẮT</span>
+          </label>
           <span class="elstt-ai-key-badge is-missing" id="elsttOpenAiKeyBadge">⚪ Chưa có khóa OpenAI</span>
-          <span class="elstt-ai-live-pill" id="elsttAiCardModePill">⚪ Đang tắt</span>
+          <span class="elstt-ai-live-pill" id="elsttAiCardModePill">⏸️ Đang tắt</span>
         </div>
         <div class="elstt-ai-card-head-right">
           <div class="elstt-ai-model-wrap">

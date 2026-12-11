@@ -47,6 +47,7 @@
     + 'chất liệu nổi bật hoặc điểm nhấn cảm xúc quan trọng nhất trong từng câu.'
   );
   const DEFAULT_AI_REVIEW = Object.freeze({
+    enabled: false,
     gpt_model: DEFAULT_GPT_MODEL,
     violation_mode: 'off',
     violation_color: '#FF3B30',
@@ -783,8 +784,12 @@
   }
 
   function syncAiPanelsUi() {
+    const masterOn = !!$('elsttAiMasterEnabled')?.checked;
     const vMode = $('elsttAiViolationMode')?.value || 'off';
     const hiOn = !!$('elsttAiHighlightEnabled')?.checked;
+    const card = $('elsttAiAgentCard');
+    const masterSw = $('elsttAiMasterSwitch');
+    const masterTxt = $('elsttAiMasterText');
     const hiPanel = $('elsttAiHighlightPanel');
     const violPanel = $('elsttAiViolationPanel');
     const violColorWrap = $('elsttAiViolationColorWrap');
@@ -792,16 +797,29 @@
     const hiCol = normalizeHexColor($('elsttAiHighlightColorHex')?.value, STATE.lastValidAiHighlightColor || '#FFD84D');
     const vCol = normalizeHexColor($('elsttAiViolationColorHex')?.value, STATE.lastValidAiViolationColor || '#FF3B30');
 
+    if (masterSw) {
+      masterSw.classList.toggle('is-on', masterOn);
+    }
+    if (masterTxt) {
+      masterTxt.textContent = masterOn ? 'Đang BẬT' : 'Đang TẮT';
+    }
+    if (card) {
+      card.classList.toggle('is-ai-master-off', !masterOn);
+      card.classList.toggle('is-ai-master-on', masterOn);
+    }
     if (hiPanel) {
-      hiPanel.classList.toggle('is-muted-panel', !hiOn);
-      hiPanel.classList.toggle('is-active-panel', hiOn);
+      hiPanel.classList.toggle('is-muted-panel', !masterOn || !hiOn);
+      hiPanel.classList.toggle('is-active-panel', masterOn && hiOn);
     }
     if (violPanel) {
-      violPanel.classList.toggle('is-muted-panel', vMode === 'off');
-      violPanel.classList.toggle('is-active-panel', vMode !== 'off');
+      violPanel.classList.toggle('is-muted-panel', !masterOn || vMode === 'off');
+      violPanel.classList.toggle('is-active-panel', masterOn && vMode !== 'off');
     }
-    if (violColorWrap) violColorWrap.style.opacity = vMode === 'highlight_red' ? '1' : '0.42';
-    if (block) block.classList.toggle('is-active-ai', hiOn || vMode !== 'off');
+    if (violColorWrap) violColorWrap.style.opacity = (masterOn && vMode === 'highlight_red') ? '1' : '0.42';
+    if (block) {
+      block.classList.toggle('is-master-off', !masterOn);
+      block.classList.toggle('is-active-ai', masterOn && (hiOn || vMode !== 'off'));
+    }
 
     // Sync 3 quick 1-click violation mode pills
     ['off', 'highlight_red', 'mask_stars'].forEach((m) => {
@@ -815,7 +833,7 @@
     // Sync active dot on violation pane
     const vDot = $('elsttAiViolationDot');
     if (vDot) {
-      vDot.className = `elstt-ai-pane-dot ${vMode === 'highlight_red' ? 'is-red' : (vMode === 'mask_stars' ? 'is-mask' : 'is-off')}`;
+      vDot.className = `elstt-ai-pane-dot ${masterOn && vMode === 'highlight_red' ? 'is-red' : (masterOn && vMode === 'mask_stars' ? 'is-mask' : 'is-off')}`;
     }
 
     // Sync highlight preset color swatch ring
@@ -827,12 +845,17 @@
     // Sync live summary pill in Card 5 header
     const pill = $('elsttAiCardModePill');
     if (pill) {
-      const parts = [];
-      if (vMode === 'highlight_red') parts.push(`🔴 Tô đỏ (${vCol})`);
-      else if (vMode === 'mask_stars') parts.push('✳️ Che ***');
-      if (hiOn) parts.push(`✨ Tô màu (${hiCol})`);
-      pill.textContent = parts.length ? parts.join(' · ') : '⚪ Đang tắt';
-      pill.classList.toggle('is-on', parts.length > 0);
+      if (!masterOn) {
+        pill.textContent = '⏸️ Tắt (không tự chạy khi tạo SRT)';
+        pill.classList.remove('is-on');
+      } else {
+        const parts = [];
+        if (vMode === 'highlight_red') parts.push(`🔴 Tô đỏ (${vCol})`);
+        else if (vMode === 'mask_stars') parts.push('✳️ Che ***');
+        if (hiOn) parts.push(`✨ Tô màu (${hiCol})`);
+        pill.textContent = parts.length ? parts.join(' · ') : '🟡 Đã bật · Chọn Vi phạm / Tô màu';
+        pill.classList.toggle('is-on', parts.length > 0);
+      }
     }
   }
 
@@ -870,7 +893,7 @@
   function buildPreviewAiDisplay(rawText, aiReview) {
     let text = String(rawText ?? '');
     const spans = [];
-    if (!aiReview || !text) return { text, spans };
+    if (!aiReview || !aiReview.enabled || !text) return { text, spans };
 
     const violMatch = text.match(/cam kết|tốt nhất|100%|Zalo/i);
     if (violMatch && typeof violMatch.index === 'number') {
@@ -1014,6 +1037,10 @@
       if ($('elsttNumSpeakers')) $('elsttNumSpeakers').value = stt.num_speakers ?? '';
 
       // AI Agent GPT fields (replaces ElevenLabs entity_detection & Sunny Dictionary)
+      const masterOn = (ov.ai_review && typeof ov.ai_review.enabled === 'boolean')
+        ? ov.ai_review.enabled
+        : ((base.ai_review && typeof base.ai_review.enabled === 'boolean') ? base.ai_review.enabled : false);
+      if ($('elsttAiMasterEnabled')) $('elsttAiMasterEnabled').checked = masterOn;
       renderGptModelSelect(ai.gpt_model || DEFAULT_GPT_MODEL);
       if ($('elsttAiViolationMode')) $('elsttAiViolationMode').value = ai.violation_mode || 'off';
       const vCol = normalizeHexColor(ai.violation_color, '#FF3B30');
@@ -1131,6 +1158,7 @@
       safe_width_protect: true
     };
     const ai_review = {
+      enabled: !!$('elsttAiMasterEnabled')?.checked,
       gpt_model: ($('elsttGptModelSel')?.value || DEFAULT_GPT_MODEL).trim() || DEFAULT_GPT_MODEL,
       violation_mode: ($('elsttAiViolationMode')?.value || 'off').trim() || 'off',
       violation_color: normalizeHexColor($('elsttAiViolationColorHex')?.value, STATE.lastValidAiViolationColor || '#FF3B30'),
@@ -2196,13 +2224,20 @@
     if (autoFitBtn) {
       autoFitBtn.disabled = STATE.busy || (!total && !hasWords);
     }
-    const aiActive = cfg.ai_review.violation_mode !== 'off' || !!cfg.ai_review.highlight_enabled;
+    const aiMasterOn = !!cfg.ai_review.enabled;
+    const aiSubOn = cfg.ai_review.violation_mode !== 'off' || !!cfg.ai_review.highlight_enabled;
+    const aiActive = aiMasterOn && aiSubOn;
     const aiRunDisabled = STATE.busy || !total || !aiActive;
+    const aiDisabledHint = !aiMasterOn
+      ? 'Mục 5. AI Agent GPT đang TẮT — gạt công tắc Đang BẬT ở tiêu đề mục 5 để chạy'
+      : (!aiSubOn ? 'Chọn Rà vi phạm hoặc bật ✨ AI Tô màu câu từ trước khi chạy' : '');
     if (aiRerunBtn) {
       aiRerunBtn.disabled = aiRunDisabled;
+      if (aiDisabledHint) aiRerunBtn.title = aiDisabledHint;
     }
     if (aiCardRunBtn) {
       aiCardRunBtn.disabled = aiRunDisabled;
+      if (aiDisabledHint) aiCardRunBtn.title = aiDisabledHint;
     }
     const rep = STATE.aiReportByDraft[STATE.editorDraftDir] || STATE.resultsByDraft[STATE.editorDraftDir]?.ai_review_report;
     if (aiBadge) {
@@ -2214,11 +2249,13 @@
       }
     }
     if (aiCardRep) {
-      if (rep && rep.ran) {
+      if (!aiMasterOn) {
+        aiCardRep.textContent = '⏸️ AI Agent GPT đang TẮT — bấm Tạo & chèn SRT sẽ KHÔNG tự chạy GPT. Gạt công tắc BẬT phía trên khi cần.';
+      } else if (rep && rep.ran) {
         aiCardRep.textContent = `✓ Đã quét (${rep.model || 'GPT'}): ${rep.violation_count || 0} vi phạm · ${rep.highlight_count || 0} cụm tô màu`;
       } else if (!total) {
         aiCardRep.textContent = '⚡ Tạo hoặc mở SRT ở mục 4 rồi bấm chạy AI GPT ngay tại đây (0 điểm ElevenLabs)';
-      } else if (!aiActive) {
+      } else if (!aiSubOn) {
         aiCardRep.textContent = '💡 Chọn chế độ Rà vi phạm hoặc bật ✨ AI Tô màu câu từ để chạy AI GPT';
       } else {
         aiCardRep.textContent = `⚡ Sẵn sàng quét ${total} câu SRT hiện tại · 0 điểm ElevenLabs`;
@@ -4366,6 +4403,10 @@
         return;
       }
       const cfg = readFormConfig();
+      if (!cfg.ai_review.enabled) {
+        toast('⏸️ Mục 5. AI Agent GPT đang TẮT — hãy gạt công tắc Đang BẬT ở tiêu đề mục 5 trước khi chạy.');
+        return;
+      }
       if (cfg.ai_review.violation_mode === 'off' && !cfg.ai_review.highlight_enabled) {
         toast('Hãy bật "🤖 Rà vi phạm TikTok" hoặc "✨ AI Tô màu câu từ" trước khi chạy AI GPT.');
         return;

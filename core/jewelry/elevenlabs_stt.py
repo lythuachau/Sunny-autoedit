@@ -510,7 +510,7 @@ def default_starter_profiles() -> list[ElevenLabsProfile]:
                 safe_width_protect=True,
             ),
             audio_export=AudioExportConfig(mode="voice_only"),
-            ai_review=AiReviewConfig(),
+            ai_review=AiReviewConfig(enabled=False),
             updated_at=now,
         ),
         ElevenLabsProfile(
@@ -557,7 +557,7 @@ def default_starter_profiles() -> list[ElevenLabsProfile]:
                 safe_width_protect=True,
             ),
             audio_export=AudioExportConfig(mode="voice_only"),
-            ai_review=AiReviewConfig(),
+            ai_review=AiReviewConfig(enabled=False),
             updated_at=now,
         ),
         ElevenLabsProfile(
@@ -594,7 +594,7 @@ def default_starter_profiles() -> list[ElevenLabsProfile]:
                 shadow_settings=SubtitleShadowSettings(),
             ),
             audio_export=AudioExportConfig(mode="voice_only"),
-            ai_review=AiReviewConfig(),
+            ai_review=AiReviewConfig(enabled=False),
             updated_at=now,
         ),
     ]
@@ -616,7 +616,7 @@ class ElevenLabsProfileStore:
                     for item in raw["profiles"]:
                         if not isinstance(item, dict):
                             continue
-                        norm_item = item
+                        norm_item = dict(item)
                         raw_stt = item.get("stt")
                         if isinstance(raw_stt, dict) and "max_lines" not in raw_stt:
                             # Migrate pre-upgrade profiles so removed manual char/duration fields never conflict
@@ -625,7 +625,14 @@ class ElevenLabsProfileStore:
                             clean_stt["max_characters_per_line"] = None
                             clean_stt["max_segment_chars"] = None
                             clean_stt["max_segment_duration_s"] = None
-                            norm_item = {**item, "stt": clean_stt}
+                            norm_item["stt"] = clean_stt
+                            migrated_any = True
+                        raw_ai = norm_item.get("ai_review")
+                        if not isinstance(raw_ai, dict):
+                            norm_item["ai_review"] = {"enabled": False}
+                            migrated_any = True
+                        elif "enabled" not in raw_ai:
+                            norm_item["ai_review"] = {**raw_ai, "enabled": False}
                             migrated_any = True
                         profiles.append(ElevenLabsProfile.model_validate(norm_item))
                     if profiles:
@@ -6567,6 +6574,11 @@ class ElevenLabsSttService:
                 try:
                     raw = json.loads(self.workspace_prefs_path.read_text(encoding="utf-8"))
                     if isinstance(raw, dict):
+                        wc = raw.get("working_config")
+                        if isinstance(wc, dict):
+                            ai = wc.get("ai_review")
+                            if isinstance(ai, dict) and "enabled" not in ai:
+                                ai["enabled"] = False
                         return raw
                 except (OSError, ValueError):
                     pass
@@ -7212,6 +7224,12 @@ class ElevenLabsSttService:
             )
 
         ai_review = AiReviewConfig.model_validate(data.get("ai_review") or {})
+        if not ai_review.enabled:
+            raise ElevenLabsSttError(
+                "AI_REVIEW_DISABLED",
+                "Mục 5. 🤖 AI Agent GPT đang TẮT — hãy gạt công tắc BẬT ở tiêu đề mục 5 trước khi chạy AI GPT.",
+                400,
+            )
         if not ai_review.is_active():
             raise ElevenLabsSttError(
                 "AI_REVIEW_DISABLED",

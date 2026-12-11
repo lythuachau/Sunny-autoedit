@@ -105,6 +105,7 @@ class AiReviewConfig(BaseModel):
 
     model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
 
+    enabled: bool = True
     gpt_model: str = Field(default=DEFAULT_GPT_SRT_MODEL, max_length=80)
     violation_mode: Literal["off", "highlight_red", "mask_stars"] = "off"
     violation_color: str = Field(default="#FF3B30")
@@ -112,6 +113,15 @@ class AiReviewConfig(BaseModel):
     highlight_enabled: bool = False
     highlight_color: str = Field(default="#FFD84D")
     highlight_prompt: str = Field(default=DEFAULT_AI_HIGHLIGHT_PROMPT, max_length=1500)
+
+    @field_validator("enabled", mode="before")
+    @classmethod
+    def _clean_enabled(cls, value: Any) -> bool:
+        if value is None:
+            return True
+        if isinstance(value, str):
+            return value.strip().lower() not in {"0", "false", "no", "off", ""}
+        return bool(value)
 
     @field_validator("gpt_model", mode="before")
     @classmethod
@@ -145,7 +155,7 @@ class AiReviewConfig(BaseModel):
         return str(value or "").strip()[:1500]
 
     def is_active(self) -> bool:
-        return self.violation_mode != "off" or bool(self.highlight_enabled)
+        return bool(self.enabled) and (self.violation_mode != "off" or bool(self.highlight_enabled))
 
 
 def resolve_openai_api_key(override: str = "") -> str:
@@ -932,7 +942,7 @@ def build_capcut_multicolor_styles(
             entry["bold"] = True
         if border_json is not None:
             entry["strokes"] = [deepcopy(border_json)]
-        if shadow_json is not None and idx == 0:
+        if shadow_json is not None:
             entry["shadows"] = [deepcopy(shadow_json)]
         styles.append(entry)
     return styles

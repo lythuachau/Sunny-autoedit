@@ -231,6 +231,21 @@ class TestSrtAiAgentAndPersistence(unittest.TestCase):
                 self.assertEqual(c1_styles[idx]["range"][1], c1_styles[idx + 1]["range"][0])
             colors = [tuple(st["fill"]["content"]["solid"]["color"]) for st in c1_styles]
             self.assertGreaterEqual(len(set(colors)), 3, f"Expected white + yellow + red colors, got {colors}")
+            # Regression guard: EVERY style run (not only index 0!) must preserve CapCut shadows & strokes!
+            self.assertGreaterEqual(len(c1_styles), 3)
+            for run_idx, st in enumerate(c1_styles):
+                self.assertIn("shadows", st, f"Style run #{run_idx} lost shadows in CapCut multi-color caption")
+                self.assertEqual(len(st["shadows"]), 1, f"Style run #{run_idx} must have exactly 1 shadow")
+                sh = st["shadows"][0]
+                self.assertAlmostEqual(sh["alpha"], 1.0, places=3)
+                self.assertAlmostEqual(sh["distance"], 5.0, places=3)
+                self.assertAlmostEqual(sh["angle"], -45.0, places=3)
+                self.assertEqual(sh["content"]["solid"]["color"], [0.0, 0.0, 0.0])
+                self.assertIn("strokes", st, f"Style run #{run_idx} lost strokes in CapCut multi-color caption")
+            # Cue 2 also splits into 3 runs ("Chỉ có ", "12 chiếc", " hôm nay") — every run must keep shadow!
+            c2_styles = json.loads(texts[1]["content"])["styles"]
+            self.assertEqual(len(c2_styles), 3)
+            self.assertTrue(all(len(st.get("shadows") or []) == 1 for st in c2_styles))
 
     def test_workspace_prefs_auto_persist_across_service_restarts(self) -> None:
         with tempfile.TemporaryDirectory(prefix="sunny_prefs_") as tmp:
@@ -369,6 +384,59 @@ class TestSrtAiAgentAndPersistence(unittest.TestCase):
         self.assertTrue(exp["key_expired"])
         self.assertIn("expired_secret_key", exp["live_error"])
         self.assertEqual(exp["models"][0]["id"], "gpt-6-luna")
+
+    def test_master_toggle_off_blocks_gpt_calls_while_preserving_rules_and_prefs(self) -> None:
+        called = {"count": 0}
+
+        def _must_not_be_called(*_args, **_kwargs):
+            called["count"] += 1
+            raise AssertionError("OpenAI GPT must NOT be called when master switch is OFF")
+
+        cfg_off = AiReviewConfig(
+            enabled=False,
+            gpt_model="gpt-6-luna",
+            violation_mode="mask_stars",
+            violation_rules="cam kết 100%, Zalo",
+            highlight_enabled=True,
+            highlight_color="#00E5FF",
+            highlight_prompt="Tô màu tên sản phẩm",
+        )
+        self.assertFalse(cfg_off.is_active())
+        cues = [{"index": 1, "start_us": 0, "end_us": 2_000_000, "text": "Nhẫn vàng cam kết 100%"}]
+        res = review_cues_with_gpt(cues, cfg_off, api_key="", http_post_fn=_must_not_be_called)
+        self.assertFalse(res["ran_ai"])
+        self.assertEqual(called["count"], 0)
+        self.assertEqual(res["cues"][0]["text"], "Nhẫn vàng cam kết 100%")
+        self.assertEqual(res["cue_spans"], {})
+
+        with tempfile.TemporaryDirectory(prefix="sunny_master_off_") as tmp:
+            root = Path(tmp)
+            studio = SimpleNamespace(
+                store_root=root / "store",
+                mode="editor-local",
+                _load_form_preferences=lambda: {},
+            )
+            svc = ElevenLabsSttService(studio)
+            # Manual AI review must also reject cleanly when master switch is OFF
+            from core.jewelry.elevenlabs_stt import ElevenLabsSttError
+
+            with self.assertRaises(ElevenLabsSttError) as ctx:
+                svc.run_ai_review_on_srt(
+                    {
+                        "srt_text": "1\n00:00:00,000 --> 00:00:02,000\nNhẫn vàng cam kết 100%\n",
+                        "ai_review": cfg_off.model_dump(),
+                    },
+                    http_post_fn=_must_not_be_called,
+                )
+            self.assertEqual(ctx.exception.code, "AI_REVIEW_DISABLED")
+            # Auto-persistence must preserve enabled=False alongside all sub-rules across restarts
+            svc.save_workspace_prefs({"working_config": {"ai_review": cfg_off.model_dump()}})
+            svc2 = ElevenLabsSttService(studio)
+            saved_ai = svc2.bootstrap()["workspace_prefs"]["working_config"]["ai_review"]
+            self.assertFalse(saved_ai["enabled"])
+            self.assertEqual(saved_ai["violation_mode"], "mask_stars")
+            self.assertTrue(saved_ai["highlight_enabled"])
+            self.assertEqual(saved_ai["highlight_color"], "#00E5FF")
 
 
 if __name__ == "__main__":

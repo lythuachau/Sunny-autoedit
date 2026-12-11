@@ -834,7 +834,9 @@ class TextSegment(VisualSegment):
                     "path": "C:"  # 花字占位路径，剪映会自行解析
                 }
             if self.shadow:
-                content_json["styles"][0]["shadows"] = [self.shadow.export_json()]
+                for style in content_json["styles"]:
+                    if isinstance(style, dict) and not style.get("shadows"):
+                        style["shadows"] = [self.shadow.export_json()]
 
         # 保证 styles 中 font 键顺序贴近官方：fill → font → size → range
         normalized_styles: List[Dict[str, Any]] = []
